@@ -63,6 +63,10 @@ export async function initPengaturan() {
                     <div class="form-group"><label for="website-statistik-anak">Statistik anak asuh</label><input id="website-statistik-anak" name="statistik_anak" type="number" min="0"></div>
                     <div class="form-group"><label for="website-statistik-asrama">Statistik asrama</label><input id="website-statistik-asrama" name="statistik_asrama" type="number" min="0"></div>
                     <div class="form-group"><label for="website-statistik-donatur">Statistik donatur</label><input id="website-statistik-donatur" name="statistik_donatur" type="number" min="0"></div>
+                    <div class="form-group"><label for="website-unit-usaha-nama">Nama unit usaha (opsional)</label><input id="website-unit-usaha-nama" name="unit_usaha_nama"></div>
+                    <div class="form-group"><label for="website-unit-usaha-deskripsi">Deskripsi unit usaha (opsional)</label><textarea id="website-unit-usaha-deskripsi" name="unit_usaha_deskripsi" rows="2"></textarea></div>
+                    <div class="form-group"><label for="website-unit-usaha-url">Situs unit usaha (opsional, HTTPS)</label><input id="website-unit-usaha-url" name="unit_usaha_url" type="url" placeholder="https://"></div>
+                    <div class="form-group"><label for="website-unit-usaha-telepon">Telepon / WhatsApp unit usaha (opsional)</label><input id="website-unit-usaha-telepon" name="unit_usaha_telepon" type="tel"></div>
                     <div class="form-group"><label for="website-qris-file">Gambar QRIS</label><input id="website-qris-file" type="file" accept="image/*"><small>Gambar otomatis dikompres sebelum upload.</small><label class="settings-clear-image"><input id="website-qris-clear" type="checkbox"> Hapus QRIS saat disimpan</label><img id="website-qris-preview" class="settings-image-preview hidden" alt="Pratinjau QRIS"></div>
                     <div class="form-group"><label for="website-banner-file">Banner beranda</label><input id="website-banner-file" type="file" accept="image/*"><small>Gambar otomatis dikompres sebelum upload.</small><label class="settings-clear-image"><input id="website-banner-clear" type="checkbox"> Hapus banner saat disimpan</label><img id="website-banner-preview" class="settings-image-preview hidden" alt="Pratinjau banner beranda"></div>
                     <button id="btn-simpan-pengaturan-website" type="submit" class="btn-primary">Simpan Pengaturan Website</button>
@@ -166,7 +170,7 @@ export async function initPengaturan() {
     pasangImporEksporDokumen({
         root: publicContentView,
         documentPath: ["pengaturan", "website"],
-        fields: ["nama_yayasan", "tagline", "alamat", "telepon", "nama_bank", "nomor_rekening", "pemilik_rekening", "deskripsi_beranda", "statistik_anak", "statistik_asrama", "statistik_donatur", "qris_url", "qris_media_id", "qris_public_id", "banner_url", "banner_media_id", "banner_public_id"],
+        fields: ["nama_yayasan", "tagline", "alamat", "telepon", "nama_bank", "nomor_rekening", "pemilik_rekening", "deskripsi_beranda", "statistik_anak", "statistik_asrama", "statistik_donatur", "unit_usaha_nama", "unit_usaha_deskripsi", "unit_usaha_url", "unit_usaha_telepon", "qris_url", "qris_media_id", "qris_public_id", "banner_url", "banner_media_id", "banner_public_id"],
         fileName: "pengaturan-website",
         numberFields: ["statistik_anak", "statistik_asrama", "statistik_donatur"],
         onImported: (values) => {
