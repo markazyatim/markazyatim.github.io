@@ -1279,39 +1279,34 @@
       fTop.position.set(0, 3.33, 7.0);
       house.add(fTop);
 
-      // Center narrow mullion pillar between the 2 side-by-side doors
-      const centerDoorWall = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.34, 0.26), wallCreamMat);
-      centerDoorWall.position.set(0, 1.41, 7.0);
-      house.add(centerDoorWall);
+      // Continuous outer frame for the double doors, with no center mullion.
+      const doorHeader = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.09, 0.30), yellowFrameMat);
+      doorHeader.position.set(0, 2.55, 7.0);
+      house.add(doorHeader);
+      [-1.555, 1.555].forEach((x) => {
+        const sideJamb = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.34, 0.30), yellowFrameMat);
+        sideJamb.position.set(x, 1.41, 7.0);
+        house.add(sideJamb);
+      });
 
-      // 3. Two Side-by-Side Rectangular Doors: YELLOW Outer Frame (#FACC15) + SKY BLUE Leaves (#38BDF8)
-      [-0.85, 0.85].forEach((dx, idx) => {
-        // Yellow outer jambs & header
-        const topJamb = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.09, 0.30), yellowFrameMat);
-        topJamb.position.set(dx, 2.55, 7.0);
-        house.add(topJamb);
-        [-0.69, 0.69].forEach((jx) => {
-          const sideJamb = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.34, 0.30), yellowFrameMat);
-          sideJamb.position.set(dx + jx, 1.41, 7.0);
-          house.add(sideJamb);
-        });
-
-        // Hinged Sky-Blue Door Leaf (Swings open inward during Scroll 1!)
-        const pivot = new THREE.Group();
+      // 3. Two hinged leaves meet at the center and swing inward during Scroll 1.
+      [-0.775, 0.775].forEach((dx, idx) => {
         const isLeftDoor = idx === 0;
-        pivot.position.set(isLeftDoor ? dx - 0.64 : dx + 0.64, 0.24, 7.0);
+        const direction = isLeftDoor ? 1 : -1;
+        const pivot = new THREE.Group();
+        pivot.position.set(dx * 2, 0.24, 7.0);
 
-        const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.26, 2.26, 0.08), skyBlueMat);
-        leaf.position.set(isLeftDoor ? 0.64 : -0.64, 1.13, 0);
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.55, 2.26, 0.08), skyBlueMat);
+        leaf.position.set(-dx, 1.13, 0);
         pivot.add(leaf);
 
         // Recessed inner wood-blue panel & silver handle
-        const innerP = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.75, 0.1), new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4 }));
-        innerP.position.set(isLeftDoor ? 0.64 : -0.64, 1.15, 0);
+        const innerP = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.75, 0.1), new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4 }));
+        innerP.position.set(-dx, 1.15, 0);
         pivot.add(innerP);
 
         const handle = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), yellowFrameMat);
-        handle.position.set(isLeftDoor ? 1.12 : -1.12, 1.05, 0.08);
+        handle.position.set(direction * 1.47, 1.05, 0.08);
         pivot.add(handle);
 
         house.add(pivot);

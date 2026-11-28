@@ -294,15 +294,15 @@
   <header class="fixed top-2.5 inset-x-0 z-50 px-3 sm:px-5">
     <nav class="max-w-7xl mx-auto hud-glass rounded-2xl px-3.5 sm:px-5 py-2 flex items-center justify-between gap-2 text-white">
       <!-- Brand -->
-      <button onclick="scrollToScene(0)" class="flex items-center gap-2.5 text-left cursor-pointer group shrink-0">
+      <button onclick="scrollToScene(0)" class="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer group">
         <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-lime-400 border border-yellow-300 flex items-center justify-center shadow">
           <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 11.5L12 4l9 7.5M5 10v9a1 1 0 001 1h12a1 1 0 001-1v-9"/>
           </svg>
         </div>
         <div class="leading-tight">
-          <span class="block font-display font-bold text-xs sm:text-sm text-white tracking-tight" data-home-setting="nama_yayasan">Memuat informasi yayasan...</span>
-          <span class="block text-[10px] text-lime-300 font-medium" data-home-setting="alamat">Memuat alamat...</span>
+          <span class="block truncate font-display font-bold text-xs sm:text-sm text-white tracking-tight" data-home-setting="nama_yayasan">Memuat informasi yayasan...</span>
+          <span class="block truncate text-[10px] text-lime-300 font-medium" data-home-setting="alamat">Memuat alamat...</span>
         </div>
       </button>
 
@@ -321,9 +321,13 @@
 
       <!-- Right Actions -->
       <div class="flex items-center gap-2 shrink-0">
-        <button onclick="openDonationModal()" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold text-slate-950 bg-gradient-to-r from-lime-400 via-yellow-300 to-amber-300 hover:brightness-105 shadow cursor-pointer flex items-center gap-1.5">
+        <a href="./portal/" aria-label="Login Admin" title="Login Admin" class="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-100 bg-white/10 border border-white/15 hover:bg-white/20">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4"/></svg>
+          <span>Admin</span>
+        </a>
+        <button aria-label="Donasi" onclick="openDonationModal()" class="px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-extrabold text-slate-950 bg-gradient-to-r from-lime-400 via-yellow-300 to-amber-300 hover:brightness-105 shadow cursor-pointer flex items-center gap-1.5">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
-          <span>Donasi</span>
+          <span class="hidden sm:inline">Donasi</span>
         </button>
 
         <button id="mobile-menu-btn" aria-label="Menu Bab" class="lg:hidden p-1.5 rounded-xl bg-white/10 border border-white/15 text-white cursor-pointer">
@@ -345,6 +349,10 @@
         <button data-nav="7" onclick="scrollToScene(7); toggleMobileDrawer(false);" class="nav-link-btn py-2 rounded-xl border border-transparent text-center">08 Unit Usaha</button>
         <button data-nav="8" onclick="scrollToScene(8); toggleMobileDrawer(false);" class="nav-link-btn py-2 rounded-xl border border-transparent text-center">09 Kontak</button>
       </div>
+      <a href="./portal/" class="mt-2 flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/10 text-xs font-bold text-white hover:bg-white/20">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4"/></svg>
+        Login Admin / Portal Pegawai
+      </a>
     </div>
   </header>
 
