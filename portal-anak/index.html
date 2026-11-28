@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0e765d">
+    <title>Portal Anak | Yayasan Markaz Yatim Duafa Qurani</title>
+    <link rel="stylesheet" href="portal-anak.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <main id="login-screen" class="login-screen">
+        <form id="login-form" class="login-card">
+            <div class="brand-mark"><i class="fa-solid fa-heart"></i></div>
+            <p class="eyebrow">YAYASAN MARKAZ</p>
+            <h1>Portal Anak</h1>
+            <p class="muted">Masuk untuk melihat tabungan dan perkembanganmu.</p>
+            <label>Email<input id="login-email" type="email" autocomplete="username" required></label>
+            <label>Password<input id="login-password" type="password" autocomplete="current-password" required></label>
+            <button type="submit" class="primary-button">Masuk</button>
+            <button type="button" id="reset-password-button" class="reset-button">Lupa password?</button>
+            <p id="login-error" class="error-message" role="status"></p>
+        </form>
+    </main>
+    <main id="password-screen" class="login-screen hidden">
+        <form id="password-form" class="login-card">
+            <div class="brand-mark"><i class="fa-solid fa-lock"></i></div>
+            <p class="eyebrow">LANGKAH PERTAMA</p>
+            <h1>Ganti password</h1>
+            <p class="muted">Password awal menggunakan tanggal lahirmu. Buat password baru minimal 8 karakter agar akun lebih aman.</p>
+            <label>Password baru<input id="new-password" type="password" minlength="8" autocomplete="new-password" required></label>
+            <label>Ulangi password<input id="confirm-password" type="password" minlength="8" autocomplete="new-password" required></label>
+            <button type="submit" class="primary-button">Simpan password baru</button>
+            <p id="password-error" class="error-message" role="status"></p>
+        </form>
+    </main>
+    <div id="portal-app" class="portal-shell hidden">
+        <header class="topbar">
+            <a class="brand" href="#beranda"><span class="brand-mark"><i class="fa-solid fa-heart"></i></span><span>Portal Anak<small>Markaz Yatim Duafa Qurani</small></span></a>
+            <button id="logout-button" class="logout-button" type="button"><i class="fa-solid fa-arrow-right-from-bracket"></i><span>Keluar</span></button>
+        </header>
+        <nav class="bottom-nav" aria-label="Navigasi portal">
+            <button type="button" class="active" data-page="beranda"><i class="fa-solid fa-house"></i><span>Beranda</span></button>
+            <button type="button" data-page="tabungan"><i class="fa-solid fa-wallet"></i><span>Tabungan</span></button>
+            <button type="button" data-page="perkembangan"><i class="fa-solid fa-star"></i><span>Perkembangan</span></button>
+            <button type="button" data-page="harapan"><i class="fa-solid fa-paper-plane"></i><span>Harapan</span></button>
+            <button type="button" data-page="pesan"><i class="fa-solid fa-envelope"></i><span>Pesan</span></button>
+            <button type="button" data-page="profil"><i class="fa-solid fa-user"></i><span>Profil</span></button>
+        </nav>
+        <main class="page-wrap">
+            <section id="child-page" aria-live="polite"></section>
+            <p id="portal-status" class="status-message" role="status"></p>
+        </main>
+    </div>
+    <script type="module" src="portal-anak.js"></script>
+</body>
+</html>

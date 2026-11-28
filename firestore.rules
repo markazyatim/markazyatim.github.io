@@ -1,0 +1,651 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function employeeExists() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/pegawai/$(request.auth.uid));
+    }
+
+    function employee() {
+      return get(/databases/$(database)/documents/pegawai/$(request.auth.uid)).data;
+    }
+
+    function role() {
+      return employee().get('role', '');
+    }
+
+    function assignedRoles(profile) {
+      return profile.get('roles', [profile.get('role', '')]);
+    }
+
+    function employeeHasRole(uid, roleName) {
+      return exists(/databases/$(database)/documents/pegawai/$(uid))
+        && assignedRoles(get(/databases/$(database)/documents/pegawai/$(uid)).data).hasAny([roleName]);
+    }
+
+    function isChildAccount(uid) {
+      return employeeHasRole(uid, 'Anak Asuh');
+    }
+
+    function isSuperAdmin() {
+      return employeeExists() && employeeHasRole(request.auth.uid, 'Super Admin');
+    }
+
+    function defaultPages(roleName) {
+      let pages = {
+        'Super Admin': ['dashboard', 'sdm', 'anak', 'keuangan', 'tahfidz', 'asrama', 'presensi', 'email', 'profil-pegawai', 'mikro', 'portal-anak', 'pengaturan', 'konten-publik'],
+        'Tata Usaha': ['dashboard', 'sdm', 'anak', 'keuangan', 'presensi', 'email', 'profil-pegawai', 'mikro'],
+        'Bendahara': ['dashboard', 'keuangan', 'presensi', 'email', 'profil-pegawai'],
+        'Pengasuh': ['dashboard', 'anak', 'asrama', 'presensi', 'email', 'profil-pegawai', 'mikro'],
+        'Musyrif': ['dashboard', 'tahfidz', 'presensi', 'email', 'profil-pegawai'],
+        'Security': ['dashboard', 'presensi', 'email', 'profil-pegawai', 'mikro'],
+        'Anak Asuh': ['dashboard', 'portal-anak', 'email', 'profil-pegawai'],
+        'Ketua Yayasan': ['dashboard']
+      };
+      return pages.get(roleName, ['dashboard']);
+    }
+
+    function configuredRoles() {
+      return exists(/databases/$(database)/documents/pengaturan/otoritas)
+        ? get(/databases/$(database)/documents/pengaturan/otoritas).data.get('roles', {})
+        : {};
+    }
+
+    function hasRolePage(roleName, page) {
+      let permissions = configuredRoles();
+      return page in ['pengaturan', 'konten-publik']
+        ? roleName == 'Super Admin'
+        : roleName == 'Super Admin'
+        || roleName == 'Anak Asuh' && page in ['dashboard', 'portal-anak', 'email', 'profil-pegawai']
+        || (permissions.keys().hasAny([roleName])
+          ? page in permissions.get(roleName, [])
+          : page in defaultPages(roleName));
+    }
+
+    function employeeHasPage(uid, page) {
+      return exists(/databases/$(database)/documents/pegawai/$(uid))
+        && employeeProfileHasPage(get(/databases/$(database)/documents/pegawai/$(uid)).data, page);
+    }
+
+    function employeeProfileHasPage(profile, page) {
+      let roles = assignedRoles(profile);
+      return (roles.size() > 0 && hasRolePage(roles[0], page))
+        || (roles.size() > 1 && hasRolePage(roles[1], page))
+        || (roles.size() > 2 && hasRolePage(roles[2], page));
+    }
+
+    function hasPage(page) {
+      return employeeExists() && employeeHasPage(request.auth.uid, page);
+    }
+
+    function validMailDirectoryEntry(uid) {
+      let profile = get(/databases/$(database)/documents/pegawai/$(uid)).data;
+      return request.resource.data.keys().hasOnly(['nama', 'email', 'role', 'roles', 'updated_at'])
+        && request.resource.data.keys().hasAll(['nama', 'email', 'role', 'roles', 'updated_at'])
+        && request.resource.data.nama == profile.get('nama', '')
+        && request.resource.data.email == profile.get('email', '')
+        && request.resource.data.role == profile.get('role', '')
+        && request.resource.data.roles == assignedRoles(profile)
+        && request.resource.data.updated_at == request.time
+        && employeeHasPage(uid, 'email');
+    }
+
+    function dashboardDataPage(dataType) {
+      return dataType in ['monthly_report', 'medication', 'duty', 'daily_menu']
+        ? 'asrama'
+        : dataType in ['food_stock', 'asset_maintenance', 'visitor', 'courier']
+          ? 'mikro'
+          : dataType == 'savings'
+            ? 'portal-anak'
+            : dataType == 'zakat_haul'
+              ? 'keuangan'
+              : dataType == 'tasmi_target'
+                ? 'tahfidz'
+                : 'none';
+    }
+
+    function validDashboardData() {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+          'type', 'name', 'title', 'category', 'date', 'amount', 'threshold',
+          'details', 'status', 'created_by', 'created_at'
+        ])
+        && data.keys().hasAll(['type', 'status', 'created_by', 'created_at'])
+        && data.type is string
+        && data.status is string
+        && data.created_by == request.auth.uid
+        && data.created_at is timestamp
+        && data.created_at <= request.time
+        && data.created_at >= request.time - duration.value(5, 'm')
+        && (
+          data.type == 'monthly_report'
+            && data.status == 'submitted'
+            && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+            && data.date is string && data.date.matches('^[0-9]{4}-[0-9]{2}$')
+            && data.details is string && data.details.size() <= 3000
+          || data.type in ['medication', 'duty']
+            && data.status == 'scheduled'
+            && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+            && data.title is string && data.title.size() > 0 && data.title.size() <= 160
+            && data.date is string && data.date.size() >= 10 && data.date.size() <= 30
+            && data.details is string && data.details.size() <= 1000
+          || data.type == 'daily_menu'
+            && data.status == 'planned'
+            && data.title is string && data.title.size() > 0 && data.title.size() <= 300
+            && data.date is string && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && data.amount is number && data.amount > 0 && data.amount <= 10000
+          || data.type == 'food_stock'
+            && data.status == 'stocked'
+            && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+            && data.category is string && data.category.size() > 0 && data.category.size() <= 30
+            && data.amount is number && data.amount >= 0 && data.amount <= 1000000
+            && data.threshold is number && data.threshold >= 0 && data.threshold <= 1000000
+          || data.type == 'asset_maintenance'
+            && data.status == 'scheduled'
+            && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+            && data.title is string && data.title.size() > 0 && data.title.size() <= 160
+            && data.date is string && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && data.get('details', '') is string && data.get('details', '').size() <= 1000
+          || data.type == 'visitor'
+            && data.status == 'active'
+            && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+            && data.title is string && data.title.size() > 0 && data.title.size() <= 120
+            && data.details is string && data.details.size() <= 500
+          || data.type == 'courier'
+            && data.status == 'waiting'
+            && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+            && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+            && data.details is string && data.details.size() <= 500
+          || data.type == 'savings'
+            && data.status == 'active'
+            && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+            && data.title is string && data.title.size() > 0 && data.title.size() <= 160
+            && data.amount is number && data.amount > 0 && data.amount <= 1000000000
+            && data.threshold is number && data.threshold >= 0 && data.threshold <= data.amount
+            && (isSuperAdmin() || data.name == employee().get('nama', ''))
+          || data.type == 'zakat_haul'
+            && data.status == 'scheduled'
+            && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+            && data.date is string && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && data.get('details', '') is string && data.get('details', '').size() <= 300
+          || data.type == 'tasmi_target'
+            && data.status == 'planned'
+            && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+            && data.title is string && data.title.size() > 0 && data.title.size() <= 120
+            && data.date is string && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && data.get('details', '') is string && data.get('details', '').size() <= 1000
+        );
+    }
+
+    function validDonation() {
+      return request.resource.data.keys().hasOnly([
+          'nama_donatur', 'no_wa', 'nominal', 'peruntukan', 'url_bukti',
+          'gambar_id', 'gambar_public_id', 'status', 'tanggal'
+        ])
+        && request.resource.data.keys().hasAll([
+          'nama_donatur', 'no_wa', 'nominal', 'peruntukan', 'url_bukti', 'status', 'tanggal'
+        ])
+        && request.resource.data.nama_donatur is string
+        && request.resource.data.nama_donatur.size() >= 2
+        && request.resource.data.nama_donatur.size() <= 120
+        && request.resource.data.no_wa is string
+        && request.resource.data.no_wa.size() <= 30
+        && request.resource.data.nominal is number
+        && request.resource.data.nominal > 0
+        && request.resource.data.nominal <= 100000000000
+        && request.resource.data.peruntukan is string
+        && request.resource.data.peruntukan.size() <= 500
+        && request.resource.data.url_bukti is string
+        && request.resource.data.url_bukti.matches('https://res[.]cloudinary[.]com/li5arsxx/image/upload/.*')
+        && request.resource.data.status == 'Menunggu Verifikasi'
+        && request.resource.data.tanggal is string
+        && request.resource.data.tanggal.size() == 10;
+    }
+
+    match /pegawai/{uid} {
+      allow read: if employeeExists() && (uid == request.auth.uid || hasPage('sdm'));
+      allow create: if isSuperAdmin()
+        && request.resource.data.keys().hasOnly([
+          'nama', 'email', 'no_wa', 'role', 'roles', 'jenis_akun', 'anak_uid', 'must_change_password',
+          'nik', 'tempat_lahir', 'tanggal_lahir',
+          'jenis_kelamin', 'alamat', 'pendidikan', 'kontak_darurat', 'created_at',
+          'created_by', 'updated_by', 'profile_photo_url', 'cover_photo_url'
+        ])
+        && request.resource.data.nama is string
+        && request.resource.data.email is string
+        && request.resource.data.role is string
+        && (!request.resource.data.keys().hasAny(['roles'])
+          || request.resource.data.roles is list
+            && request.resource.data.roles.size() > 0
+            && request.resource.data.roles.size() <= 3
+            && request.resource.data.roles.hasAny([request.resource.data.role]))
+        && request.resource.data.created_by == request.auth.uid;
+      allow update: if isSuperAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'nama', 'email', 'no_wa', 'role', 'roles', 'nik', 'tempat_lahir', 'tanggal_lahir',
+            'jenis_kelamin', 'alamat', 'pendidikan', 'kontak_darurat', 'updated_by'
+          ])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['roles'])
+            || request.resource.data.roles is list
+              && request.resource.data.roles.size() > 0
+              && request.resource.data.roles.size() <= 3
+              && request.resource.data.roles.hasAny([request.resource.data.role]))
+        || employeeExists()
+          && uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'nama', 'no_wa', 'nik', 'tempat_lahir', 'tanggal_lahir',
+            'jenis_kelamin', 'alamat', 'pendidikan', 'kontak_darurat',
+            'profile_photo_url', 'cover_photo_url', 'updated_by', 'must_change_password'
+          ])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['updated_by'])
+            || request.resource.data.updated_by == request.auth.uid)
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['must_change_password'])
+            || employeeHasRole(uid, 'Anak Asuh')
+              && resource.data.get('must_change_password', false) == true
+              && request.resource.data.must_change_password == false);
+      allow delete: if isSuperAdmin() && uid != request.auth.uid;
+    }
+
+    match /anak/{id} {
+      allow read: if hasPage('anak') || hasPage('asrama') || hasPage('tahfidz')
+        || employeeExists() && resource.data.get('akun_uid', '') == request.auth.uid;
+      allow create: if hasPage('anak')
+        && request.resource.data.created_by == request.auth.uid
+        && (!request.resource.data.keys().hasAny(['akun_uid'])
+          || request.resource.data.akun_uid is string);
+      allow delete: if hasPage('anak');
+      allow update: if isSuperAdmin();
+    }
+
+    match /presensi_pegawai/{id} {
+      allow read: if employeeExists()
+        && (resource.data.pegawai_uid == request.auth.uid || isSuperAdmin());
+      allow create: if employeeExists()
+        && hasPage('presensi')
+        && request.resource.data.pegawai_uid == request.auth.uid
+        && request.resource.data.role == role()
+        && request.resource.data.nama_pegawai == employee().get('nama', '')
+        && request.resource.data.tanggal is string
+        && request.resource.data.waktu is string
+        && request.resource.data.keys().hasOnly([
+          'pegawai_uid', 'nama_pegawai', 'role', 'tanggal', 'waktu', 'latitude',
+          'longitude', 'jarak_meter', 'url_foto', 'foto_media_id',
+          'status_lokasi', 'created_at'
+        ]);
+      allow update, delete: if isSuperAdmin();
+    }
+
+    match /arus_kas/{id} {
+      allow read: if hasPage('keuangan');
+      allow create: if hasPage('keuangan')
+        && request.resource.data.created_by == request.auth.uid
+        && request.resource.data.get('kategori', 'Umum')
+          in ['Umum', 'Zakat', 'Wakaf', 'Infaq Operasional', 'Dapur', 'Listrik'];
+      allow update, delete: if isSuperAdmin();
+    }
+
+    match /donasi_masuk/{id} {
+      allow read: if hasPage('keuangan');
+      allow create: if (signedIn()
+          && hasPage('keuangan')
+          && request.resource.data.created_by == request.auth.uid)
+        || validDonation();
+      allow update: if hasPage('keuangan')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'diverifikasi_pada', 'updated_by'
+        ])
+        && request.resource.data.status in ['Menunggu Verifikasi', 'Disetujui', 'Ditolak']
+        && request.resource.data.updated_by == request.auth.uid;
+      allow delete: if isSuperAdmin();
+    }
+
+    match /tahfidz/{id} {
+      allow read: if hasPage('tahfidz')
+        || employeeHasRole(request.auth.uid, 'Anak Asuh')
+          && hasPage('portal-anak')
+          && exists(/databases/$(database)/documents/anak/$(employee().get('anak_uid', '')))
+          && resource.data.nama_santri == get(/databases/$(database)/documents/anak/$(employee().get('anak_uid', ''))).data.get('nama', '');
+      allow create: if hasPage('tahfidz')
+        && request.resource.data.created_by == request.auth.uid;
+      allow update, delete: if isSuperAdmin();
+    }
+
+    match /jurnal_asrama/{id} {
+      allow read: if hasPage('asrama')
+        || employeeHasRole(request.auth.uid, 'Anak Asuh')
+          && hasPage('portal-anak')
+          && exists(/databases/$(database)/documents/anak/$(employee().get('anak_uid', '')))
+          && resource.data.nama_santri == get(/databases/$(database)/documents/anak/$(employee().get('anak_uid', ''))).data.get('nama', '');
+      allow create: if hasPage('asrama')
+        && request.resource.data.created_by == request.auth.uid;
+      allow update, delete: if isSuperAdmin();
+    }
+
+    match /izin_keluar/{id} {
+      allow read: if hasPage('mikro');
+      allow create: if hasPage('mikro')
+        && request.resource.data.created_by == request.auth.uid;
+      allow update: if hasPage('mikro')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updated_by'])
+        && request.resource.data.status in ['Di Luar', 'Sudah Kembali']
+        && request.resource.data.updated_by == request.auth.uid;
+      allow delete: if isSuperAdmin();
+    }
+
+    match /tiket_perbaikan/{id} {
+      allow read: if hasPage('mikro');
+      allow create: if hasPage('mikro')
+        && request.resource.data.created_by == request.auth.uid
+        && request.resource.data.get('urgensi', 'Normal') in ['Normal', 'Tinggi', 'Darurat'];
+      allow update: if hasPage('mikro')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updated_by'])
+        && request.resource.data.status in ['Belum Diperbaiki', 'Selesai']
+        && request.resource.data.updated_by == request.auth.uid;
+      allow delete: if isSuperAdmin();
+    }
+
+    match /kotak_harapan/{id} {
+      allow create: if hasPage('portal-anak')
+        && request.resource.data.pemohon_uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['nama', 'barang', 'tanggal', 'pemohon_uid'])
+        && request.resource.data.nama is string
+        && request.resource.data.nama.size() >= 2
+        && request.resource.data.nama.size() <= 80
+        && request.resource.data.barang is string
+        && request.resource.data.barang.size() >= 2
+        && request.resource.data.barang.size() <= 500
+        && request.resource.data.tanggal is string;
+      allow read: if isSuperAdmin()
+        || employeeHasRole(request.auth.uid, 'Pengasuh') && hasPage('asrama')
+        || employeeExists() && resource.data.pemohon_uid == request.auth.uid;
+      allow update: if isSuperAdmin()
+        || employeeHasRole(request.auth.uid, 'Pengasuh')
+          && hasPage('asrama')
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updated_by'])
+          && request.resource.data.status == 'Selesai'
+          && request.resource.data.updated_by == request.auth.uid;
+      allow delete: if isSuperAdmin();
+    }
+
+    match /prestasi_anak/{id} {
+      allow read: if hasPage('anak')
+        || employeeExists() && exists(/databases/$(database)/documents/anak/$(resource.data.get('anak_uid', '')))
+          && get(/databases/$(database)/documents/anak/$(resource.data.get('anak_uid', ''))).data.get('akun_uid', '') == request.auth.uid;
+      allow create: if hasPage('anak')
+        && request.resource.data.keys().hasOnly([
+          'anak_uid', 'nama', 'judul', 'deskripsi', 'tanggal', 'created_by', 'created_at'
+        ])
+        && request.resource.data.keys().hasAll([
+          'anak_uid', 'nama', 'judul', 'deskripsi', 'tanggal', 'created_by', 'created_at'
+        ])
+        && exists(/databases/$(database)/documents/anak/$(request.resource.data.anak_uid))
+        && request.resource.data.nama == get(/databases/$(database)/documents/anak/$(request.resource.data.anak_uid)).data.get('nama', '')
+        && request.resource.data.judul is string
+        && request.resource.data.judul.size() > 0
+        && request.resource.data.judul.size() <= 160
+        && request.resource.data.deskripsi is string
+        && request.resource.data.deskripsi.size() <= 2000
+        && request.resource.data.tanggal is string
+        && request.resource.data.created_by == request.auth.uid
+        && request.resource.data.created_at == request.time;
+      allow update, delete: if isSuperAdmin();
+    }
+
+    match /ruang_curhat/{id} {
+      allow create: if hasPage('portal-anak')
+        && request.resource.data.pemohon_uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['nama', 'pesan', 'tanggal', 'pemohon_uid'])
+        && request.resource.data.nama is string
+        && request.resource.data.nama.size() >= 2
+        && request.resource.data.nama.size() <= 80
+        && request.resource.data.pesan is string
+        && request.resource.data.pesan.size() >= 2
+        && request.resource.data.pesan.size() <= 5000
+        && request.resource.data.tanggal is string;
+      allow read: if isSuperAdmin()
+        || employeeHasRole(request.auth.uid, 'Pengasuh') && hasPage('asrama')
+        || employeeExists() && resource.data.pemohon_uid == request.auth.uid;
+      allow update: if isSuperAdmin()
+        || employeeHasRole(request.auth.uid, 'Pengasuh')
+          && hasPage('asrama')
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updated_by'])
+          && request.resource.data.status == 'Selesai'
+          && request.resource.data.updated_by == request.auth.uid;
+      allow delete: if isSuperAdmin();
+    }
+
+    match /pengaturan/otoritas {
+      allow read: if employeeExists();
+      allow write: if isSuperAdmin();
+    }
+
+    match /tabungan_transaksi/{id} {
+      allow read: if hasPage('keuangan')
+        || employeeExists() && resource.data.akun_uid == request.auth.uid;
+      allow create: if hasPage('keuangan')
+        && request.resource.data.keys().hasOnly([
+          'anak_uid', 'akun_uid', 'nama_anak', 'jenis', 'nominal',
+          'keterangan', 'created_at', 'created_by'
+        ])
+        && request.resource.data.keys().hasAll([
+          'anak_uid', 'akun_uid', 'nama_anak', 'jenis', 'nominal',
+          'keterangan', 'created_at', 'created_by'
+        ])
+        && exists(/databases/$(database)/documents/anak/$(request.resource.data.anak_uid))
+        && get(/databases/$(database)/documents/anak/$(request.resource.data.anak_uid)).data.get('akun_uid', '') == request.resource.data.akun_uid
+        && get(/databases/$(database)/documents/anak/$(request.resource.data.anak_uid)).data.get('nama', '') == request.resource.data.nama_anak
+        && request.resource.data.jenis in ['masuk', 'keluar']
+        && request.resource.data.nominal is number
+        && request.resource.data.nominal > 0
+        && request.resource.data.nominal <= 100000000
+        && request.resource.data.keterangan is string
+        && request.resource.data.keterangan.size() <= 300
+        && request.resource.data.created_by == request.auth.uid
+        && request.resource.data.created_at == request.time;
+      allow update, delete: if isSuperAdmin();
+    }
+
+    match /pengaturan/dashboard_widgets {
+      allow read: if employeeExists();
+      allow write: if isSuperAdmin();
+    }
+
+    match /dashboard_data/{id} {
+      allow read: if employeeExists()
+        && (isSuperAdmin()
+          || dashboardDataPage(resource.data.get('type', '')) != 'none'
+            && hasPage(dashboardDataPage(resource.data.get('type', '')))
+            && (resource.data.type != 'savings'
+              || resource.data.name == employee().get('nama', '')));
+      allow create: if employeeExists()
+        && dashboardDataPage(request.resource.data.get('type', '')) != 'none'
+        && hasPage(dashboardDataPage(request.resource.data.type))
+        && validDashboardData();
+      allow update: if employeeExists()
+        && dashboardDataPage(resource.data.get('type', '')) != 'none'
+        && hasPage(dashboardDataPage(resource.data.type))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'threshold', 'updated_by'])
+        && request.resource.data.updated_by == request.auth.uid
+        && ((resource.data.type == 'visitor'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updated_by'])
+              && request.resource.data.status == 'returned')
+          || (resource.data.type == 'courier'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updated_by'])
+              && request.resource.data.status == 'received')
+          || (resource.data.type == 'asset_maintenance'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updated_by'])
+              && request.resource.data.status == 'Selesai')
+          || (resource.data.type == 'tasmi_target'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updated_by'])
+              && request.resource.data.status == 'Selesai')
+          || (resource.data.type == 'savings'
+              && (isSuperAdmin() || resource.data.name == employee().get('nama', ''))
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['threshold', 'updated_by'])
+              && request.resource.data.threshold is number
+              && request.resource.data.threshold >= 0
+              && request.resource.data.threshold <= resource.data.amount));
+      allow delete: if isSuperAdmin();
+    }
+
+    match /pengaturan/presensi {
+      allow read: if employeeExists();
+      allow write: if isSuperAdmin();
+    }
+
+    match /pengaturan/website {
+      allow read: if true;
+      allow write: if isSuperAdmin();
+    }
+
+    match /pengaturan/profil {
+      allow read: if true;
+      allow write: if isSuperAdmin();
+    }
+
+    match /pengaturan/{id} {
+      allow read, write: if isSuperAdmin();
+    }
+
+    match /legalitas_yayasan/{id} {
+      allow read: if true;
+      allow write: if isSuperAdmin();
+    }
+
+    match /pengurus_yayasan/{id} {
+      allow read: if true;
+      allow write: if isSuperAdmin();
+    }
+
+    match /program/{id} {
+      allow read: if resource.data.get('dipublikasikan', false) == true;
+      allow write: if isSuperAdmin();
+    }
+
+    match /berita/{id} {
+      allow read: if resource.data.get('dipublikasikan', false) == true;
+      allow write: if isSuperAdmin();
+    }
+
+    match /laporan_transparansi/{id} {
+      allow read: if true;
+      allow write: if isSuperAdmin();
+    }
+
+    match /cloudinary_media/{id} {
+      allow read: if isSuperAdmin();
+      allow create: if request.resource.data.keys().hasOnly([
+          'url', 'public_id', 'cloud_name', 'context', 'original_name',
+          'stored_name', 'format', 'bytes', 'uploaded_at', 'uploaded_by'
+        ])
+        && request.resource.data.cloud_name == 'li5arsxx'
+        && request.resource.data.url is string
+        && request.resource.data.url.matches('https://res[.]cloudinary[.]com/li5arsxx/image/upload/.*')
+        && request.resource.data.bytes is number
+        && request.resource.data.bytes > 0
+        && request.resource.data.bytes <= 12582912
+        && ((signedIn()
+            && request.resource.data.uploaded_by == request.auth.uid
+            && request.resource.data.context in [
+              'employee_profile', 'employee_cover', 'foto-anak', 'presensi',
+              'qris', 'banner-beranda', 'pengurus', 'legalitas', 'program', 'berita',
+              'bukti-donasi'
+            ])
+          || (!signedIn()
+            && request.resource.data.uploaded_by == null
+            && request.resource.data.context == 'bukti-donasi'));
+      allow update, delete: if isSuperAdmin();
+    }
+
+    match /internal_mail/{id} {
+      allow read: if hasPage('email')
+        && (resource.data.from_uid == request.auth.uid || resource.data.to_uid == request.auth.uid);
+      allow create: if hasPage('email')
+        && request.resource.data.keys().hasOnly([
+          'from_uid', 'from_name', 'to_uid', 'to_name', 'subject', 'body',
+          'created_at', 'read_at', 'recipient_deleted', 'sender_deleted'
+        ])
+        && request.resource.data.keys().hasAll([
+          'from_uid', 'from_name', 'to_uid', 'to_name', 'subject', 'body',
+          'created_at', 'read_at', 'recipient_deleted', 'sender_deleted'
+        ])
+        && request.resource.data.from_uid == request.auth.uid
+        && request.resource.data.from_name == employee().get('nama', '')
+        && request.resource.data.to_uid is string
+        && request.resource.data.to_uid != request.auth.uid
+        && exists(/databases/$(database)/documents/pegawai/$(request.resource.data.to_uid))
+        && (
+          isChildAccount(request.auth.uid)
+            ? isChildAccount(request.resource.data.to_uid)
+            : employeeHasPage(request.resource.data.to_uid, 'email')
+        )
+        && request.resource.data.to_name == get(
+          /databases/$(database)/documents/pegawai/$(request.resource.data.to_uid)
+        ).data.get('nama', '')
+        && request.resource.data.subject is string
+        && request.resource.data.subject.size() > 0
+        && request.resource.data.subject.size() <= 160
+        && request.resource.data.body is string
+        && request.resource.data.body.size() > 0
+        && request.resource.data.body.size() <= 20000
+        && request.resource.data.created_at == request.time
+        && request.resource.data.read_at == null
+        && request.resource.data.recipient_deleted == false
+        && request.resource.data.sender_deleted == false;
+      allow update: if hasPage('email')
+        && (resource.data.to_uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read_at'])
+          && request.resource.data.read_at == request.time
+          || resource.data.to_uid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['recipient_deleted'])
+            && request.resource.data.recipient_deleted is bool
+          || resource.data.from_uid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sender_deleted'])
+            && request.resource.data.sender_deleted is bool);
+      allow delete: if false;
+    }
+
+    match /pegawai_email/{uid} {
+      allow read: if hasPage('email');
+      allow create, update: if (employeeExists()
+          && uid == request.auth.uid
+          && hasPage('email')
+          && validMailDirectoryEntry(uid))
+        || (isSuperAdmin()
+          && validMailDirectoryEntry(uid));
+      allow delete: if isSuperAdmin();
+    }
+
+    match /anak_kontak/{uid} {
+      allow read: if hasPage('anak') || hasPage('email') || hasPage('keuangan') || isChildAccount(request.auth.uid);
+      allow create, update: if hasPage('anak')
+        && exists(/databases/$(database)/documents/pegawai/$(uid))
+        && employeeHasRole(uid, 'Anak Asuh')
+        && request.resource.data.keys().hasOnly(['nama', 'anak_uid', 'updated_at'])
+        && request.resource.data.keys().hasAll(['nama', 'anak_uid', 'updated_at'])
+        && request.resource.data.nama == get(/databases/$(database)/documents/pegawai/$(uid)).data.get('nama', '')
+        && request.resource.data.anak_uid == get(/databases/$(database)/documents/pegawai/$(uid)).data.get('anak_uid', '')
+        && exists(/databases/$(database)/documents/anak/$(request.resource.data.anak_uid))
+        && get(/databases/$(database)/documents/anak/$(request.resource.data.anak_uid)).data.get('akun_uid', '') == uid
+        && request.resource.data.updated_at == request.time;
+      allow delete: if hasPage('anak');
+    }
+
+    match /anak_email/{uid} {
+      allow read: if isSuperAdmin();
+      allow write: if false;
+    }
+
+    match /audit_logs/{id} {
+      allow read: if isSuperAdmin();
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

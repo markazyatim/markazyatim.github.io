@@ -1,0 +1,375 @@
+# PROMPT SPESIFIKASI PENGEMBANGAN SISTEM (BAGIAN 1 / 3)
+# PROYEK: SISTEM SPA POS TERPADU MULTI-DIVISI (PERCETAKAN, ATK, SERVIS PC/LAPTOP, STUDIO FOTO, & PHOTOBOOTH)
+
+Bertindaklah sebagai Senior Full-Stack Architect, UI/UX Designer, dan Lead Engineer. Buatkan kode sumber lengkap aplikasi Single Page Application (SPA) Point of Sale (POS) dan Sistem Manajemen Operasional Toko Terintegrasi. 
+
+Aplikasi ini menggabungkan 5 jenis usaha fisik dalam satu tempat:
+1. Penjualan Ritel & ATK
+2. Percetakan, Desain & Penjilidan (termasuk Maklon/Sub-kontrak)
+3. Reparasi & Servis Komputer/Laptop
+4. Studio Foto & Persewaan Properti/Kostum
+5. Photobooth Mandiri
+
+## 1. SPESIFIKASI TEKNOLOGI & ARSITEKTUR SISTEM
+- Model Aplikasi: Single Page Application (SPA) berbasis Vanilla JavaScript murni, Semantic HTML5, dan Modern CSS3 (tanpa framework berat seperti React/Vue/Angular guna performa kilat dan portabilitas tinggi).
+- Hosting & Lingkungan: Siap dijalankan langsung di GitHub Pages (Client-side routing berbasis Hash: `#/kasir`, `#/servis`, `#/antrean`, `#/stok`, `#/laporan`, `#/pengaturan`).
+- Backend & Basis Data: 
+  * Firebase (Authentication untuk akses multi-pengguna, Realtime Database/Cloud Firestore dengan Realtime Listener aktif untuk papan antrean kerja otomatis).
+  * Firebase Security Rules ketat untuk membatasi hak akses data berdasarkan peran (*role-based authorization*).
+- Manajemen Media/Foto: Integrasi Cloudinary API via Unsigned Upload Preset langsung dari browser kasir/teknisi untuk menyimpan foto fisik laptop, foto studio, dan aset cetak.
+- Mode Offline & Persistensi: IndexedDB (Client-side database) dengan mekanisme Offline Queue & Auto-Sync saat koneksi internet pulih.
+- Integrasi Perangkat Keras:
+  * Pemindai Barcode: Input listener global berbasis Keyboard Emulation (HID) dengan pemisah *Enter*.
+  * Pencetakan Nota: CSS Media Print teroptimasi untuk Printer Thermal (58mm/80mm) dan Faktur Resmi Kertas A4/A5, serta dukungan perintah ESC/POS via Web Serial/WebUSB API.
+- Notifikasi Pelanggan: Generator tautan URL WhatsApp API otomatis (`https://wa.me/{nomor}?text={pesan}`) untuk notifikasi instan tanpa biaya pihak ketiga.
+
+---
+
+## 2. MODUL TRANSAKSI & KASIR TERPADU (CORE CHECKOUT ENGINE)
+
+Rancang antarmuka kasir satu pintu (*single-screen checkout*) yang mampu menangani alur transaksi campuran:
+
+### A. Keranjang Belanja Multikategori
+- Satu antarmuka keranjang yang mampu menampung 4 karakter transaksi secara bersamaan:
+  1. Barang langsung bawa pulang (ATK, aksesori, minuman).
+  2. Jasa instan selesai di tempat (fotokopi, cetak kilat, token photobooth).
+  3. Jasa produksi bertahap (cetak banner, spanduk, jilid skripsi).
+  4. Tiket pengerjaan bertahap (servis laptop, reservasi sesi foto studio).
+- Line-Item Independent Status: Setiap baris pesanan di keranjang memiliki status item independen (`Selesai di Meja`, `Masuk Antrean Produksi`, `Menunggu Diagnosa`, `Dibatalkan`). Pembatalan pada satu baris pesanan (misal: spanduk batal cetak) tidak menghapus baris belanjaan ATK atau pembayaran DP foto yang ada dalam satu nomor faktur.
+
+### B. Arsitektur Pembayaran Fleksibel (Multi-Tender & Multi-Stage)
+- Split Payment (Pembayaran Terbagi): Formulir pembayaran yang mengizinkan pembayaran gabungan dalam satu transaksi (contoh: Total Rp500.000 dibayar Tunai Rp100.000, QRIS Rp250.000, dan Piutang Rp150.000). Sistem memvalidasi saldo sisa harus tepat Rp0 sebelum transaksi dapat ditutup.
+- Pembayaran Bertahap (DP & Pelunasan):
+  * Opsi input Uang Muka (Down Payment) berupa persentase atau nominal kustom.
+  * Sisa pembayaran otomatis dialihkan menjadi status `Piutang Pesanan Menggantung` dan otomatis ditagihkan saat status pengerjaan beralih ke `Pengambilan Barang`.
+- Klaim Uang Muka Hangus (Forfeited Deposit): Tombol khusus dengan otorisasi supervisor untuk mengeksekusi uang muka yang ditinggal pelanggan melebihi batas waktu (misal: 14 hari tanpa konfirmasi). Saldo DP dialihkan dari pos `Kewajiban Jasa` ke pos `Pendapatan Non-Operasional Toko`, dan jadwal studio/antrean dibebaskan.
+
+### C. Manajemen Kasbon & Piutang Instansi
+- Metode Bayar `Tempo / Kasbon`: Menampung pesanan kantor desa, sekolah, atau yayasan langganan.
+- Validasi Batas Kredit & Jatuh Tempo: Pengecekan otomatis limit plafon utang pelanggan. Jika total piutang berjalan melampaui limit atau melewati tanggal jatuh tempo, sistem mengunci opsi tempo dan meminta input PIN otorisasi Pemilik Toko.
+- Rekap Faktur Kolektif (Invoice Tagihan Berkala): Generator dokumen tagihan gabungan format A4 yang merangkum 10–50 nota pesanan kecil selama 1 bulan menjadi satu dokumen tagihan resmi untuk bendahara instansi.
+
+### D. Manajemen Saldo Deposit Pelanggan (Prepaid Balance)
+- Fitur titipan uang tunai pelanggan langganan di muka.
+- Metode pembayaran `Potong Saldo`: Mengurangi saldo deposit pelanggan secara otomatis saat kasir memproses pesanan cetak berkala, menampilkan nominal potongan dan sisa saldo berjalan di struk.
+
+### E. Pembulatan Kas Tunai & Kembalian Donasi
+- Aturan Pembulatan Kas: Pengaturan pembulatan nominal otomatis ke atas/ke bawah (kelipatan Rp500 atau Rp1.000) khusus pada pembayaran tunai untuk mengatasi kelangkaan koin receh.
+- Opsi Donasi Receh: Tombol cepat untuk mengalihkan kembalian ganjil (misal: Rp300) ke pos pembukuan `Kotak Donasi Sosial Toko` atas persetujuan pembeli.
+
+### F. Dual-Engine Printer Template
+- Template Cetak Thermal (58mm/80mm): Berisi logo toko, nama kasir, nomor invoice, daftar belanja ringkas, status lunas/DP, barcode/QR nota, dan tautan tracking pesanan.
+- Template Cetak Dokumen Legal (A4/A5): Digunakan untuk tiket servis laptop dan faktur pesanan instansi. Memuat tabel rincian biaya lengkap, data legalitas toko, syarat & ketentuan garansi, serta kolom tanda tangan basah pelanggan dan staf kasir.
+
+---
+
+## 3. MODUL RITEL & PENJUALAN ATK (BARANG JADI)
+
+Kelola inventaris barang jadi, barcode, dan pengadaan barang:
+
+### A. Mesin Pencarian & Pemindaian
+- Listener pemindai barcode otomatis yang langsung memasukkan kuantitas item ke keranjang belanja saat kode EAN-13 atau barcode internal terdeteksi.
+- Panel Quick Shortcut di layar kasir untuk item cepat laku tanpa kode batang (misal: amplop cokelat, map kertas, materai).
+
+### B. Hierarki Multi-Satuan & Harga Grosir Dinamis
+- Konversi Satuan Bertingkat: Struktur data stok hierarkis (contoh: 1 Dus = 5 Rim = 2.500 Lembar; 1 Pak Pulpen = 12 Pcs). Pemotongan stok otomatis dihitung berdasarkan satuan terkecil.
+- Tiered Pricing Engine: Perubahan harga otomatis berdasarkan batas kuantitas belanja (misal: 1 pcs Rp3.000, jika input kuantitas >= 12 pcs harga otomatis berubah menjadi Rp2.500/pcs).
+
+### C. Pengendalian Stok & Retur Pemasok (RMA)
+- Peringatan Ambang Batas Stok Kritis: Indikator visual merah dan laporan otomatis untuk barang yang mendekati batas minimum stok guna pembuatan Purchase Order (PO).
+- Modul Karantina Retur Distributor (RMA): Fitur penarikan barang rusak/cacat pabrik dari etalase ke status `Karantina Retur`, mencatat nomor ekspedisi distributor, dan memantau status penggantian unit atau pemotongan nota utang supplier.
+
+---
+
+## 4. MODUL PERCETAKAN, PENJILIDAN & MAKLON (SUB-KONTRAK)
+
+Mengakomodasi perhitungan biaya variabel, bahan baku, dan alur pengerjaan luar:
+
+### A. Kalkulator Dimensi Otomatis (Cetak Banner & Spanduk)
+- Input Dinamis Panjang × Lebar (satuan meter/cm).
+- Sistem pembulatan luas otomatis (misal: minimal hitung 1 m², pembulatan ke atas per 0,5 m²).
+- Multi-Bahan: Flexi Standard, Flexi Korea, Albatros, Sticker Vinyl, dll.
+- Kotak Centang Finishing: Mata ayam (ring besi), selongsong pipa, lem lipat keliling, potong pas gambar. Biaya finishing otomatis terakumulasi ke harga item.
+
+### B. Kalkulator Lembaran & Jasa Finishing Tambahan
+- Hitungan Kuantitas Klik per Lembar (A4, F4, A3+) dikalikan jenis kertas (HVS 70/80g, Art Paper, Art Carton, Stiker Kromo).
+- Add-on Jasa Finishing Terpisah: Jilid lakban, jilid spiral kawat, jilid hardcover, laminasi panas/dingin (glossy/doff), creasing/garis lipat, dan penomoran nota.
+
+### C. Alur Kerja Sub-Kontrak (Maklon Vendor Rekanan)
+- Fitur input khusus untuk pesanan yang dilempar ke pihak ketiga (misal: plakat akrilik, stempel flash, sablon kaos).
+- Kasir menginput: *Harga Jual ke Pelanggan* dan *Biaya Modal Vendor Rekanan*.
+- Integrasi Kas Kecil: Pengeluaran DP/pelunasan ke vendor rekanan memotong kas kecil toko dan otomatis terhubung ke ID Pesanan, sehingga laporan laba kotor menampilkan selisih margin keuntungan bersih toko secara riil.
+
+### D. Manajemen Afkir & Bahan Rusak (Waste Production)
+- Tombol `Catat Afkir / Rusak`: Digunakan jika mesin cetak macet atau salah potong bahan.
+- Stok bahan baku (kertas/rol spanduk) terpotong otomatis di sistem sesuai meteran yang rusak dengan label *Waste Internal*, tanpa mengubah atau merusak nominal tagihan pada nota pelanggan.
+
+### E. Penataan Aset Digital & Masa Simpan (File Retention)
+- Standarisasi Folder Kerja: Sistem otomatis membuat pola penamaan folder: `[NO-NOTA_NamaPelanggan_JenisPesanan]`.
+- Retention Policy: Indikator pengingat otomatis untuk menghapus berkas pesanan lama yang sudah selesai diambil melewati 30 hari guna mencegah kepenuhan ruang penyimpanan lokal.
+
+# PROMPT SPESIFIKASI PENGEMBANGAN SISTEM (BAGIAN 2 / 3)
+# PROYEK: SISTEM SPA POS TERPADU MULTI-DIVISI (PERCETAKAN, ATK, SERVIS PC/LAPTOP, STUDIO FOTO, & PHOTOBOOTH)
+
+Lanjutkan implementasi modul dengan rincian arsitektur teknis dan alur kerja operasional berikut:
+
+---
+
+## 5. MODUL PENGAWASAN MESIN & AUDIT KLIK (ANTI-CETAK LIAR)
+Cegah kebocoran pendapatan akibat pencetakan tidak resmi pada mesin fotokopi dan printer digital produksi:
+- Input Counter Meter Fisik Awal & Akhir Shift: Form wajib bagi kasir/operator untuk memasukkan angka meteran fisik (Total Page Counter) mesin setiap membuka dan menutup shift kerja.
+- Mesin Rekonsiliasi Otomatis:
+  * Sistem menghitung: Total Lembar Mesin = Counter Akhir - Counter Awal.
+  * Sistem membandingkannya dengan: Total Lembar Terdata = Lembar Transaksi Kasir + Lembar Afkir/Waste Resmi.
+- Audit Selisih Klik: Jika ditemukan selisih lembar yang tercetak lebih banyak dari transaksi tercatat, sistem menampilkan tanda peringatan selisih klik yang wajib dipertanggungjawabkan sebelum proses tutup shift dapat disetujui.
+
+---
+
+## 6. MODUL SERVIS LAPTOP & KOMPUTER (WORK ORDER & TECHNICAL REPAIR)
+Kelola alur perbaikan teknis berjenjang lengkap dengan mitigasi risiko hukum:
+
+### A. Formulir Penerimaan Unit & Rekam Medis Fisik
+- Pencatatan Data Perangkat: Merek, model laptop, nomor seri (serial number), serta checklist kelengkapan bawaan pelanggan (adaptor charger, tas, mouse, kabel power).
+- Checklist Kondisi Fisik Awal: Pemeriksaan fisik bersama pelanggan saat unit masuk (lecet bodi, engsel retak, baut hilang, layar bergaris, keyboard rusak, baterai kembung) untuk melindungi toko dari tuduhan kerusakan baru[cite: 1].
+- Kredensial Pengujian: Kolom pencatatan PIN/kata sandi Windows atau BIOS untuk keperluan pengetesan teknisi[cite: 1].
+
+### B. Persetujuan Risiko Data Digital & Add-on Backup
+- Opsi Status Berkas Pelanggan: Formulir mewajibkan pemilihan status:
+  1. Pelanggan telah mencadangkan data penting secara mandiri[cite: 1].
+  2. Pelanggan menyetujui tindakan instalasi/format tanpa cadangan[cite: 1].
+  3. Pelanggan meminta toko melakukan pencadangan data penting[cite: 1].
+- Integrasi Biaya Backup: Jika opsi pencadangan dipilih, item jasa "Pencadangan Data" otomatis ditambahkan ke nota servis sesuai kuota kapasitas gigabyte[cite: 1].
+- Klausul Persetujuan & Tanda Tangan Digital: Dokumen tanda terima memuat klausul hukum bahwa toko dibebaskan dari tuntutan jika media penyimpanan pelanggan sudah mengalami kerusakan fisik/bad sector[cite: 1].
+
+### C. Alur Status Kerja Real-Time Teknisi
+Antarmuka teknisi memperbarui tahapan perbaikan secara mandiri:
+1. Unit Masuk (Antrean Pemeriksaan)[cite: 1].
+2. Diagnosa Kerusakan[cite: 1].
+3. Menunggu Konfirmasi Biaya (Estimasi jasa & suku cadang dikirim ke pelanggan)[cite: 1].
+4. Menunggu Suku Cadang / Indent (Pencatatan estimasi tanggal tiba komponen dari luar kota)[cite: 1].
+5. Dalam Pengerjaan & Running Test (Pengujian stabilitas komponen)[cite: 1].
+6. Selesai / Menunggu Diambil Kasir[cite: 1].
+7. Unit Diserahkan & Dilunasi[cite: 1].
+
+### D. Pengaman Pembatalan Servis (Cancellation Policy)
+- Pemisahan Biaya: Transparansi pemisahan antara ongkos jasa perbaikan dan harga suku cadang pengganti[cite: 1].
+- Penolakan Estimasi: Jika pelanggan membatalkan perbaikan karena total biaya melebihi anggaran, sistem otomatis mengunci pembelian komponen dan membebankan tarif tetap "Jasa Pengecekan / Bongkar Unit"[cite: 1]. Riwayat penolakan tercatat pada profil pelanggan[cite: 1].
+
+### E. Mode Jasa Pemasangan Murni (Customer-Supplied Parts)
+- Opsi Jasa Saja: Akomodasi bagi pelanggan yang membawa suku cadang sendiri (SSD, RAM, LCD) dari luar[cite: 1].
+- Bebas Potong Stok & Batasan Garansi: Sistem tidak memotong kartu stok suku cadang toko dan otomatis mencetak klausul nota: garansi toko hanya berlaku untuk kerapian pemasangan teknisi, bukan kualitas fungsi komponen pelanggan[cite: 1].
+
+### F. Manajemen Suku Cadang Rongsokan (Kanibalisme Komponen)
+- Beli Laptop Rusak: Formulir pencatatan pembelian unit mati total dari pelanggan menggunakan kas kecil toko sebagai aset "Unit Kanibal"[cite: 1].
+- Part Disassembly: Fitur bagi teknisi untuk mencatat pelepasan komponen layak pakai (RAM, modul Wi-Fi, kabel fleksibel, engsel), yang otomatis masuk ke daftar inventaris sebagai "Kondisi: Bekas/Cabutan" dengan masa garansi toko tersendiri[cite: 1].
+
+### G. Tiket Klaim Garansi Servis (Warranty Handling)
+- Validasi Garansi Cepat: Pemindaian barcode nota lama atau input nomor tiket untuk mengecek masa aktif garansi[cite: 1].
+- Tiket Kerja Ulang Rp0: Penerbitan tiket servis baru tanpa biaya tagihan yang otomatis menugaskan kembali teknisi sebelumnya serta mencatat histori klaim untuk evaluasi performa teknisi[cite: 1].
+
+---
+
+## 7. MODUL STUDIO FOTO & SEWA PROPERTI/KOSTUM
+Kelola penjadwalan pemotretan bertahap dan peminjaman aset studio:
+
+### A. Kalender Reservasi & Manajemen Antrean Studio
+- Penjadwalan Slot Waktu: Kalender visual berbasis jam per hari (misal: Sesi Wisuda 09.00–10.00, Sesi Keluarga 10.30–11.30) untuk mencegah bentrokan pemakaian ruang studio[cite: 1].
+- Fleksibilitas Reschedule: Fitur penggeseran jadwal sesi ke tanggal/jam lain tanpa membatalkan faktur dan tanpa menghilangkan rekapan uang muka yang sudah masuk[cite: 1].
+
+### B. Pelacak Alur Pascaproduksi Berkas
+Monitoring progres produksi foto pelanggan:
+1. Sesi Pemotretan Studio Selesai[cite: 1].
+2. Pemilihan Berkas Mentah oleh Pelanggan[cite: 1].
+3. Penyuntingan / Retouching oleh Editor[cite: 1].
+4. Pencetakan Fisik Laboratorium & Pemasangan Pigura[cite: 1].
+5. Paket Fisik Siap Diambil di Kasir[cite: 1].
+
+### C. Manajemen Sewa Properti & Uang Jaminan (Rental Deposit)
+- Pencatatan Peminjaman Kostum: Pendataan sewa gaun, toga wisuda, atau pakaian adat yang dibawa keluar studio, mencatat nomor kartu identitas pelanggan dan penerimaan titipan uang jaminan tunai[cite: 1].
+- Kalkulator Denda Kerusakan/Keterlambatan: Fitur pengecekan saat barang dikembalikan[cite: 1]. Jika terjadi robekan atau keterlambatan hari, sistem memotong uang jaminan untuk denda dan mengembalikan sisanya kepada pelanggan[cite: 1].
+
+---
+
+## 8. MODUL PHOTOBOOTH MANDIRI
+Integrasi operasional bilik foto dengan kasir depan:
+- Generator Token Sesi Sekali Pakai: Kasir mencetak struk berisi kode akses unik/QR code untuk diinput pelanggan pada komputer bilik foto guna memulai 1 sesi pemotretan[cite: 1].
+- Pelacak Konsumsi Kertas Strip: Setiap perintah cetak foto strip otomatis mengurangi stok lembar media kertas cetak photobooth di database[cite: 1].
+- Peringatan Kapasitas Media Cetak: Indikator visual di kasir saat sisa kertas atau pita ribbon printer photobooth mendekati batas minimum[cite: 1].
+
+---
+
+## 9. SISTEM PENGAMANAN FISIK & SERAH TERIMA BARANG
+Eliminasi risiko barang tertukar, hilang, atau terbengkalai di area kerja:
+
+### A. Stiker Label Identifikasi Mini
+- Pencetakan Stiker Barcode/QR: Otomatis dicetak saat penerimaan unit servis laptop atau berkas cetak yang ditinggal[cite: 1].
+- Penempelan Multi-Titik: Penempelan stiker pada unit laptop, adaptor charger, tas bawaan, dan map berkas pelanggan agar tidak tertukar di meja kerja[cite: 1].
+
+### B. Validasi Pengambilan Barang Dua Arah (Two-Factor Handover)
+Sistem mengunci tombol "Serahkan Barang" hingga kasir memvalidasi:
+1. Pemindaian stiker barcode fisik unit laptop/berkas ATAU pencocokan 4 digit terakhir nomor seri perangkat[cite: 1].
+2. Input kode PIN verifikasi pengambilan yang dikirimkan secara otomatis via WhatsApp ke nomor pelanggan saat pesanan selesai[cite: 1].
+
+### C. Manajemen Barang Terbengkalai (Aging Inventory)
+- Indikator Warna Usia Barang: Status visual di kasir untuk barang siap ambil yang belum diambil: Kuning (>30 hari), Oranye (>60 hari), dan Merah (>90 hari)[cite: 1].
+- Klausul Hukum Otomatis: Pencetakan klausul pelepasan tanggung jawab di nota servis/cetak bahwa barang yang tidak diambil dalam 60 hari berada di luar tanggung jawab penyimpanan toko dan berhak dilelang untuk menutupi biaya operasional[cite: 1].
+- Modul Lelang/Sita Internal: Prosedur pembukuan khusus untuk mengeksekusi unit laptop yang ditinggal kabur menjadi bahan kanibal atau dicatat nilai lelangnya guna menutup piutang perbaikan[cite: 1].
+
+# PROMPT SPESIFIKASI PENGEMBANGAN SISTEM (BAGIAN 3 / 3)
+# PROYEK: SISTEM SPA POS TERPADU MULTI-DIVISI (PERCETAKAN, ATK, SERVIS PC/LAPTOP, STUDIO FOTO, & PHOTOBOOTH)
+
+Lengkapi sistem dengan modul keuangan laci, manajemen staf, rantai pasok, kepatuhan instansi, serta cetak biru teknis arsitektur SPA berikut:
+
+---
+
+## 10. MANAJEMEN KAS, LACI KASIR, & PENGELUARAN KAS KECIL (PETTY CASH)
+Jaga agar saldo uang fisik di laci kasir selalu akurat tanpa selisih:
+- Prosedur Buka & Tutup Shift (Blind Close):
+  * Kasir menginput nominal modal awal receh saat membuka shift[cite: 1].
+  * Saat tutup shift, kasir memasukkan total fisik uang kertas dan koin di laci tanpa melihat ringkasan nominal sistem terlebih dahulu[cite: 1]. Sistem menghitung selisih (imbang, surplus, atau minus) dan mencatatnya ke laporan audit kasir[cite: 1].
+- Pencatatan Kas Keluar Operasional (Cash Out):
+  * Formulir wajib untuk mencatat pengeluaran uang tunai laci untuk keperluan darurat (beli galon air, lakban jilid tambahan, bensin/ongkir kurir, konsumsi lembur)[cite: 1].
+  * Rumus Kas Bersih Wajib Setor: Saldo Kas Fisik Wajib Disetor = Modal Awal + Total Penjualan Tunai - Pengeluaran Kas Kecil[cite: 1].
+- Rekonsiliasi Saluran Kas Terpisah: Laporan harian memisahkan secara ketat antara saldo fisik uang tunai di laci, mutasi saldo QRIS, mutasi transfer rekening bank, saldo deposit titipan, dan piutang tempo[cite: 1].
+
+---
+
+## 11. HAK AKSES BERJENJANG (RBAC) & PERHITUNGAN KOMISI STAF
+Amankan sistem dari manipulasi transaksi dan otomatisasi perhitungan insentif kerja:
+- Pembagian Peran Kerja (Role-Based Access Control):
+  * Role Kasir: Membuat nota, menerima pembayaran, cetak struk, input kas kecil[cite: 1]. Terkunci dari hak mengubah harga jual dasar, membatalkan transaksi yang telah tercetak, dan melihat laba bersih toko[cite: 1].
+  * Role Teknisi / Operator: Melihat antrean tiket perbaikan/cetak, mengubah status pengerjaan, dan mencatat pemakaian suku cadang/bahan baku dari gudang[cite: 1].
+  * Role Pemilik / Supervisor: Akses penuh laporan laba rugi, ubah harga master, pembatalan nota (void), persetujuan diskon manual, dan otorisasi limit utang pelanggan[cite: 1].
+- Mesin Komisi & Bagi Hasil Otomatis:
+  * Penugasan Teknisi & Operator: Setiap tiket servis laptop dan sesi foto mencatat staf eksekutor[cite: 1].
+  * Kalkulator Komisi: Sistem memotong otomatis persentase jasa (misal: 30% dari ongkos servis untuk teknisi, atau insentif nominal per sesi foto untuk fotografer/editor)[cite: 1].
+  * Rekapitulasi Insentif: Laporan penarikan komisi per staf per minggu/bulan untuk mempermudah perhitungan gaji tanpa rekap nota manual[cite: 1].
+
+---
+
+## 12. PENGADAAN BARANG & PEMELIHARAAN MESIN (SUPPLY CHAIN & ASSET)
+Kelola arus keluar kas untuk belanja barang dagangan dan perawatan mesin produksi:
+
+### A. Manajemen Utang Usaha ke Distributor (Accounts Payable / Kulakan Tempo)
+- Pencatatan Faktur Pemasok: Input nota pembelian stok barang dagangan (ATK, kertas rim, suku cadang) dari distributor dengan termin tempo 14–30 hari[cite: 1].
+- Alarm & Kalender Jatuh Tempo Utang: Peringatan visual jadwal jatuh tempo pembayaran ke pemasok agar pasokan barang toko tidak dihentikan distributor[cite: 1].
+- Pelunasan Bertahap: Catat pembayaran cicilan faktur pemasok menggunakan uang kas/bank toko untuk mencatat arus kas modal secara transparan[cite: 1].
+
+### B. Pemeliharaan Aset Mesin (Preventive Maintenance)
+- Pelacak Umur Komponen Mesin:
+  * Pengingat ganti drum unit/rol penarik kertas berdasarkan ambang batas klik counter mesin fotokopi[cite: 1].
+  * Peringatan jadwal pembersihan head (head cleaning) berkala pada printer spanduk/plotter[cite: 1].
+  * Alarm pergantian mata pisau pada mesin pemotong kertas rim setelah memotong sekian ribu rim[cite: 1].
+- Buku Log Servis Mesin: Pencatatan histori tanggal servis, kontak teknisi vendor rekanan, dan biaya perbaikan mesin yang otomatis dibukukan ke biaya pemeliharaan aset toko[cite: 1].
+
+---
+
+## 13. FITUR KOMERSIAL TAMBAHAN & KEPATUHAN INSTANSI
+
+### A. Logistik Pengantaran & Layanan Jemput Servis (Pickup & Delivery)
+- Input Tarif Ekspedisi/Kurir: Penambahan baris ongkos kirim armada toko atau kurir daring ke dalam faktur pesanan[cite: 1].
+- Status Alur Logistik: Pembaruan status pesanan: `Siap Kirim` -> `Dibawa Kurir` -> `Tiba di Lokasi`[cite: 1].
+- Bukti Serah Terima Digital: Fitur konfirmasi penerimaan di aplikasi kurir saat barang sampai di kantor/rumah pelanggan[cite: 1].
+
+### B. Paket Bundling Lintas Usaha (Cross-Selling Engine)
+- Pembuat Paket Promo Gabungan: Membuat 1 SKU paket promo yang mengombinasikan lintas divisi (Contoh: "Paket Wisuda Lengkap" = Foto Studio Wisuda + Pembesaran Bingkai 12R + Jilid Hardcover Skripsi 3 rangkap)[cite: 1].
+- Pemecah Omzet Otomatis: Saat kasir memilih paket bundle, sistem memecah nilai omzet secara proporsional ke pos divisi Studio Foto dan Percetakan agar laporan performa divisi tetap presisi[cite: 1].
+
+### C. Perpajakan Transaksi Dinas & Bea Meterai
+- Kalkulator Pajak Pemerintah (PPh 21, PPh 22, PPh 23, PPN): Opsi jenis faktur dinas yang menghitung pemotongan nilai pajak barang dan jasa untuk transaksi instansi sekolah atau kantor desa[cite: 1].
+- Sisipan Bea Meterai Otomatis: Sistem otomatis menyisipkan item biaya meterai fisik jika total nilai belanja dinas menyentuh ambang batas kewajiban dokumen negara[cite: 1].
+
+---
+
+## 14. SPESIFIKASI TEKNIS IMPLEMENTASI ARSITEKTUR SPA
+
+Wujudkan aplikasi ini ke dalam berkas-berkas siap pakai dengan konfigurasi berikut:
+
+## 14. SPESIFIKASI TEKNIS IMPLEMENTASI ARSITEKTUR SPA
+
+Wujudkan aplikasi ini secara penuh berbasis Single Page Application (SPA) murni (Vanilla JavaScript, Semantic HTML5, dan Modern CSS3) tanpa framework build tools yang rumit, siap di-hosting langsung di GitHub Pages dengan konfigurasi backend Firebase dan Cloudinary.
+
+### A. Skema Data NoSQL (Firebase Realtime Database / Cloud Firestore)
+Rancang struktur data NoSQL modular dan terdenormalisasi agar pembacaan antrean kerja berjalan instan via real-time listener:
+- `/transaksi/{id_transaksi}`:
+  Menyimpan seluruh metadata pesanan kasir: `nomor_nota`, `waktu_transaksi`, `id_kasir`, `id_pelanggan`, `nama_pelanggan`, `array_item_keranjang[]` (tiap item memuat `kategori_unit`, `nama_item`, `dimensi/kuantitas`, `harga_satuan`, `biaya_finishing`, `status_line_item`), `subtotal`, `diskon_manual`, `pajak_dinas`, `total_tagihan`, `status_pembayaran` (`LUNAS`, `DP_SEBAGIAN`, `TEMPO_KASBON`, `DP_HANGUS`), `rincian_pembayaran[]` (metode bayar terbagi: tunai, QRIS, saldo deposit, kasbon), `sisa_piutang`, serta `pin_pengambilan`.
+- `/tiket_servis/{id_tiket}`:
+  Terhubung dengan ID transaksi: `merek_model`, `nomor_seri`, `kelengkapan_bawaan[]`, `catatan_kondisi_fisik_awal`, `url_foto_kondisi_cloudinary[]`, `kata_sandi_os_bios`, `persetujuan_kehilangan_data` (`MANDIRI`, `SETUJU_FORMAT`, `MINTA_BACKUP`), `biaya_backup`, `status_alur_servis` (1: Antrean Masuk, 2: Diagnosa, 3: Menunggu Konfirmasi, 4: Indent Suku Cadang, 5: Running Test, 6: Siap Ambil, 7: Selesai), `id_teknisi`, `biaya_jasa_perbaikan`, `suku_cadang_terpakai[]`, `is_komponen_pelanggan_luar` (boolean), `garansi_berlaku_sampai`, dan `riwayat_revisi_garansi[]`.
+- `/antrean_studio/{id_booking}`:
+  Data jadwal studio dan alur berkas: `tanggal_sesi`, `jam_mulai`, `jam_selesai`, `kategori_paket`, `id_fotografer`, `id_editor`, `status_pascaproduksi` (`SESI_SELESAI`, `PEMILIHAN_FILE`, `RETOUCHING`, `CETAK_LAB_BINGKAI`, `SIAP_DIAMBIL`), `data_sewa_kostum` (`daftar_kostum[]`, `identitas_jaminan`, `nominal_titipan_deposit`, `status_kembali`, `potongan_denda`), serta `url_file_foto_cloudinary[]`.
+- `/inventaris/{id_barang}`:
+  Data barang ATK, bahan cetak, dan suku cadang: `kode_barcode`, `nama_produk`, `kategori_divisi`, `hierarki_satuan` (`dus`, `rim`, `pcs`), `harga_eceran`, `harga_grosir_bertingkat[]`, `stok_saat_ini`, `batas_stok_minimum`, `tipe_aset` (`BARANG_JADI_RETAIL`, `SUKU_CADANG_BARU`, `SUKU_CADANG_KANIBAL_BEKAS`, `BAHAN_BAKU_CETAK`), dan `nomor_faktur_pemasok`.
+- `/audit_mesin_counter/{id_audit}`:
+  Catatan meteran mesin fotokopi/printer per shift: `id_mesin`, `waktu_shift`, `id_kasir`, `counter_awal`, `counter_akhir`, `total_lembar_mesin`, `total_lembar_transaksi_pos`, `total_lembar_afkir_resmi`, `selisih_klik_liar`, dan `keterangan_otorisasi`.
+- `/kas_shift_laci/{id_shift}`:
+  Rekonsiliasi laci kasir: `id_kasir`, `waktu_buka`, `waktu_tutup`, `modal_awal_tunai`, `total_penjualan_tunai`, `daftar_kas_kecil_keluar[]` (`waktu`, `keperluan`, `nominal`, `staf_peminta`), `total_setoran_fisik_blind_close`, `selisih_kas`, dan `status_persetujuan_owner`.
+
+### B. Mekanisme Offline-First Menggunakan IndexedDB & Auto-Sync
+Aplikasi wajib dapat digunakan secara penuh tanpa gangguan meskipun jaringan internet terputus di tengah antrean:
+1. Penyimpanan Lokal di IndexedDB:
+   Saat aplikasi pertama kali dibuka dalam kondisi online, seluruh data master (katalog ATK, daftar harga cetak, profil pelanggan tetap, dan tiket kerja aktif) di-cache ke dalam IndexedDB peramban kasir.
+2. Transaksi Mode Luring (Offline Mode):
+   Ketika peramban mendeteksi status `navigator.onLine === false`:
+   - Kasir tetap dapat menambah transaksi, memindai barcode ATK dari cache IndexedDB, menghitung biaya cetak, dan memproses pembayaran tunai.
+   - Transaksi tersimpan ke dalam antrean lokal (*object store* `offline_transactions_queue`) dengan penanda `synced: false`.
+   - Cetak struk kasir tetap berjalan normal melalui koneksi kabel USB ke printer thermal menggunakan instruksi ESC/POS atau CSS Media Print.
+3. Sinkronisasi Otomatis (Auto-Sync on Reconnect):
+   Saat event `window.addEventListener('online')` terpicu:
+   - Sistem membaca antrean lokal secara berurutan (*First-In, First-Out*).
+   - Seluruh data transaksi lokal diunggah secara batch ke Firebase Database.
+   - Status antrean lokal diperbarui menjadi `synced: true` tanpa risiko duplikasi data (*idempotent updates*).
+
+### C. Integrasi Cloudinary Langsung (Client-Side Direct Upload via Unsigned Preset)
+Unggah foto fisik perangkat, dokumen, dan foto studio langsung dari peramban tanpa membocorkan API Secret:
+- Endpoint: `https://api.cloudinary.com/v1_1/{cloud_name}/image/upload`
+- Konfigurasi Payload (FormData):
+  * `file`: Berkas gambar dari tangkapan kamera atau kanvas tanda tangan.
+  * `upload_preset`: Preset unsigned khusus peramban (misal: `pos_unsigned_toko`).
+  * `folder`: Penempatan direktori otomatis (`servis_laptop`, `studio_foto`, atau `bukti_afkir`).
+- Handling Response: Ambil `secure_url` dan `public_id`, lalu simpan tautan tersebut ke dalam data tiket servis atau pesanan studio di Firebase.
+
+### D. Standar Antarmuka Multi-Device & Desain Responsif (Desktop, Tablet, Ponsel)
+Rancang antarmuka yang adaptif secara otomatis berdasarkan resolusi layar perangkat yang digunakan staf:
+
+1. Breakpoint & Tata Letak Adaptif:
+   - Desktop & Laptop (>1024px): 
+     Tata letak multi-kolom berdampingan (katalog barang dan tombol shortcut di panel kiri, keranjang belanja dan formulir pembayaran aktif di panel kanan).
+   - Tablet (768px – 1024px - Meja Kasir & Penerimaan Servis): 
+     * Mode lanskap default dengan tata letak dua kolom proporsional dan tombol aksi sentuh yang lebar.
+     * Fitur Kanvas Tanda Tangan Digital (HTML5 Canvas) berukuran penuh untuk persetujuan risiko kehilangan data servis laptop dan tanda terima jaminan sewa kostum langsung menggunakan jari atau stylus pen.
+     * Mode Balik Layar (*Customer Facing Mode*) untuk memperlihatkan ringkasan belanjaan dan total nominal kepada pelanggan sebelum kasir menekan tombol bayar.
+   - Ponsel (<768px - Teknisi, Kurir, & Pemilik Toko):
+     * Keranjang belanja otomatis beralih menjadi panel melayang di bawah (*Sticky Bottom Bar / Bottom Sheet Drawer*) agar ruang input katalog tetap lega.
+     * Tata letak satu kolom vertikal yang mudah digulir dengan satu tangan.
+     * Dasbor Pemilik ramah mobile untuk pemantauan grafik omzet harian, sisa saldo kasir, serta persetujuan otorisasi diskon/void dari jarak jauh.
+
+2. Standar Ramah Layar Sentuh (Touch-First UI):
+   - Ukuran target sentuh untuk tombol kasir, papan angka kalkulator kas, dan ikon navigasi minimal 48 × 48 piksel dengan jarak antar elemen minimal 8 piksel agar bebas salah pencet.
+   - Papan angka virtual (*Virtual Numpad*) bawaan antarmuka untuk mempermudah input kuantitas barang, nominal bayar tunai, dan pecahan uang kembalian tanpa bergantung pada keyboard bawaan layar sentuh.
+
+3. Pemanfaatan Perangkat Keras Ponsel & Tablet:
+   - Akses Kamera Langsung: Tombol ambil foto pada modul servis laptop wajib mengaktifkan kamera belakang ponsel/tablet secara langsung (`<input type="file" accept="image/*" capture="environment">`) untuk dokumentasi lecet fisik tanpa membuka galeri foto.
+   - Barcode Scanner via Kamera Perangkat: Integrasi modul pembaca kamera (WebRTC / Barcode Detection API) untuk memindai barcode ATK atau QR nota fisik khusus di perangkat tablet/ponsel yang tidak memiliki pemindai USB/Bluetooth eksternal.
+
+### E. Struktur File SPA (Zero Build Tool / Vanilla Modern)
+Rancang struktur direktori statis untuk GitHub Pages:
+```text
+/
+├── index.html              # Shell aplikasi utama, wadah mount tampilan
+├── 404.html                # Penanganan redirect hash route GitHub Pages
+├── css/
+│   ├── main.css            # Variabel warna, reset, dan utility layout, Desain keranjang, grid katalog, tiket servis, Styling @media print untuk thermal 58/80mm & A4, Aturan breakpoint desktop, tablet, dan ponsel
+├── js/
+│   ├── app.js              # Router berbasis hash (#/kasir, #/servis, dll) & State global
+│   ├── config.js  		  # Inisialisasi Firebase Auth & Database, Handler unggah gambar via Unsigned Preset, Wrapper IndexedDB untuk offline mode & sync queue, Service Worker untuk caching asset statis offline
+│   ├── modules/
+│   │   ├── checkout.js     # Logika keranjang multikategori & split payment, Buka-tutup shift, kas kecil, & rekonsiliasi, Rekap omzet per divisi, buku piutang, & utang supplier
+│   │   ├── retail.js       # Logika barcode scanner & harga bertingkat
+│   │   ├── printing.js     # Kalkulator m2, finishing, & audit klik counter, Kalender slot waktu & manajemen sewa, Driver Web Serial / WebUSB printer thermal & barcode listener
+│   │   ├── repair.js       # Tiket servis, status kerja, & klaim garansi
+│   └── templates/          # Komponen tampilan UI modular
+└── manifest.json           # Konfigurasi PWA (untuk installable app)
+└── assets/                 # Ikon SVG, suara notifikasi, dan logo default
+
+### F. Output yang Diharapkan
+Tuliskan seluruh implementasi kode tersebut secara modular, terstruktur, fungsional, dan langsung dapat dijalankan tanpa placeholder TODO yang terputus. Pastikan kode mencakup penanganan error input kasir, validasi angka yang teliti, dan antarmuka kasir yang kontras, bersih, serta intuitif untuk digunakan staf toko fisik.

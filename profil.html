@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profil & Legalitas</title>
+    <link rel="stylesheet" href="assets/css/style-public.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <!-- Navbar sama seperti index.html -->
+    <nav class="navbar">
+        <div class="container">
+            <a href="index.html" class="logo" data-site-setting="nama_yayasan">Belum ada data</a>
+            <ul class="nav-links">
+                <li><a href="index.html">Beranda</a></li>
+                <li><a href="profil.html" style="color: var(--primary);">Profil & Legalitas</a></li>
+                <li><a href="program.html">Program</a></li>
+                <li><a href="berita.html">Transparansi</a></li>
+                <li><a href="donasi.html" class="btn btn-accent">Donasi</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <section class="section">
+        <div class="container">
+            <h2 class="section-title">Sejarah & Visi Misi</h2>
+            <div style="background: var(--white); padding: 30px; border-radius: 8px; margin-bottom: 40px; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+                <p data-profile-setting="sejarah">Belum ada data</p>
+                <h3>Visi</h3>
+                <p data-profile-setting="visi">Belum ada data</p>
+                <h3>Misi</h3>
+                <p data-profile-setting="misi">Belum ada data</p>
+            </div>
+
+            <h2 class="section-title">Pengurus Yayasan</h2>
+            <div class="grid" id="grid-pengurus">
+                <p class="public-empty">Belum ada data</p>
+            </div>
+
+            <h2 class="section-title">Legalitas Yayasan (Bukti Resmi)</h2>
+            <table>
+                <tr>
+                    <th>Dokumen</th>
+                    <th>Nomor / Keterangan</th>
+                </tr>
+                <tbody id="tabel-legalitas"><tr><td colspan="2" class="public-empty">Belum ada data</td></tr></tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Footer sama seperti index.html -->
+    <footer class="footer">
+        <div class="container">
+            <h3 data-site-setting="nama_yayasan">Belum ada data</h3>
+            <p data-site-setting="alamat">Belum ada data</p>
+            <p data-site-setting="telepon">Belum ada data</p>
+            <p>&copy; <span id="tahun-sekarang"></span> <span data-site-setting="nama_yayasan">Belum ada data</span>.</p>
+        </div>
+    </footer>
+    <script src="js-public/main.js"></script>
+    <script type="module" src="js-public/site-settings.js"></script>
+</body>
+</html>

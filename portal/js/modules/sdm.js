@@ -1,0 +1,364 @@
+// portal/js/modules/sdm.js
+
+import { auth, createIsolatedAuthApp, db } from '../config/firebase.js';
+import { deleteApp } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-app.js";
+import {
+    createUserWithEmailAndPassword,
+    deleteUser,
+    getAuth,
+    inMemoryPersistence,
+    setPersistence,
+    signOut
+} from "https://www.gstatic.com/firebasejs/10.5.0/firebase-auth.js";
+import { collection, onSnapshot, deleteDoc, doc, getDoc, serverTimestamp, setDoc } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
+import { escapeHtml, tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js';
+import { pasangImporEkspor } from '../utils/data-transfer.js';
+import { daftarJabatanPortal } from '../auth/rbac.js';
+import { roleCanUseInternalMail } from '../utils/mail-directory.js';
+
+let unsubscribeEmployeeSnapshot;
+let rolePermissionsListener;
+
+export async function initSDM() {
+    console.log("Modul SDM Dimuat");
+    unsubscribeEmployeeSnapshot?.();
+    if (rolePermissionsListener) window.removeEventListener("role-permissions-updated", rolePermissionsListener);
+
+    const currentUser = auth.currentUser;
+    const currentEmployee = currentUser
+        ? await getDoc(doc(db, "pegawai", currentUser.uid))
+        : null;
+    const canManageEmployees = currentEmployee?.exists()
+        && (currentEmployee.data().role === "Super Admin"
+            || currentEmployee.data().roles?.includes("Super Admin"));
+    const tabelPegawai = document.getElementById("tabel-pegawai");
+    const viewSdm = document.getElementById("view-sdm");
+    pasangImporEkspor({
+        root: viewSdm,
+        collectionName: "pegawai",
+        fields: ["nama", "email", "no_wa", "role", "roles", "nik", "tempat_lahir", "tanggal_lahir", "jenis_kelamin", "alamat", "pendidikan", "kontak_darurat", "created_at"],
+        required: ["nama", "email", "role"],
+        fileName: "data-pegawai"
+    });
+    if (!viewSdm.querySelector("[data-employee-import-note]")) {
+        const importNote = document.createElement("p");
+        importNote.dataset.employeeImportNote = "";
+        importNote.className = "text-muted";
+        importNote.textContent = "Impor hanya menambahkan data pegawai. Gunakan Tambah Pegawai untuk membuat akun login dan data pegawai sekaligus.";
+        viewSdm.querySelector('[data-transfer="pegawai"]')?.after(importNote);
+    }
+
+    // 1. BUAT FORM TAMBAH PEGAWAI (Disuntikkan ke HTML)
+    // Kita buat form ini tersembunyi, dan akan muncul saat tombol "Tambah Pegawai" diklik
+    if (!document.getElementById("form-tambah-pegawai-container")) {
+        const formHTML = `
+            <div id="form-tambah-pegawai-container" class="card mt-20 hidden" style="border: 1px solid var(--primary);">
+                <h3 style="margin-bottom: 15px; color: var(--primary);">Form Pegawai Baru</h3>
+                <p class="text-muted">Password awal akun adalah nama lengkap pegawai (minimal 6 karakter). Minta pegawai menggantinya melalui halaman Profil Saya setelah masuk.</p>
+                <form id="form-tambah-pegawai">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                        <div class="form-group">
+                            <label for="input-nama-pegawai">Nama Lengkap</label>
+                            <input type="text" id="input-nama-pegawai" minlength="6" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="input-email-pegawai">Email (Untuk Login)</label>
+                            <input type="email" id="input-email-pegawai" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="input-wa-pegawai">Nomor WA</label>
+                            <input type="text" id="input-wa-pegawai" required>
+                        </div>
+                        <fieldset class="form-group employee-role-options">
+                            <legend>Jabatan (pilih maksimal 3)</legend>
+                            <div id="input-roles-pegawai"></div>
+                        </fieldset>
+                    </div>
+                    <div style="margin-top: 15px; text-align: right;">
+                        <button type="button" id="btn-batal-pegawai" class="btn-icon" style="margin-right: 15px; font-size: 14px;">Batal</button>
+                        <button type="submit" id="btn-simpan-pegawai" class="btn-primary">Simpan Data Pegawai</button>
+                    </div>
+                </form>
+            </div>
+        `;
+        // Sisipkan form setelah judul (sebelum tabel)
+        viewSdm.querySelector('.flex-between').insertAdjacentHTML('afterend', formHTML);
+    }
+    const roleOptions = document.getElementById("input-roles-pegawai");
+    const employeeRoleList = () => daftarJabatanPortal().filter((role) => role !== "Anak Asuh");
+    const populateRoles = () => {
+        const selectedRoles = [...roleOptions.querySelectorAll("input:checked")].map((input) => input.value);
+        roleOptions.replaceChildren();
+        employeeRoleList().forEach((role) => {
+            const label = document.createElement("label");
+            label.className = "employee-role-option";
+            label.innerHTML = `<input type="checkbox" value="${escapeHtml(role)}"><span>${escapeHtml(role)}</span>`;
+            const checkbox = label.querySelector("input");
+            checkbox.checked = selectedRoles.includes(role);
+            checkbox.addEventListener("change", () => {
+                const checked = roleOptions.querySelectorAll("input:checked");
+                if (checked.length > 3) {
+                    checkbox.checked = false;
+                    tampilkanNotifikasi("Satu akun dapat memegang maksimal 3 jabatan.", "error");
+                }
+                const selected = [...roleOptions.querySelectorAll("input:checked")].map((input) => input.value);
+                roleOptions.querySelectorAll("input").forEach((input) => {
+                    input.disabled = selected.includes("Super Admin") && input.value !== "Super Admin"
+                        || input.value === "Super Admin" && selected.some((item) => item !== "Super Admin");
+                });
+            });
+            roleOptions.appendChild(label);
+        });
+        const selected = [...roleOptions.querySelectorAll("input:checked")].map((input) => input.value);
+        roleOptions.querySelectorAll("input").forEach((input) => {
+            input.disabled = selected.includes("Super Admin") && input.value !== "Super Admin"
+                || input.value === "Super Admin" && selected.some((item) => item !== "Super Admin");
+        });
+    };
+    populateRoles();
+    rolePermissionsListener = populateRoles;
+    window.addEventListener("role-permissions-updated", rolePermissionsListener);
+
+    // 2. LOGIKA BUKA/TUTUP FORM
+    const btnTambah = viewSdm.querySelector(".flex-between .btn-primary");
+    const formContainer = document.getElementById("form-tambah-pegawai-container");
+    const btnBatal = document.getElementById("btn-batal-pegawai");
+    const formPegawai = document.getElementById("form-tambah-pegawai");
+
+    btnTambah.hidden = !canManageEmployees;
+    if (!canManageEmployees) {
+        const importToolbar = viewSdm.querySelector('[data-transfer="pegawai"]');
+        importToolbar?.querySelector(".data-import-label")?.setAttribute("hidden", "");
+        importToolbar?.querySelector("[data-import]")?.setAttribute("hidden", "");
+    }
+
+    // Pastikan event listener tidak menumpuk
+    btnTambah.onclick = () => {
+        if (canManageEmployees) formContainer.classList.remove("hidden");
+    };
+    btnBatal.onclick = () => {
+        formContainer.classList.add("hidden");
+        formPegawai.reset();
+    };
+
+    // 3. LOGIKA SIMPAN DATA KE FIREBASE
+    formPegawai.onsubmit = async (e) => {
+        e.preventDefault();
+        setTombolLoading("btn-simpan-pegawai", true, "Simpan Pegawai");
+
+        try {
+            // Ambil referensi koleksi "pegawai" di Firestore
+            const nama = document.getElementById("input-nama-pegawai").value.trim();
+            const email = document.getElementById("input-email-pegawai").value.trim();
+            const noWa = document.getElementById("input-wa-pegawai").value.trim();
+            const roles = [...roleOptions.querySelectorAll("input:checked")].map((input) => input.value);
+            const role = roles[0];
+            if (!roles.length) throw new Error("Pilih setidaknya satu jabatan.");
+            if (roles.length > 3) throw new Error("Satu akun dapat memegang maksimal 3 jabatan.");
+            if (roles.includes("Super Admin") && roles.length > 1) throw new Error("Super Admin tidak dapat digabung dengan jabatan lain.");
+            if (nama.length < 6) throw new Error("Nama lengkap minimal 6 karakter karena digunakan sebagai password awal.");
+            if (!auth.currentUser) throw new Error("Sesi login berakhir. Silakan masuk kembali.");
+            if (!canManageEmployees) throw new Error("Hanya Super Admin yang dapat menambahkan pegawai.");
+
+            const secondaryApp = createIsolatedAuthApp();
+            const secondaryAuth = getAuth(secondaryApp);
+            let createdUser = null;
+            try {
+                await setPersistence(secondaryAuth, inMemoryPersistence);
+                const credential = await createUserWithEmailAndPassword(secondaryAuth, email, nama);
+                createdUser = credential.user;
+                await setDoc(doc(db, "pegawai", createdUser.uid), {
+                    nama,
+                    email,
+                    no_wa: noWa,
+                    role,
+                    roles,
+                    created_at: serverTimestamp(),
+                    created_by: auth.currentUser.uid,
+                    profile_photo_url: "",
+                    cover_photo_url: ""
+                });
+                createdUser = null;
+            } catch (error) {
+                if (createdUser) {
+                    try {
+                        await deleteUser(createdUser);
+                    } catch (cleanupError) {
+                        console.error("Gagal membatalkan akun pegawai setelah data profil gagal disimpan:", cleanupError);
+                        throw new Error("Data pegawai gagal disimpan dan akun login tidak dapat dibatalkan otomatis. Hubungi administrator sebelum mencoba lagi.");
+                    }
+                }
+                throw error;
+            } finally {
+                try {
+                    await signOut(secondaryAuth);
+                } catch (error) {
+                    console.error("Gagal mengakhiri sesi pembuatan akun sementara:", error);
+                }
+                try {
+                    await deleteApp(secondaryApp);
+                } catch (error) {
+                    console.error("Gagal membersihkan aplikasi Firebase sementara:", error);
+                }
+            }
+
+            tampilkanNotifikasi("Akun dan data pegawai berhasil ditambahkan. Password awal adalah nama lengkap pegawai.", "success");
+            formPegawai.reset();
+            formContainer.classList.add("hidden");
+
+        } catch (error) {
+            console.error(error);
+            const message = error.code === "auth/email-already-in-use"
+                ? "Email tersebut sudah digunakan oleh akun Firebase lain."
+                : error.code === "auth/weak-password"
+                    ? "Nama terlalu pendek untuk menjadi password awal (minimal 6 karakter)."
+                    : error.message || "Gagal membuat akun dan data pegawai.";
+            tampilkanNotifikasi(message, "error");
+        } finally {
+            setTombolLoading("btn-simpan-pegawai", false, "Simpan Data Pegawai");
+        }
+    };
+
+    // 4. LOGIKA TAMPILKAN TABEL SECARA REALTIME (onSnapshot)
+    const pegawaiRef = collection(db, "pegawai");
+    const accessSettingsPromise = getDoc(doc(db, "pengaturan", "otoritas"))
+        .then((snapshot) => snapshot.exists() ? snapshot.data().roles || {} : {});
+    unsubscribeEmployeeSnapshot = onSnapshot(pegawaiRef, (snapshot) => {
+        accessSettingsPromise.then((configuredRoles) => {
+            snapshot.docChanges().forEach((change) => {
+                const directoryRef = doc(db, "pegawai_email", change.doc.id);
+                if (change.type === "removed") {
+                    deleteDoc(directoryRef).catch((error) => {
+                        console.error("Gagal menghapus entri direktori pegawai:", error);
+                        tampilkanNotifikasi("Gagal memperbarui direktori email pegawai.", "error");
+                    });
+                    return;
+                }
+
+                const employee = change.doc.data();
+                const employeeRoles = Array.isArray(employee.roles) ? employee.roles : [employee.role].filter(Boolean);
+                if (canManageEmployees && employee.jenis_akun !== "anak"
+                    && employeeRoles.some((role) => roleCanUseInternalMail(role, configuredRoles))
+                    && employee.nama && employee.email) {
+                    setDoc(directoryRef, {
+                        nama: employee.nama,
+                        email: employee.email,
+                        role: employee.role,
+                        roles: employeeRoles,
+                        updated_at: serverTimestamp()
+                    }).catch((error) => {
+                        console.error("Gagal menyinkronkan pegawai ke direktori email:", error);
+                        tampilkanNotifikasi("Gagal memperbarui daftar penerima email.", "error");
+                    });
+                } else if (canManageEmployees) {
+                    deleteDoc(directoryRef).catch((error) => {
+                        console.error("Gagal menyinkronkan hak akses direktori email:", error);
+                    });
+                }
+            });
+        }).catch((error) => {
+            console.error("Gagal memuat hak akses untuk direktori email:", error);
+            tampilkanNotifikasi("Gagal memuat pengaturan hak akses direktori email.", "error");
+        });
+        tabelPegawai.innerHTML = ""; // Bersihkan tabel lama
+
+        if (snapshot.empty) {
+            tabelPegawai.innerHTML = `<tr><td colspan="3" class="text-center text-muted">Belum ada data</td></tr>`;
+            return;
+        }
+
+        let visibleEmployeeCount = 0;
+        snapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            const id = docSnap.id;
+            const employeeRoles = Array.isArray(data.roles) ? data.roles : [data.role].filter(Boolean);
+            if (employeeRoles.includes("Super Admin") || data.jenis_akun === "anak") return;
+            visibleEmployeeCount += 1;
+            const details = [
+                ["Email", data.email], ["Nomor WhatsApp", data.no_wa], ["NIK", data.nik],
+                ["Tempat lahir", data.tempat_lahir], ["Tanggal lahir", data.tanggal_lahir],
+                ["Jenis kelamin", data.jenis_kelamin], ["Alamat", data.alamat],
+                ["Pendidikan", data.pendidikan], ["Kontak darurat", data.kontak_darurat]
+            ].map(([label, value]) => `<p><strong>${label}:</strong> ${escapeHtml(value || "-")}</p>`).join("");
+            const roleCheckboxes = employeeRoleList().map((role) => `
+                <label class="employee-role-option">
+                    <input type="checkbox" name="role" value="${escapeHtml(role)}" ${employeeRoles.includes(role) ? "checked" : ""}>
+                    <span>${escapeHtml(role)}</span>
+                </label>`).join("");
+            
+            // Buat baris (tr) baru
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td>
+                    <strong>${escapeHtml(data.nama)}</strong><br>
+                    <span style="font-size: 12px; color: gray;">${escapeHtml(data.email)} | ${escapeHtml(data.no_wa)}</span>
+                </td>
+                <td>
+                    <span style="background: #e5e7eb; padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold;">
+                        ${employeeRoles.map(escapeHtml).join(" · ")}
+                    </span>
+                </td>
+                <td>
+                    <details class="employee-row-details">
+                        <summary>Lihat data lengkap</summary>
+                        <div class="employee-row-detail-grid">${details}<p><strong>Jenis akun:</strong> ${escapeHtml(data.jenis_akun || "Pegawai")}</p></div>
+                    </details>
+                    ${canManageEmployees ? `<details class="employee-role-editor">
+                        <summary>Ubah jabatan</summary>
+                        <form data-employee-roles="${escapeHtml(id)}">
+                            <div class="employee-role-edit-options">${roleCheckboxes}</div>
+                            <button type="submit" class="btn-primary">Simpan Jabatan</button>
+                        </form>
+                    </details>
+                    <button class="btn-icon text-danger btn-hapus" data-id="${escapeHtml(id)}" title="Hapus"><i class="fas fa-trash"></i></button>` : ""}
+                </td>
+            `;
+            tabelPegawai.appendChild(tr);
+        });
+        if (!visibleEmployeeCount) {
+            tabelPegawai.innerHTML = `<tr><td colspan="3" class="text-center text-muted">Belum ada pegawai. Akun Super Admin dan akun anak tidak ditampilkan dalam daftar ini.</td></tr>`;
+        }
+
+        viewSdm.querySelectorAll("[data-employee-roles]").forEach((form) => {
+            form.onsubmit = async (event) => {
+                event.preventDefault();
+                const roles = [...form.querySelectorAll("input:checked")].map((input) => input.value);
+                if (!roles.length || roles.length > 3 || (roles.includes("Super Admin") && roles.length > 1)) {
+                    tampilkanNotifikasi("Pilih 1–3 jabatan. Super Admin harus menjadi satu-satunya jabatan.", "error");
+                    return;
+                }
+                try {
+                    await setDoc(doc(db, "pegawai", form.dataset.employeeRoles), {
+                        role: roles[0],
+                        roles,
+                        updated_by: auth.currentUser.uid
+                    }, { merge: true });
+                    tampilkanNotifikasi("Jabatan pegawai berhasil diperbarui.", "success");
+                } catch (error) {
+                    console.error(error);
+                    tampilkanNotifikasi("Gagal memperbarui jabatan pegawai. Periksa hak akses.", "error");
+                }
+            };
+        });
+
+        // Pasang fungsi hapus ke semua tombol hapus
+        document.querySelectorAll(".btn-hapus").forEach(btn => {
+            btn.onclick = async (e) => {
+                const idHapus = e.currentTarget.getAttribute("data-id");
+                if (confirm("Yakin ingin menghapus pegawai ini?")) {
+                    try {
+                        await deleteDoc(doc(db, "pegawai", idHapus));
+                        tampilkanNotifikasi("Pegawai dihapus.", "success");
+                    } catch (error) {
+                        console.error("Gagal menghapus data pegawai:", error);
+                        tampilkanNotifikasi("Gagal menghapus pegawai. Periksa hak akses dan status akun.", "error");
+                    }
+                }
+            };
+        });
+    }, (error) => {
+        console.error(error);
+        tabelPegawai.innerHTML = `<tr><td colspan="3" class="text-center text-danger">Gagal memuat data pegawai.</td></tr>`;
+        tampilkanNotifikasi("Gagal memuat data pegawai. Periksa koneksi dan izin akses.", "error");
+    });
+}

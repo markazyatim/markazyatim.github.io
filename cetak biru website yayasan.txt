@@ -1,0 +1,357 @@
+
+DOKUMEN CETAK BIRU (BLUEPRINT) SISTEM INFORMASI YAYASAN & PANTI ASUHAN
+1. PONDASI TEKNOLOGI (Bagaimana Sistem Ini Bekerja?)
+Sistem ini dibuat tanpa menyewa server bulanan, melainkan menggunakan teknologi cloud yang disambungkan ke browser (Google Chrome/Safari) menggunakan JavaScript.
+
+Otak & Buku Catatan (Firebase): Milik Google. Berfungsi untuk menyimpan data teks (nama, angka uang, nilai ngaji) dan mengatur siapa yang boleh login. Jika ada yang menginput data, perubahannya langsung muncul di layar pegawai lain detik itu juga tanpa perlu me-refresh halaman.
+
+Album Foto (Cloudinary): Karena menyimpan foto di database biasa akan membuat web lambat, semua foto (bukti transfer, foto anak, foto absen) akan diunggah ke Cloudinary. Cloudinary akan membalas dengan sebuah link (URL). Link inilah yang disimpan di Firebase.
+
+Sistem Satu Halaman (Single Page Application / SPA): Khusus untuk pegawai dan anak. Saat mereka klik menu "Keuangan" lalu pindah ke "Data Anak", layar tidak akan berkedip atau loading sama sekali. Langsung berganti secara instan.
+
+2. PENGATURAN HAK AKSES (Level Jabatan Pegawai)
+Sistem ini dirancang untuk puluhan pegawai. Saat seseorang memasukkan email dan password di halaman Login, sistem Firebase akan memeriksa "Jabatan" orang tersebut dan membuka pintu dasbor yang berbeda-beda:
+
+Super Admin (Ketua Yayasan): Bisa melihat, menambah, mengedit, dan menghapus apa pun di seluruh web.
+
+Tata Usaha / Bendahara: Hanya melihat data administrasi, keuangan, dan data induk.
+
+Pengasuh Asrama (Bisa >2 orang): Hanya bisa melihat data anak-anak yang terdaftar di bangunan/kamar asrama yang dia pimpin.
+
+Musyrif / Musyrifah (Bisa >5 orang): Hanya bisa melihat data anak-anak yang terdaftar di kelompok ngaji (halaqoh) yang diajar oleh guru tersebut.
+
+Anak Asuh: Hanya bisa melihat portal pribadinya sendiri.
+
+3. AREA PUBLIK (Halaman Depan / Wajah Yayasan)
+Ini adalah halaman yang diakses oleh donatur dan masyarakat umum. Dibuat sesederhana mungkin (menggunakan HTML statis) agar ketika di-klik, langsung terbuka dalam hitungan kurang dari 1 detik.
+
+Halaman Beranda Utama:
+
+Terdapat foto besar (Banner) kegiatan yayasan.
+
+Di tengah layar ada penghitung angka (Counter) yang bergerak otomatis menunjukkan jumlah anak asuh dan jumlah program.
+
+Ada tombol besar mencolok "Donasi Sekarang" yang jika diklik langsung mengarah ke Halaman Donasi.
+
+Halaman Legalitas & Profil (Sangat Penting):
+
+Menampilkan teks Sejarah dan Visi Misi.
+
+Menampilkan foto wajah ketua yayasan dan dewan pembina.
+
+Menampilkan hasil scan atau nomor Surat Keputusan (SK) Kemenkumham, Akta Notaris, dan NPWP. Ini wajib untuk meyakinkan donatur bahwa yayasan ini resmi.
+
+Halaman Program:
+
+Berisi daftar program (Pendidikan, Panti Asuhan, Sosial). Jika satu program diklik, akan muncul artikel detail dan foto kegiatannya.
+
+Halaman Donasi (Pintu Pemasukan):
+
+Terdapat pilihan nominal berbentuk tombol: [Rp 50.000], [Rp 100.000], atau kolom ketik bebas.
+
+Menampilkan Barcode QRIS besar yang bisa langsung di- scan dari HP donatur.
+
+Menampilkan daftar nomor rekening bank (wajib atas nama yayasan).
+
+Terdapat Formulir Konfirmasi: Kolom nama donatur, nominal transfer, tanggal, dan tombol [Unggah Bukti Transfer]. Saat diunggah, foto lari ke Cloudinary, datanya masuk ke Dasbor Bendahara.
+
+4. DASBOR TATA USAHA & SUPER ADMIN (Kantor Pusat)
+Area khusus untuk pengurus harian. Di sinilah semua pengaturan induk dilakukan. Semua formulir tabel di area ini memiliki tombol [Unduh ke Excel] dan [Unggah dari Excel (Import)] di pojok kanan atas layar. Jika yayasan punya 100 anak baru, admin tidak perlu mengetik satu-satu, cukup unggah file Excel, dan otomatis masuk ke sistem.
+
+A. Modul Manajemen Pegawai (Form Tambah Pegawai)
+Fungsi: Untuk mendaftarkan pegawai baru agar bisa login.
+
+Isi Form Input: Nama Lengkap, NIK KTP, Jabatan (Pilih dari dropdown: Pengasuh/Musyrif/Admin), Nomor HP/WA, dan pembuatan Password Awal.
+
+B. Modul Manajemen Anak Asuh (Buku Induk)
+Fungsi: Tempat mendaftarkan anak asuh baru.
+
+Isi Form Input Dasar: Nama Lengkap, Tempat/Tgl Lahir, Nama Wali, Status (Yatim/Piatu/Dhuafa), Riwayat Medis, dan tombol Unggah Foto Wajah anak.
+
+Sistem Pengelompokan Kunci (Mapping): Di form ini, TU wajib memilih dua hal dari menu dropdown (panah ke bawah):
+
+Pilih Asrama: Anak ini dititipkan ke asrama mana? (Misal dipilih: Asrama Umar bin Khattab yang dipimpin oleh Bapak Budi).
+
+Pilih Halaqoh: Anak ini diajar ngaji oleh siapa? (Misal dipilih: Halaqoh Ustadz Ahmad).
+(Efeknya: Mulai detik itu, nama anak ini otomatis muncul di HP Bapak Budi dan HP Ustadz Ahmad, tanpa perlu disetting manual lagi).
+
+C. Modul Keuangan & Donasi
+Antrean Verifikasi: Tabel berisi daftar orang yang baru saja transfer di Web Publik. Ada tombol hijau [Setujui] dan tombol merah [Tolak] di sebelahnya.
+
+Pencatatan Manual: Kolom untuk menginput pengeluaran (Beli Beras Rp 500.000, Bayar Listrik Rp 200.000).
+
+Laporan bulanan bisa langsung di- Export ke PDF atau Excel.
+
+D. Modul Absensi Pegawai Canggih
+Panel Kontrol Absen (Hanya Super Admin): Terdapat tombol sakelar (On/Off) untuk menghidupkan/mematikan syarat absen.
+
+Sakelar Kamera: Jika posisi ON, pegawai yang mau absen wajib membuka kamera depan dan difoto sistem.
+
+Sakelar Lokasi: Jika posisi ON, ada kolom isian "Berapa meter radius dari kantor?". Jika diisi 50, pegawai yang jaraknya 51 meter dari titik koordinat kantor tidak akan bisa memencet tombol absen.
+
+5. DASBOR MUSYRIF / MUSYRIFAH (Pengajar Tahfidz)
+Guru ngaji membuka web ini dari HP mereka. Saat login, sistem mendeteksi nama mereka, dan layar HANYA menampilkan daftar anak-anak di halaqoh mereka.
+
+A. Modul Setoran Harian (Jurnal Mengaji)
+Alur: Ustadz memilih nama anak yang sedang duduk di depannya dari daftar.
+
+Formulir Setoran:
+
+Pilih Mode: Radio button [Hafalan Baru (Ziyadah)] atau [Pengulangan (Muroja'ah)].
+
+Teks Surah: Ustadz mengetik, misal "Al-Mulk".
+
+Angka Ayat: Ustadz mengetik ayat "1 sampai 15".
+
+Tombol Nilai Kelancaran: Mumtaz (Sangat Baik), Jayyid Jiddan (Baik Sekali), Jayyid (Baik), Maqbul (Cukup).
+
+Catatan Guru (Opsional): Kolom ketik bebas, misal "Tajwid dengung di ayat 3 masih sering lupa".
+
+B. Alur Pelaporan ke Pengasuh
+Setiap hari atau akhir minggu, di bawah daftar setoran, ada tombol besar [Kirim Laporan ke Pengasuh].
+
+Cara Kerjanya: Musyrif TIDAK melaporkan ini ke Ketua Yayasan. Begitu tombol diklik, data hafalan anak-anak tersebut "terbang" dan masuk ke Inbox masing-masing Pengasuh Asrama tempat anak itu tidur.
+
+6. DASBOR PENGASUH ASRAMA (Orang Tua Pengganti)
+Pengasuh asrama bertugas memantau kehidupan harian anak. Saat login, mereka hanya melihat daftar anak yang tinggal di asrama/rayon/kamar mereka.
+
+A. Modul Kotak Masuk (Inbox)
+Layar untuk mengecek kiriman Laporan Tahfidz dari para Musyrif. Pengasuh bisa melihat apakah anak asramanya rajin atau nakal saat ngaji.
+
+B. Modul Mutaba'ah (Pantauan Ibadah) & Adab
+Tabel Ceklis Harian: Muncul daftar nama anak. Di sebelah namanya ada kotak centang (Checkbox) untuk: [Shalat Subuh Jamaah], [Dhuha], [Tahajud]. Pengasuh tinggal mencentang-centang saja setiap hari.
+
+Jurnal Adab (Buku Penghubung): Jika ada anak berkelahi atau membolos sekolah, pengasuh mengetik laporannya di sini.
+
+C. Alur Konsolidasi Akhir (Pelaporan ke Yayasan)
+Di akhir bulan, pengasuh bertugas menyatukan semua aktivitas anak.
+
+Pengasuh menekan tombol [Konsolidasi Laporan Bulanan]. Sistem akan menyedot: Laporan Ngaji (dari Musyrif) + Laporan Ibadah (dari Pengasuh) + Laporan Adab menjadi satu berkas digital utuh per anak.
+
+Pengasuh menekan [Kirim ke Manajemen Yayasan]. Barulah laporan lengkap ini masuk ke Dasbor Tata Usaha / Super Admin untuk dievaluasi kelanjutan beasiswa anak tersebut.
+
+7. PORTAL ANAK ASUH (Akses Pribadi Anak)
+Anak asuh login menggunakan komputer asrama. Tampilannya tidak kaku seperti form kantor, melainkan penuh warna, ikon gambar besar, dan teks sedikit.
+
+A. Tabunganku (Celengan Visual)
+Layar Utama: Ada gambar celengan babi/ayam dengan teks tebal "Tabunganmu Rp 150.000".
+
+Fitur Impian: Anak bisa mengunggah foto barang yang ingin dibeli (misal gambar sepatu). Di bawah foto itu ada persentase memanjang (misal warna hijau sudah mencapai 50%) agar anak termotivasi menabung uang jajannya.
+
+B. Peta Prestasiku & Pesan Guru
+Menampilkan grafik sederhana atau gambar pohon. Jika hafalan nambah, daun pohonnya bertambah.
+
+Menampilkan catatan dari ustadz ngajinya (yang diketik di Dasbor Musyrif tadi), agar anak tahu kesalahannya di mana saat baca Quran.
+
+C. Kotak Komunikasi Darurat
+Kotak Kebutuhan: Formulir dengan gambar sabun, buku, atau seragam. Anak tinggal klik gambar sabun, lalu klik tombol [Minta ke Pengasuh]. Notifikasinya langsung berbunyi di HP Pengasuh Asrama.
+
+Tombol "Aku Ingin Bercerita" (Ruang Curhat): Satu tombol raksasa berlambang emoticon pelukan. Jika anak sedang di-bully di sekolah atau sedih teringat keluarga namun malu bicara langsung, ia bisa memencet tombol ini. Notifikasi rahasia akan masuk ke konselor/pengasuh untuk mengajak anak ini bicara secara empat mata di waktu yang tepat.
+
+1. Modul Penggajian & Honor (Payroll System)
+Posisi: Berada di Dasbor Tata Usaha / Bendahara
+Karena kita sudah memiliki sistem Presensi Canggih (GPS & Kamera), data absen tersebut akan sia-sia jika tidak dihubungkan dengan uang lelah/gaji pegawai.
+
+Kalkulator Honor Otomatis: Sistem akan menghitung otomatis berdasarkan data absen. Misal: Gaji Pokok + (Jumlah Hari Hadir x Uang Makan) - (Jumlah Terlambat x Denda).
+
+Slip Gaji Digital: Pegawai (Pengasuh/Musyrif) bisa mengunduh Slip Gaji berformat PDF langsung dari HP mereka tiap akhir bulan tanpa perlu meminta ke kantor pusat.
+
+Rekap Ekspor Bank: Bendahara tinggal menekan tombol [Export Excel] untuk mendapatkan format tabel yang siap diserahkan ke bank untuk proses transfer massal (Payroll Bank).
+
+2. Manajemen Inventaris & Gudang Logistik
+Posisi: Berada di Dasbor Tata Usaha
+Di cetak biru sebelumnya, Pengasuh bisa meminta sabun/odol/beras dari "Kotak Harapan". Tapi kita belum membuat tempat untuk menyimpan stok barang tersebut.
+
+Buku Stok Digital: Form untuk mencatat barang masuk (baik dari donatur barang maupun beli sendiri). Contoh: Beras (500 kg), Minyak Goreng (20 liter), Seragam (50 lusin).
+
+Sistem Potong Otomatis (Auto-Deduct): Ketika Pengasuh meminta sabun untuk asrama, dan Tata Usaha menekan tombol [Setujui], maka stok sabun di gudang digital otomatis berkurang.
+
+Alarm Stok Menipis: Jika beras tinggal 20 kg, sistem akan memunculkan notifikasi merah di dasbor Tata Usaha agar segera membeli beras sebelum asrama kehabisan.
+
+3. Buku Tamu Digital & Protokol Keamanan (Visitor Management)
+Posisi: Berada di Pos Satpam / Resepsionis (Akun khusus "Security")
+Panti asuhan sangat rentan terhadap isu perlindungan anak. Tidak boleh ada orang asing (bahkan yang mengaku donatur) masuk ke asrama tanpa pendataan ketat.
+
+Form Tamu Datang: Satpam menginput Nama Tamu, Asal Instansi, Plat Nomor Kendaraan, dan Tujuan (Tanya-tanya donasi/Jenguk anak).
+
+Foto Wajah (Webcam): Menggunakan fitur kamera HTML5 (sama seperti absen pegawai) untuk memfoto wajah tamu dan KTP-nya. Disimpan ke Cloudinary.
+
+Log Kunjungan: Super Admin bisa melacak siapa saja yang mengunjungi panti asuhan pada hari atau jam tertentu jika terjadi sesuatu.
+
+4. Modul Unit Usaha Yayasan (Fundraising Mandiri)
+Posisi: Berada di Dasbor Bendahara
+Banyak yayasan mandiri tidak hanya mengandalkan sumbangan, tetapi memiliki unit usaha (seperti minimarket, jasa laundry, atau percetakan) untuk membiayai panti.
+
+Penyetoran Laba Usaha: Form khusus bagi kepala unit usaha yayasan untuk melaporkan dan menyetorkan laba kotor bulanan mereka. Ini dipisah dari tabel "Donasi Publik" agar pelaporannya tidak tercampur secara pajak dan audit.
+
+5. Modul Jejak Aktivitas (Audit Trail / Log Keamanan)
+Posisi: Khusus Super Admin
+Ini adalah lapis keamanan tertinggi untuk database Firebase. Jika ada data yang tiba-tiba berubah atau hilang, kita harus tahu siapa pelakunya.
+
+Rekaman Tak Kasat Mata: Setiap kali seseorang menekan tombol Simpan, Hapus, atau Edit, sistem secara diam-diam mencatatnya.
+
+Layar Investigasi: Super Admin memiliki tabel rahasia yang berisi log seperti: "Ustadz Budi mengubah nilai tahfidz Ananda Zaid dari Mumtaz menjadi Maqbul pada 12 Oktober pukul 20:00" atau "Staf TU A menghapus data transfer Rp 5.000.000 pada jam 02:00 pagi". Ini mencegah penggelapan dana atau manipulasi data oleh pegawai nakal.
+
+6. Integrasi WhatsApp Gateway (Notifikasi Otomatis)
+Posisi: Bekerja di Latar Belakang (Background Service)
+Sistem belum memiliki cara untuk "berbicara" langsung ke HP donatur secara elegan.
+
+Resi Donasi Otomatis (Auto-Reply): Ketika Bendahara menekan tombol [Setujui] pada bukti transfer, sistem akan memicu WhatsApp API (seperti Fonnte atau Watzap) untuk mengirim pesan ke nomor WA donatur: "Jazakallah Khairan, Bapak/Ibu [Nama]. Donasi sebesar Rp [Nominal] telah kami terima dan akan disalurkan untuk program [Nama Program]. Semoga berkah."
+
+Ini meningkatkan kepercayaan donatur hingga 100% karena mereka merasa sangat dihargai secara profesional.
+
+7. Status "Alumni" (Kelulusan Anak Asuh)
+Posisi: Berada di Buku Induk Data Anak
+Apa yang terjadi jika anak sudah lulus SMA (usia 18 tahun) dan harus keluar dari asrama? Kita tidak boleh menghapus data mereka, karena itu adalah sejarah yayasan.
+
+Ubah Status: Tata Usaha bisa mengubah status dari "Anak Aktif" menjadi "Alumni".
+
+Arsip Permanen: Data anak tersebut (riwayat hafalan, penyakit, asrama asal) akan dipindahkan ke tabel khusus "Database Alumni".
+
+Fungsi: Yayasan tetap bisa menghubungi mereka 5-10 tahun ke depan untuk mengundang ke acara reuni atau meminta bantuan jika mereka sudah sukses bekerja.
+
+BAGIAN 8: MANAJEMEN ZISWAF & KEPATUHAN SYARIAH (Pemisahan Dana)
+Posisi: Dasbor Bendahara (Wajib Ada untuk Yayasan Islam)
+Kesalahan fatal yayasan adalah mencampur semua uang masuk ke dalam satu "keranjang". Secara hukum syariah dan audit publik, dana ini harus dipisah secara ketat di database.
+
+Dompet Digital Terpisah (Sub-Ledger): Saat donatur transfer, Bendahara atau sistem otomatis memecah uang tersebut ke pos yang sesuai:
+
+Dompet Zakat: Hanya boleh ditarik/disalurkan untuk 8 Asnaf (golongan yang berhak). Tidak boleh dipakai untuk membangun gedung.
+
+Dompet Wakaf: Uang pokoknya tidak boleh habis. Hanya boleh dibelikan aset permanen (tanah, bangunan, sumur).
+
+Dompet Infaq/Sedekah Bebas: Bebas digunakan untuk operasional, bayar listrik, atau beli beras.
+
+Kalkulator Zakat Publik: Di halaman web publik, sediakan fitur bagi donatur untuk menghitung Zakat Maal atau Zakat Penghasilan mereka, yang hasilnya langsung diarahkan ke barcode QRIS khusus rekening Zakat.
+
+BAGIAN 9: INTEGRASI POS UNIT USAHA YAYASAN
+Posisi: Dasbor Keuangan Terpusat & API Eksternal
+Yayasan mandiri biasanya digerakkan oleh roda bisnis milik sendiri. Sebagai contoh, jika yayasan memiliki unit usaha mandiri seperti jasa laundry, jasa percetakan, atau minimarket yang operasionalnya menggunakan aplikasi Kasir/POS berbasis Single Page Application (SPA), sistem yayasan tidak boleh terputus dari arus kas harian mereka.
+
+Webhook / Sinkronisasi Kasir: Sistem yayasan menyediakan jalur khusus (lewat Firebase Realtime Database) untuk menerima push data harian dari aplikasi POS unit usaha tersebut.
+
+Laporan Laba Kotor Otomatis: Setiap tutup kasir di percetakan atau laundry yayasan, total nota dan pendapatan kotor hari itu otomatis masuk ke Dasbor Bendahara Yayasan dalam tabel "Penerimaan Laba Unit Usaha", tanpa staf kasir harus mengirim pesan manual tiap malam.
+
+BAGIAN 10: MANAJEMEN ASET TETAP & PEMELIHARAAN (Fixed Asset Management)
+Posisi: Dasbor Tata Usaha / Operasional
+Pada modul sebelumnya, kita baru membahas "Inventaris Habis Pakai" (beras, sabun, obat). Kita belum mengurus "Aset Tetap" yang nilainya puluhan juta dan membutuhkan perawatan.
+
+Buku Aset Terverifikasi: Pencatatan mobil operasional yayasan, AC asrama, komputer kantor, pompa air, dan ranjang besi. Termasuk tanggal beli, harga awal, dan kondisi saat ini.
+
+Kalender Pemeliharaan Berulang:
+
+Sistem memunculkan alarm H-30 sebelum masa berlaku Pajak STNK mobil operasional habis.
+
+Sistem memunculkan notifikasi jadwal cuci AC asrama setiap 3 bulan sekali.
+
+Label Barcode Aset: Tombol untuk mencetak QR Code kecil yang bisa ditempel di PC atau AC. Jika di-scan pakai HP, akan muncul riwayat kapan terakhir kali barang tersebut diservis.
+
+BAGIAN 11: SEKOLAH FORMAL & AKADEMIK (Di Luar Tahfidz)
+Posisi: Dasbor Pengasuh / Guru Sekolah
+Anak panti asuhan pasti sekolah formal (SD/SMP/SMA). Rekam jejak akademik mereka wajib dipantau, bukan hanya hafalan Al-Qur'annya.
+
+Jurnal Nilai Akademik: Form input untuk mencatat nilai Ujian Tengah Semester (UTS) dan Ujian Akhir (UAS) untuk mata pelajaran kunci seperti Matematika, IPA, dan Bahasa.
+
+Export Format Dapodik: Jika yayasan mendirikan sekolah formal sendiri, tabel pendaftaran anak harus memiliki format export Excel yang kolom-kolomnya (NIK, Nama Ibu Kandung, dll) persis dengan format upload Dapodik Kementerian Pendidikan. Ini akan menghemat waktu admin sekolah hingga 80%.
+
+BAGIAN 12: MANAJEMEN GIZI & DAPUR ASRAMA
+Posisi: Dasbor Kepala Dapur / Pengasuh
+Pertumbuhan fisik anak asuh adalah tanggung jawab mutlak yayasan.
+
+Kalender Menu Makanan (Meal Planner): Tabel jadwal masakan harian (pagi, siang, malam) agar asupan protein anak terukur dan tidak makan menu yang itu-itu saja.
+
+Peringatan Alergi: Saat juru masak membuka dasbor dapur hari ini, sistem memunculkan peringatan merah (Contoh: "Peringatan: Ananda Fulan di Asrama A alergi telur, siapkan lauk pengganti").
+
+Grafik Tumbuh Kembang (Standar WHO): Form bulanan tempat pengasuh memasukkan Tinggi Badan (cm) dan Berat Badan (kg) anak. Sistem otomatis mengubahnya menjadi grafik garis. Jika garisnya menukik turun, sistem menandai anak tersebut dengan status "Rawan Stunting / Kurang Gizi" agar segera mendapat vitamin ekstra.
+
+BAGIAN 13: CRM DONATUR LANJUTAN (Retensi Donatur)
+Posisi: Dasbor Divisi Fundraising / Humas
+Mencari donatur baru itu sulit, merawat donatur lama jauh lebih penting. Sistem harus bisa mengingat kebiasaan donatur.
+
+Segmentasi Donatur (RFM Analysis): Firebase secara otomatis memberi label pada donatur:
+
+Donatur Aktif: Transfer setiap bulan berturut-turut.
+
+Donatur Pasif: Pernah transfer 1 kali, lalu 6 bulan tidak muncul.
+
+Donatur High-Ticket: Transfer di atas Rp 10 Juta per transaksi.
+
+Pengingat Haul Zakat (Alarm Tahunan): Jika Bapak Fulan membayar Zakat Maal sebesar Rp 5 Juta pada bulan Ramadhan tahun ini, sistem akan menaruh alarm di Dasbor Humas pada bulan Syaban tahun depan: "Hubungi Bapak Fulan, ingatkan jadwal Zakat Maal tahunannya sudah dekat".
+
+Log Komunikasi (Telemarketing): Saat staf Humas menelepon donatur, mereka wajib mengetik hasil teleponnya di sistem (Misal: "Sudah ditelepon, nomor tidak aktif" atau "Beliau minta dikirimkan proposal pembangunan masjid via WA").
+
+BAGIAN 14: PORTAL RELAWAN & KEMITRAAN (Volunteer & CSR)
+Posisi: Web Publik & Dasbor Humas
+Banyak orang tidak punya uang untuk donasi, tapi punya tenaga atau ilmu (misal: mahasiswa kedokteran ingin periksa gigi anak panti gratis).
+
+Form Pendaftaran Relawan (Di Web Publik): Masyarakat bisa mengisi form: Nama, Profesi, dan Keahlian (Mengajar bahasa Inggris/Fotografi/Medis).
+
+Bank Relawan (Di Dasbor Internal): Jika yayasan tiba-tiba butuh fotografer untuk acara wisuda tahfidz, admin tinggal memfilter database relawan dengan keahlian "Fotografi" dan menekan tombol Broadcast WA ke relawan tersebut.
+
+Portal Kemitraan CSR (Corporate): Fitur untuk menyimpan MoU atau dokumen kerja sama dengan perusahaan besar, lengkap dengan jadwal kapan laporan khusus (Impact Report) harus dikirimkan ke perusahaan tersebut.
+BAGIAN 15: SISTEM PEMBUAT JABATAN DINAMIS (Custom Role Builder)
+Posisi: Dasbor Super Admin / Tata Usaha
+Sistem tidak lagi membatasi jabatan hanya 4 atau 6. Admin bisa membuat 10, 20, atau 50 jenis jabatan baru secara mandiri melalui halaman "Manajemen Otoritas Jabatan".
+
+Formulir Pembuat Jabatan Baru: Admin cukup mengetik nama jabatan (Misal: Supir Yayasan, Tukang Kebun, Satpam, Guru Ekstrakurikuler, Kepala Dapur, Konselor Psikologi).
+
+Matriks Hak Akses (Ceklis Izin): Di bawah nama jabatan, akan muncul puluhan kotak centang (Checkbox). Admin tinggal mencentang apa saja yang boleh dibuka oleh jabatan tersebut.
+
+Contoh Setting untuk "Supir Yayasan": [v] Boleh buka menu Jadwal Transportasi, [v] Boleh input Uang Bensin, [ ] Tidak boleh lihat Data Keuangan, [ ] Tidak boleh lihat Data Hafalan Anak.
+
+Contoh Setting untuk "Satpam": [v] Boleh buka menu Buku Tamu, [v] Boleh buka Buku Izin Anak Keluar, [ ] Tidak boleh akses yang lain.
+
+Keunggulannya: Jika suatu hari yayasan membuka divisi baru (misal: "Manajer Usaha Laundry"), Admin tinggal buat jabatan baru, centang menu yang relevan, tanpa perlu memanggil programmer untuk merombak kode.
+
+BAGIAN 16: MODUL "HAL-HAL REMEH" & OPERASIONAL MIKRO (Micro-Operations)
+Inilah hal-hal kecil harian yang sangat sering diremehkan pembuat aplikasi, padahal inilah yang membuat asrama panti asuhan berantakan jika tidak dicatat.
+
+1. Buku Izin Keluar & Pulang Kampung (Gate Pass)
+
+Masalah: Anak sering minta izin keluar asrama (ke warung, fotokopi, atau pulang ke rumah neneknya di hari libur). Jika tidak dicatat, anak bisa hilang atau bolos.
+
+Fitur: Formulir pencatatan jam keluar, alasan, dan jam kembali. Satpam atau Pengasuh tinggal memilih nama anak, dan mencentang "Sudah Kembali" saat anak tiba. Jika lewat jam malam belum kembali, nama anak tersebut akan berkedip merah di dasbor Pengasuh.
+
+2. Manajemen Bantuan Natural / Spontan (Nasi Kotak & Pakaian Bekas)
+
+Masalah: Ada donatur lewat tiba-tiba menurunkan 50 nasi kotak untuk Jumat Berkah, atau 3 karung baju bekas. Ini bukan uang, jadi tidak masuk rekening, tapi tetap harus dilaporkan ke donatur sebagai bukti terima.
+
+Fitur: Form Tanda Terima Barang Spontan. TU/Satpam cukup foto nasi kotaknya via HP, ketik nama donaturnya, lalu sistem otomatis mengirimkan pesan WhatsApp ke donatur: "Alhamdulillah, 50 nasi kotak telah kami terima. Terima kasih."
+
+Logika Pembuangan (Barang Loak): Baju bekas dari donatur sering kali tidak layak pakai. Sediakan catatan "Penjualan Barang Rongsok/Loak", agar uang receh hasil menjual koran bekas dan baju tak layak ke tukang loak tetap masuk ke kas kecil yayasan transparan.
+
+3. Urusan Cuci-Mencuci (Laundry Asrama) & Seragam
+
+Masalah: Kaus kaki tertukar, seragam sekolah sobek, jadwal ganti sprei kasur terlewat.
+
+Fitur: Tabel Checklist Ganti Sprei (jadwal per kamar). Dan fitur "Barang Hilang & Ditemukan" (Lost and Found). Jika pengasuh menemukan jam tangan atau sabuk di kamar mandi, mereka fotokan dan unggah ke sistem agar anak-anak bisa melihatnya di Portal Anak (menu: Barang Temuan).
+
+4. Buku Ekspedisi & Surat Menyurat (Paket Kurir)
+
+Masalah: Kurir Shopee/JNE mengantar paket untuk anak asuh (dari kerabatnya) atau dokumen penting yayasan. Barang sering terselip di pos satpam.
+
+Fitur: Form sederhana di dasbor Satpam/TU untuk mencatat: Tanggal, Resi, Nama Tujuan (Anak/Pegawai). Saat paket diambil, anak/pegawai tersebut wajib tanda tangan (bisa tanda tangan digital di layar HP satpam atau cukup tombol konfirmasi).
+
+5. Utilitas Rumah Tangga & Perbaikan Kecil (Maintenance Tiket)
+
+Masalah: Keran air patah, lampu kamar asrama B mati, token listrik bunyi "tit-tit", atau pompa air ngadat.
+
+Fitur: Sistem Tiket Kerusakan (Helpdesk Asrama). Pengasuh atau anak bisa menekan tombol "Lapor Kerusakan" (misal klik ikon Lampu Mati). Laporan ini langsung muncul di Dasbor bagian Teknisi / Tukang Kebun lengkap dengan nama kamarnya, agar segera diganti hari itu juga. Jika sudah diperbaiki, Teknisi memencet tombol "Selesai".
+
+6. Log Perjalanan & Uang Bensin (Modul Transportasi/Supir)
+
+Masalah: Mobil operasional yayasan (angkot panti / mobil jemputan) dipakai ke mana saja? Bensinnya habis berapa? Kapan jadwal ganti oli?
+
+Fitur: Supir login ke sistem, lalu mengisi "Log Perjalanan": Hari ini jam 06.00 antar anak sekolah, Odometer awal 10.000, Odometer akhir 10.025, beli bensin Rp 50.000. Ada tombol untuk memotret setruk pom bensin agar Bendahara tidak perlu menagih nota kertas yang sering hilang.
+
+7. Peminjaman Alat Inventaris (Peralatan Olahraga & Eskul)
+
+Masalah: Anak-anak meminjam bola voli, raket bulutangkis, sapu lidi, atau sound system yayasan, tapi besoknya hilang atau rusak.
+
+Fitur: Buku Peminjaman Barang. Harus dicatat anak siapa yang bawa bola voli tersebut, jam berapa dipinjam. Jika belum dikembalikan, nama anak itu akan ditandai.
+
+8. Jadwal Kebersihan (Piket) & Kebersihan Diri (Potong Rambut/Kuku)
+
+Masalah: Standar kerapian anak asuh (terutama panti putra yang rambutnya cepat panjang).
+
+Fitur: Notifikasi "Jadwal Pangkas Rambut" yang muncul otomatis setiap 1,5 bulan sekali untuk anak laki-laki. Serta checklist inspeksi kuku (setiap Jumat) oleh pengasuh.

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portal Internal - Yayasan Markaz Yatim Duafa Qurani</title>
+    <link rel="stylesheet" href="css/portal.css">
+    <!-- Menggunakan Font Awesome untuk Ikon -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+
+    <!-- LAYAR LOGIN (Muncul pertama kali sebelum masuk) -->
+    <div id="layar-login" class="login-wrapper active-view">
+        <div class="login-box">
+            <h2>Portal Pegawai</h2>
+            <p>Yayasan Markaz Yatim Duafa Qurani</p>
+            <form id="form-login">
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" id="login-email" placeholder="email@yayasan.com" required>
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <div class="password-input-wrap">
+                        <input type="password" id="login-password" placeholder="***" autocomplete="current-password" required>
+                        <button type="button" class="password-toggle" data-password-toggle aria-label="Tampilkan password" aria-pressed="false"><i class="fas fa-eye"></i></button>
+                    </div>
+                </div>
+                <button type="submit" class="btn-primary w-100">Masuk Aplikasi</button>
+            </form>
+            <button type="button" id="btn-reset-password" class="login-reset-button">Lupa password?</button>
+        </div>
+    </div>
+
+    <!-- LAYAR UTAMA APLIKASI (Disembunyikan sampai berhasil login) -->
+    <div id="layar-aplikasi" class="app-wrapper hidden">
+        
+        <!-- SIDEBAR MENU -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h3>SIM Yayasan</h3>
+                <p id="user-role-badge">Super Admin</p>
+            </div>
+            
+            <!-- Menu Navigasi (Memakai HASH # untuk sistem SPA) -->
+            <ul class="nav-menu">
+                <li><a href="#dashboard" class="nav-link"><i class="fas fa-home"></i> Dasbor Utama</a></li>
+                <li><a href="#sdm" class="nav-link"><i class="fas fa-users"></i> Data Pegawai</a></li>
+                <li><a href="#anak" class="nav-link"><i class="fas fa-child"></i> Buku Induk Anak</a></li>
+                <li><a href="#keuangan" class="nav-link"><i class="fas fa-wallet"></i> Keuangan & Donasi</a></li>
+                <li><a href="#tahfidz" class="nav-link"><i class="fas fa-book-quran"></i> Jurnal Tahfidz</a></li>
+                <li><a href="#asrama" class="nav-link"><i class="fas fa-bed"></i> Pantauan Asrama</a></li>
+                <li><a href="#presensi" class="nav-link"><i class="fas fa-user-clock"></i> Presensi Pegawai</a></li>
+                <li><a href="#email" class="nav-link"><i class="fas fa-inbox"></i> Email <span id="mail-unread-badge" class="mail-unread-badge hidden" aria-label="Pesan belum dibaca"></span></a></li>
+                <li><a href="#profil-pegawai" class="nav-link"><i class="fas fa-id-card"></i> Profil Saya</a></li>
+                <li><a href="#pengaturan" class="nav-link"><i class="fas fa-gear"></i> Pengaturan</a></li>
+                <li><a href="#konten-publik" class="nav-link"><i class="fas fa-globe"></i> Konten Publik</a></li>
+                <li><a href="#mikro" class="nav-link"><i class="fas fa-screwdriver-wrench"></i> Operasional Harian</a></li>
+                <li><a href="#portal-anak" class="nav-link"><i class="fas fa-face-smile"></i> Portal Anak Asuh</a></li>
+                <li><a href="#logout" class="nav-link text-danger"><i class="fas fa-sign-out-alt"></i> Keluar</a></li>
+            </ul>
+        </aside>
+
+        <!-- AREA KONTEN UTAMA -->
+        <main class="main-content">
+            
+            <!-- HEADER ATAS -->
+            <header class="top-header">
+                <button id="btn-toggle-sidebar" class="btn-icon" aria-label="Buka navigasi" aria-expanded="false"><i class="fas fa-bars"></i></button>
+                <div class="top-header-actions">
+                    <button id="header-inbox-button" class="header-inbox-button" type="button" aria-label="Buka kotak masuk">
+                        <i class="fas fa-inbox"></i>
+                        <span id="header-mail-unread-badge" class="mail-unread-badge hidden" aria-label="Pesan belum dibaca"></span>
+                    </button>
+                    <div class="user-profile">
+                    <span id="user-name-display">Memuat...</span>
+                    <div class="avatar" id="header-avatar"><i class="fas fa-user"></i></div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- KUMPULAN "HALAMAN" KONTEN (Hanya satu yang aktif di satu waktu) -->
+            <div class="content-body">
+                
+                <!-- 1. HALAMAN DASBOR -->
+                <section id="view-dashboard" class="view-section">
+                    <h2>Dasbor Ringkasan</h2>
+                    <div class="card">
+                        <p class="text-muted">Selamat datang di Sistem Informasi Manajemen Yayasan. Pilih menu di samping untuk mulai bekerja.</p>
+                    </div>
+                </section>
+
+                <!-- 2. HALAMAN DATA PEGAWAI (SDM) -->
+                <section id="view-sdm" class="view-section hidden">
+                    <div class="flex-between">
+                        <h2>Manajemen Pegawai</h2>
+                        <button class="btn-primary"><i class="fas fa-plus"></i> Tambah Pegawai</button>
+                    </div>
+                    <div class="card mt-20">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>Nama</th>
+                                    <th>Jabatan</th>
+                                    <th>Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabel-pegawai">
+                                <tr><td colspan="3" class="text-center text-muted">Belum ada data</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- 3. HALAMAN ANAK ASUH -->
+                <section id="view-anak" class="view-section hidden">
+                    <div class="flex-between">
+                        <h2>Buku Induk Anak Asuh</h2>
+                        <button class="btn-primary"><i class="fas fa-plus"></i> Anak Baru</button>
+                    </div>
+                    <div class="card mt-20">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>Nama Anak</th><th>NIK</th><th>KK</th><th>Tempat Lahir</th><th>Tanggal Lahir</th>
+                                    <th>Jenis Kelamin</th><th>Ayah</th><th>Ibu</th><th>Job Ayah</th><th>Job Ibu</th>
+                                    <th>HP Ayah</th><th>HP Ibu</th><th>Tanggal Masuk</th><th>Anak ke</th><th>Jlh Saudara</th>
+                                    <th>Status</th><th>Asrama</th><th>Musyrif</th><th>Riwayat Medis</th><th>Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabel-anak">
+                                <tr><td colspan="20" class="text-center text-muted">Belum ada data</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- 4. HALAMAN KEUANGAN -->
+                <section id="view-keuangan" class="view-section hidden">
+                    <h2>Keuangan & Verifikasi Donasi</h2>
+                    <div class="card mt-20">
+                        <p class="text-muted">Belum ada data</p>
+                    </div>
+                </section>
+
+                <!-- 5. HALAMAN TAHFIDZ (MUSYRIF) -->
+                <section id="view-tahfidz" class="view-section hidden">
+                    <h2>Jurnal Setoran Tahfidz</h2>
+                    <div class="card mt-20">
+                        <p class="text-muted">Pilih anak dari daftar kelompok halaqoh Anda untuk memulai ujian hafalan.</p>
+                    </div>
+                </section>
+
+                <!-- 6. HALAMAN ASRAMA (PENGASUH) -->
+                <section id="view-asrama" class="view-section hidden">
+                    <h2>Pantauan Mutaba'ah Asrama</h2>
+                    <div class="card mt-20">
+                        <p class="text-muted">Belum ada data</p>
+                    </div>
+                </section>
+
+                <section id="view-presensi" class="view-section hidden"></section>
+                <section id="view-email" class="view-section hidden"></section>
+                <section id="view-profil-pegawai" class="view-section hidden"></section>
+                <section id="view-pengaturan" class="view-section hidden"></section>
+                <section id="view-konten-publik" class="view-section hidden"></section>
+                <section id="view-mikro" class="view-section hidden"></section>
+                <section id="view-portal-anak" class="view-section hidden"></section>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- Panggil Script Utama (Harus type="module" agar bisa import file lain nanti) -->
+    <script type="module" src="js/app.js"></script>
+</body>
+</html>

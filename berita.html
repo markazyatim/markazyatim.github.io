@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transparansi & Berita</title>
+    <link rel="stylesheet" href="assets/css/style-public.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="container">
+            <a href="index.html" class="logo" data-site-setting="nama_yayasan">Belum ada data</a>
+            <ul class="nav-links">
+                <li><a href="index.html">Beranda</a></li>
+                <li><a href="profil.html">Profil & Legalitas</a></li>
+                <li><a href="program.html">Program</a></li>
+                <li><a href="berita.html" style="color: var(--primary);">Transparansi</a></li>
+                <li><a href="donasi.html" class="btn btn-accent">Donasi</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <section class="section">
+        <div class="container">
+            <h2 class="section-title">Transparansi Penyaluran Dana</h2>
+            <p style="text-align: center; margin-bottom: 20px;">Belum ada data</p>
+            
+            <!-- TABEL TRANSPARANSI KOSONG -->
+<div style="overflow-x:auto;">
+    <table>
+        <thead>
+            <tr>
+                <th>Bulan/Tahun</th>
+                <th>Total Penerimaan</th>
+                <th>Total Penyaluran</th>
+                <th>Keterangan</th>
+            </tr>
+        </thead>
+        <tbody id="tabel-transparansi">
+            <!-- Data dari Firebase akan masuk ke sini -->
+            <tr><td colspan="4" class="public-empty">Belum ada data</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<!-- KARTU BERITA KOSONG -->
+<h2 class="section-title" style="margin-top: 60px;">Berita & Update Kegiatan</h2>
+<div class="grid" id="grid-berita">
+    <!-- Data dari Firebase akan masuk ke sini -->
+    <p class="public-empty">Belum ada data</p>
+</div>
+        </div>
+    </section>
+    <footer class="footer">
+        <div class="container">
+            <h3 data-site-setting="nama_yayasan">Belum ada data</h3>
+            <p data-site-setting="alamat">Belum ada data</p>
+            <p data-site-setting="telepon">Belum ada data</p>
+            <p style="margin-top: 20px; font-size: 14px;">&copy; <span id="tahun-sekarang"></span> <span data-site-setting="nama_yayasan">Belum ada data</span>.</p>
+        </div>
+    </footer>
+    <script src="js-public/main.js"></script>
+    <script type="module" src="js-public/site-settings.js"></script>
+</body>
+</html>

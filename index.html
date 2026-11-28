@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Beranda</title>
+    <link rel="stylesheet" href="assets/css/style-public.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="container">
+            <a href="index.html" class="logo" data-site-setting="nama_yayasan">Belum ada data</a>
+            <ul class="nav-links">
+                <li><a href="index.html">Beranda</a></li>
+                <li><a href="profil.html">Profil & Legalitas</a></li>
+                <li><a href="program.html">Program</a></li>
+                <li><a href="berita.html">Transparansi</a></li>
+                <li><a href="donasi.html" class="btn btn-accent">Donasi</a></li>
+                <li><a href="portal/index.html" class="btn btn-outline">Login Pegawai</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <img id="hero-banner-image" class="hero-banner-image hidden" alt="" aria-hidden="true">
+        <div class="container">
+            <h1 data-site-setting="tagline">Belum ada data</h1>
+            <p data-site-setting="deskripsi_beranda">Belum ada data</p>
+            <a href="donasi.html" class="btn btn-accent" style="font-size: 18px; padding: 15px 30px;">Donasi Sekarang</a>
+            
+            <!-- Angka di-set ke 0 (nol), menunggu tarikan data dari Firebase -->
+<div class="hero-stats">
+    <div class="stat">
+        <h3 id="stat-anak" data-site-setting="statistik_anak">Belum ada data</h3>
+        <p>Anak Asuh</p>
+    </div>
+    <div class="stat">
+        <h3 id="stat-asrama" data-site-setting="statistik_asrama">Belum ada data</h3>
+        <p>Asrama Binaan</p>
+    </div>
+    <div class="stat">
+        <h3 id="stat-donatur" data-site-setting="statistik_donatur">Belum ada data</h3>
+        <p>Donatur Aktif</p>
+    </div>
+</div>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="container">
+            <h2 class="section-title">Program Unggulan Kami</h2>
+            <div class="grid" id="grid-program-beranda">
+                <p class="public-empty">Belum ada data</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <h3 data-site-setting="nama_yayasan">Belum ada data</h3>
+            <p data-site-setting="alamat">Belum ada data</p>
+            <p data-site-setting="telepon">Belum ada data</p>
+            <p style="margin-top: 20px; font-size: 14px;">&copy; <span id="tahun-sekarang"></span> <span data-site-setting="nama_yayasan">Belum ada data</span>.</p>
+        </div>
+    </footer>
+    <script src="js-public/main.js"></script>
+    <script type="module" src="js-public/site-settings.js"></script>
+</body>
+</html>

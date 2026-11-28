@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Donasi</title>
+    <link rel="stylesheet" href="assets/css/style-public.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="container">
+            <a href="index.html" class="logo" data-site-setting="nama_yayasan">Belum ada data</a>
+            <ul class="nav-links">
+                <li><a href="index.html">Beranda</a></li>
+                <li><a href="donasi.html" class="btn btn-accent">Donasi</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <section class="section">
+        <div class="container">
+            <h2 class="section-title">Pilih Cara Berdonasi</h2>
+            
+            <div class="grid" style="grid-template-columns: 1fr 1fr;">
+                <!-- Kolom Rekening & QRIS -->
+                <div class="card" style="text-align: center;">
+                    <h3>Rekening Resmi Yayasan</h3>
+                    <p>Harap transfer hanya ke rekening atas nama yayasan:</p>
+                    <br>
+                    <div style="background: #f3f4f6; padding: 15px; border-radius: 5px; margin-bottom: 20px;">
+                        <strong data-site-setting="nama_bank">Belum ada data</strong><br>
+                            <span data-site-setting="nomor_rekening" style="font-size: 24px; color: var(--primary); font-weight: bold;">Belum ada data</span><br>
+                            a.n. <span data-site-setting="pemilik_rekening">Belum ada data</span>
+                    </div>
+                    
+                    <h3>Scan QRIS</h3>
+                    <p id="qris-belum-tersedia" class="text-muted">Belum ada data</p>
+                    <img id="qris-yayasan" class="hidden" alt="QRIS resmi yayasan" style="width: 250px; height: 250px; object-fit: contain; margin: 15px auto;">
+                </div>
+
+                <!-- Kolom Konfirmasi Transfer -->
+                <div class="card">
+                    <h3>Konfirmasi Transfer</h3>
+                    <p>Setelah melakukan transfer, mohon isi form di bawah ini agar dana tercatat oleh bendahara kami.</p>
+                    <br>
+                    <div class="form-group">
+                        <label>Pilih Nominal</label>
+                        <div class="donation-presets">
+                            <button type="button" class="btn btn-outline" data-nominal="50000">Rp 50.000</button>
+                            <button type="button" class="btn btn-outline" data-nominal="100000">Rp 100.000</button>
+                        </div>
+                    </div>
+                    <form id="formKonfirmasi">
+                        <div class="form-group">
+                            <label>Nama Lengkap Donatur</label>
+                            <input type="text" id="nama-donatur" placeholder="Masukkan nama Anda (Bisa Hamba Allah)" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Nomor WhatsApp</label>
+                            <input type="tel" id="wa-donatur" placeholder="0812xxxx" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Nominal Transfer (Rp)</label>
+                            <input type="number" id="nominal-donasi" min="1000" step="1000" placeholder="Contoh: 100000" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Tanggal Transfer</label>
+                            <input type="date" id="tanggal-donasi" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Peruntukan Donasi</label>
+                            <select id="peruntukan-donasi" required>
+                                <option value="Infaq Operasional">Infaq Operasional Umum</option>
+                                <option value="Zakat Maal">Zakat Maal</option>
+                                <option value="Beasiswa Yatim">Program Beasiswa Yatim</option>
+                                <option value="Wakaf Pembangunan">Wakaf Pembangunan Asrama</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Unggah Bukti Transfer (Foto/Screenshot; otomatis dikompres)</label>
+                            <input type="file" id="bukti-donasi" accept="image/png, image/jpeg" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary" style="width: 100%;">Kirim Konfirmasi</button>
+                    </form>
+                </div>
+            </div>
+            <section class="card zakat-calculator">
+                <h3>Kalkulator Zakat (Estimasi)</h3>
+                <p>Perhitungan ini bersifat perkiraan. Pastikan nisab dan haul sesuai ketentuan yang Anda ikuti.</p>
+                <div class="form-group">
+                    <label for="jenis-zakat">Jenis zakat</label>
+                    <select id="jenis-zakat">
+                        <option value="maal">Zakat Maal</option>
+                        <option value="penghasilan">Zakat Penghasilan</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="dasar-zakat" id="label-dasar-zakat">Jumlah harta yang wajib dizakati (Rp)</label>
+                    <input type="number" id="dasar-zakat" min="0" step="1000" placeholder="Masukkan jumlah (Rp)">
+                </div>
+                <button type="button" id="hitung-zakat" class="btn btn-primary">Hitung Zakat</button>
+                <p id="hasil-zakat" aria-live="polite"></p>
+            </section>
+        </div>
+    </section>
+    <footer class="footer">
+        <div class="container">
+            <h3 data-site-setting="nama_yayasan">Belum ada data</h3>
+            <p data-site-setting="alamat">Belum ada data</p>
+            <p data-site-setting="telepon">Belum ada data</p>
+            <p style="margin-top: 20px; font-size: 14px;">&copy; <span id="tahun-sekarang"></span> <span data-site-setting="nama_yayasan">Belum ada data</span>.</p>
+        </div>
+    </footer>
+    <script src="js-public/main.js"></script>
+    <script type="module" src="js-public/site-settings.js"></script>
+    <script type="module" src="js-public/donasi.js"></script>
+</body>
+</html>

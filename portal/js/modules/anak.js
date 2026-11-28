@@ -1,0 +1,460 @@
+// portal/js/modules/anak.js
+
+import { auth, createIsolatedAuthApp, db } from '../config/firebase.js';
+import {
+    collection, addDoc, getDocs, onSnapshot, deleteDoc, doc, getDoc, serverTimestamp, setDoc, updateDoc
+} from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
+import {
+    createUserWithEmailAndPassword, deleteUser, getAuth, inMemoryPersistence,
+    setPersistence, signOut
+} from "https://www.gstatic.com/firebasejs/10.5.0/firebase-auth.js";
+import { deleteApp } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-app.js";
+import { tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js';
+import { pasangImporEkspor } from '../utils/data-transfer.js';
+import { uploadImageToCloudinary } from '../config/cloud.js';
+
+const FIELD_LABELS = {
+    nama: "Nama Anak",
+    nama_panggilan: "Nama Panggilan",
+    username: "Username",
+    email: "Email akun anak",
+    nik: "NIK",
+    kk: "KK",
+    tempat_lahir: "Tempat Lahir",
+    tanggal_lahir: "Tanggal Lahir",
+    jenis_kelamin: "Jenis Kelamin",
+    ayah: "Ayah",
+    ibu: "Ibu",
+    job_ayah: "Job Ayah",
+    job_ibu: "Job Ibu",
+    hp_ayah: "HP Ayah",
+    hp_ibu: "HP Ibu",
+    tanggal_masuk: "Tanggal Masuk",
+    anak_ke: "Anak ke",
+    jumlah_saudara: "Jlh Saudara",
+    status: "Status",
+    asrama: "Asrama",
+    musyrif: "Musyrif",
+    riwayat_medis: "Riwayat Medis"
+};
+const CHILD_FIELDS = Object.keys(FIELD_LABELS);
+let unsubscribeChildrenSnapshot;
+
+export async function initAnak() {
+    console.log("Modul Anak Dimuat");
+    unsubscribeChildrenSnapshot?.();
+    const currentProfile = auth.currentUser
+        ? await getDoc(doc(db, "pegawai", auth.currentUser.uid))
+        : null;
+    const canProvisionChildAccounts = currentProfile?.exists()
+        && (currentProfile.data().role === "Super Admin"
+            || currentProfile.data().roles?.includes("Super Admin"));
+
+    const tabelAnak = document.getElementById("tabel-anak");
+    const viewAnak = document.getElementById("view-anak");
+    pasangImporEkspor({
+        root: viewAnak,
+        collectionName: "anak",
+        fields: CHILD_FIELDS,
+        required: ["nama", "status", "asrama", "musyrif"],
+        numberFields: ["anak_ke", "jumlah_saudara"],
+        dateFields: ["tanggal_lahir", "tanggal_masuk"],
+        fieldLabels: FIELD_LABELS,
+        fileName: "buku-induk-anak"
+    });
+
+    if (!document.getElementById("form-tambah-anak-container")) {
+        const formHTML = `
+            <div id="form-tambah-anak-container" class="card mt-20 hidden" style="border: 1px solid var(--secondary);">
+                <h3 style="margin-bottom: 15px; color: var(--secondary);">Registrasi Anak Asuh Baru</h3>
+                <form id="form-tambah-anak">
+                    <div class="child-record-grid">
+                        <div class="form-group"><label for="input-nama-anak">Nama Anak</label><input id="input-nama-anak" name="nama" required></div>
+                        <div class="form-group"><label for="input-nama-panggilan-anak">Nama Panggilan</label><input id="input-nama-panggilan-anak" name="nama_panggilan" required></div>
+                        <div class="form-group"><label for="input-username-anak">Username Portal</label><input id="input-username-anak" name="username" readonly required><small>Username otomatis mengikuti nama panggilan. Login portal tetap menggunakan email.</small></div>
+                        <div class="form-group"><label for="input-email-anak">Email untuk login portal anak</label><input id="input-email-anak" name="email" type="email" autocomplete="email" required><small>Password awal menggunakan tanggal lahir format ddmmyy dan akan diminta untuk diganti saat login pertama.</small></div>
+                        <div class="form-group"><label for="input-nik-anak">NIK</label><input id="input-nik-anak" name="nik" inputmode="numeric"></div>
+                        <div class="form-group"><label for="input-kk-anak">KK</label><input id="input-kk-anak" name="kk" inputmode="numeric"></div>
+                        <div class="form-group"><label for="input-tempat-lahir-anak">Tempat Lahir</label><input id="input-tempat-lahir-anak" name="tempat_lahir"></div>
+                        <div class="form-group"><label for="input-tanggal-lahir-anak">Tanggal Lahir</label><input id="input-tanggal-lahir-anak" name="tanggal_lahir" type="date"></div>
+                        <div class="form-group"><label for="input-jenis-kelamin-anak">Jenis Kelamin</label><select id="input-jenis-kelamin-anak" name="jenis_kelamin"><option value="">Belum ada data</option><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option></select></div>
+                        <div class="form-group"><label for="input-ayah-anak">Ayah</label><input id="input-ayah-anak" name="ayah"></div>
+                        <div class="form-group"><label for="input-ibu-anak">Ibu</label><input id="input-ibu-anak" name="ibu"></div>
+                        <div class="form-group"><label for="input-job-ayah-anak">Job Ayah</label><input id="input-job-ayah-anak" name="job_ayah"></div>
+                        <div class="form-group"><label for="input-job-ibu-anak">Job Ibu</label><input id="input-job-ibu-anak" name="job_ibu"></div>
+                        <div class="form-group"><label for="input-hp-ayah-anak">HP Ayah</label><input id="input-hp-ayah-anak" name="hp_ayah" inputmode="tel"></div>
+                        <div class="form-group"><label for="input-hp-ibu-anak">HP Ibu</label><input id="input-hp-ibu-anak" name="hp_ibu" inputmode="tel"></div>
+                        <div class="form-group"><label for="input-tanggal-masuk-anak">Tanggal Masuk</label><input id="input-tanggal-masuk-anak" name="tanggal_masuk" type="date"></div>
+                        <div class="form-group"><label for="input-anak-ke-anak">Anak ke</label><input id="input-anak-ke-anak" name="anak_ke" type="number" min="1"></div>
+                        <div class="form-group"><label for="input-jumlah-saudara-anak">Jlh Saudara</label><input id="input-jumlah-saudara-anak" name="jumlah_saudara" type="number" min="0"></div>
+                        <div class="form-group"><label for="input-status-anak">Status</label><select id="input-status-anak" name="status" required><option value="">Pilih status</option><option value="Yatim">Yatim</option><option value="Piatu">Piatu</option><option value="Yatim Piatu">Yatim Piatu</option><option value="Dhuafa">Dhuafa</option></select></div>
+                        <div class="form-group"><label for="input-asrama-anak">Asrama</label><input id="input-asrama-anak" name="asrama" required></div>
+                        <div class="form-group"><label for="input-musyrif-anak">Musyrif</label><input id="input-musyrif-anak" name="musyrif" required></div>
+                        <div class="form-group"><label for="input-riwayat-medis-anak">Riwayat Medis</label><textarea id="input-riwayat-medis-anak" name="riwayat_medis" rows="2"></textarea></div>
+                        <div class="form-group"><label for="input-foto-anak">Foto wajah (otomatis dikompres)</label><input type="file" id="input-foto-anak" accept="image/*"></div>
+                    </div>
+                    <div style="margin-top: 15px; text-align: right;">
+                        <button type="button" id="btn-batal-anak" class="btn-icon" style="margin-right: 15px; font-size: 14px;">Batal</button>
+                        <button type="submit" id="btn-simpan-anak" class="btn-primary" style="background: var(--secondary);">Simpan Data</button>
+                    </div>
+                </form>
+            </div>
+        `;
+        viewAnak.querySelector('.flex-between').insertAdjacentHTML('afterend', formHTML);
+    }
+
+    async function syncChildContactDirectory(childDocs) {
+        const accounts = childDocs
+            .map((childDoc) => ({ id: childDoc.id, data: childDoc.data() }))
+            .filter(({ data }) => typeof data.akun_uid === "string" && data.akun_uid);
+        if (!accounts.length) return;
+
+        const existingSnapshot = await getDocs(collection(db, "anak_kontak"));
+        const existingContacts = new Map(existingSnapshot.docs.map((contact) => [contact.id, contact.data()]));
+        const updates = accounts.filter(({ id, data }) => {
+            const contact = existingContacts.get(data.akun_uid);
+            return !contact || contact.nama !== data.nama || contact.anak_uid !== id;
+        });
+        await Promise.all(updates.map(({ id, data }) => setDoc(doc(db, "anak_kontak", data.akun_uid), {
+            nama: data.nama || "",
+            anak_uid: id,
+            updated_at: serverTimestamp()
+        })));
+    }
+    if (!document.getElementById("form-prestasi-anak")) {
+        viewAnak.insertAdjacentHTML("beforeend", `
+            <section class="card mt-20 child-achievement-admin">
+                <h3>Catat prestasi anak</h3>
+                <form id="form-prestasi-anak" class="child-record-grid">
+                    <div class="form-group"><label for="prestasi-anak-select">Anak</label><select id="prestasi-anak-select" required><option value="">Memuat daftar anak...</option></select></div>
+                    <div class="form-group"><label for="prestasi-tanggal">Tanggal</label><input id="prestasi-tanggal" type="date" required></div>
+                    <div class="form-group"><label for="prestasi-judul">Prestasi</label><input id="prestasi-judul" maxlength="160" required></div>
+                    <div class="form-group"><label for="prestasi-deskripsi">Keterangan</label><textarea id="prestasi-deskripsi" maxlength="2000" rows="2"></textarea></div>
+                    <button class="btn-primary" type="submit">Simpan Prestasi</button>
+                </form>
+            </section>
+        `);
+    }
+    pasangImporEkspor({
+        root: viewAnak,
+        collectionName: "prestasi_anak",
+        fields: ["anak_uid", "nama", "judul", "deskripsi", "tanggal"],
+        required: ["anak_uid", "nama", "judul", "tanggal"],
+        dateFields: ["tanggal"],
+        serverTimestampFields: ["created_at"],
+        fileName: "prestasi-anak"
+    });
+    if (!viewAnak.querySelector("[data-child-import-note]")) {
+        const importNote = document.createElement("p");
+        importNote.dataset.childImportNote = "";
+        importNote.className = "text-muted";
+        importNote.textContent = "Impor buku induk hanya menambahkan data. Gunakan Anak Baru untuk membuat akun login Portal Anak dan menautkannya dengan data anak.";
+        viewAnak.querySelector('[data-transfer="anak"]')?.after(importNote);
+    }
+
+    const btnTambah = viewAnak.querySelector('.btn-primary');
+    const formContainer = document.getElementById("form-tambah-anak-container");
+    const btnBatal = document.getElementById("btn-batal-anak");
+    const formAnak = document.getElementById("form-tambah-anak");
+    const achievementForm = document.getElementById("form-prestasi-anak");
+    const achievementChildSelect = document.getElementById("prestasi-anak-select");
+    const nicknameInput = document.getElementById("input-nama-panggilan-anak");
+    const usernameInput = document.getElementById("input-username-anak");
+    nicknameInput.oninput = () => { usernameInput.value = nicknameInput.value.trim(); };
+
+    btnTambah.onclick = () => formContainer.classList.remove("hidden");
+    btnBatal.onclick = () => {
+        formContainer.classList.add("hidden");
+        formAnak.reset();
+    };
+
+    formAnak.onsubmit = async (e) => {
+        e.preventDefault();
+        setTombolLoading("btn-simpan-anak", true, "Simpan Data");
+
+        try {
+            const fotoFile = document.getElementById("input-foto-anak").files[0];
+            const foto = fotoFile ? await uploadImageToCloudinary(fotoFile, "foto-anak") : null;
+            const formValues = Object.fromEntries(new FormData(formAnak).entries());
+            const childRecord = Object.fromEntries(CHILD_FIELDS.map((field) => [field, formValues[field] || ""]));
+            childRecord.username = childRecord.nama_panggilan.trim();
+            childRecord.nama_panggilan = childRecord.nama_panggilan.trim();
+            if (childRecord.anak_ke) childRecord.anak_ke = Number(childRecord.anak_ke);
+            if (childRecord.jumlah_saudara) childRecord.jumlah_saudara = Number(childRecord.jumlah_saudara);
+            if (!auth.currentUser) throw new Error("Sesi login berakhir. Silakan masuk kembali.");
+
+            if (canProvisionChildAccounts) {
+                await buatAkunPortalAnak(childRecord, {
+                    createdBy: auth.currentUser.uid,
+                    foto,
+                    createRecord: true
+                });
+            } else {
+                await addDoc(collection(db, "anak"), {
+                    ...childRecord,
+                    halaqoh: childRecord.musyrif,
+                    foto_url: foto?.url || "",
+                    foto_media_id: foto?.id || "",
+                    foto_public_id: foto?.public_id || "",
+                    created_by: auth.currentUser.uid,
+                    created_at: serverTimestamp()
+                });
+            }
+
+            tampilkanNotifikasi(canProvisionChildAccounts
+                ? "Data anak dan akun portal berhasil dibuat. Password awal mengikuti tanggal lahir (ddmmyy); minta anak menggantinya saat login pertama."
+                : "Data anak berhasil ditambahkan. Super Admin dapat membuat akun Portal Anak dari detail data ini.", "success");
+            formAnak.reset();
+            formContainer.classList.add("hidden");
+        } catch (error) {
+            console.error(error);
+            tampilkanNotifikasi(error.message || "Gagal menyimpan data anak.", "error");
+        } finally {
+            setTombolLoading("btn-simpan-anak", false, "Simpan Data");
+        }
+    };
+    achievementForm.onsubmit = async (event) => {
+        event.preventDefault();
+        const selected = achievementChildSelect.selectedOptions[0];
+        if (!selected?.value) return;
+        const button = achievementForm.querySelector("button[type='submit']");
+        button.disabled = true;
+        try {
+            await addDoc(collection(db, "prestasi_anak"), {
+                anak_uid: selected.value,
+                nama: selected.dataset.name,
+                judul: document.getElementById("prestasi-judul").value.trim(),
+                deskripsi: document.getElementById("prestasi-deskripsi").value.trim(),
+                tanggal: document.getElementById("prestasi-tanggal").value,
+                created_by: auth.currentUser.uid,
+                created_at: serverTimestamp()
+            });
+            achievementForm.reset();
+            tampilkanNotifikasi("Prestasi anak berhasil disimpan.", "success");
+        } catch (error) {
+            console.error(error);
+            tampilkanNotifikasi(error.message || "Gagal menyimpan prestasi anak.", "error");
+        } finally {
+            button.disabled = false;
+        }
+    };
+
+    // TAMPILKAN DATA ANAK SECARA REALTIME
+    const anakRef = collection(db, "anak");
+    unsubscribeChildrenSnapshot = onSnapshot(anakRef, (snapshot) => {
+        tabelAnak.innerHTML = ""; 
+        achievementChildSelect.innerHTML = `<option value="">Pilih anak</option>${snapshot.docs.map((childDoc) =>
+            `<option value="${escapeHtml(childDoc.id)}" data-name="${escapeHtml(childDoc.data().nama)}">${escapeHtml(childDoc.data().nama)}</option>`
+        ).join("")}`;
+
+        if (snapshot.empty) {
+            tabelAnak.innerHTML = `<tr><td colspan="20" class="text-center text-muted">Belum ada data</td></tr>`;
+            return;
+        }
+
+        syncChildContactDirectory(snapshot.docs).catch((error) => {
+            console.error("Gagal menyinkronkan direktori kontak anak:", error);
+            tampilkanNotifikasi("Gagal memperbarui direktori kontak anak.", "error");
+        });
+
+        snapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            const id = docSnap.id;
+            
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td><strong>${escapeHtml(data.nama)}</strong>${data.foto_url ? `<br><img class="child-record-photo" src="${escapeHtml(data.foto_url)}" alt="Foto ${escapeHtml(data.nama)}" loading="lazy">` : ""}</td>
+                <td>${escapeHtml(data.nik)}</td>
+                <td>${escapeHtml(data.kk)}</td>
+                <td>${escapeHtml(data.tempat_lahir)}</td>
+                <td>${escapeHtml(data.tanggal_lahir)}</td>
+                <td>${escapeHtml(data.jenis_kelamin)}</td>
+                <td>${escapeHtml(data.ayah)}</td>
+                <td>${escapeHtml(data.ibu)}</td>
+                <td>${escapeHtml(data.job_ayah)}</td>
+                <td>${escapeHtml(data.job_ibu)}</td>
+                <td>${escapeHtml(data.hp_ayah)}</td>
+                <td>${escapeHtml(data.hp_ibu)}</td>
+                <td>${escapeHtml(data.tanggal_masuk)}</td>
+                <td>${escapeHtml(data.anak_ke)}</td>
+                <td>${escapeHtml(data.jumlah_saudara)}</td>
+                <td>
+                    <span style="background: rgba(245, 158, 11, 0.2); color: #b45309; padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold;">
+                        ${escapeHtml(data.status)}
+                    </span>
+                </td>
+                <td>${escapeHtml(data.asrama)}</td>
+                <td>${escapeHtml(data.musyrif || data.halaqoh)}</td>
+                <td>${escapeHtml(data.riwayat_medis)}</td>
+                <td>
+                    ${data.akun_uid
+                        ? `<small class="text-muted">Portal aktif · ${escapeHtml(data.username || data.nama_panggilan || data.email)}</small>`
+                        : canProvisionChildAccounts ? `<details class="child-account-setup">
+                            <summary>Buat akun portal</summary>
+                            <form data-child-account="${escapeHtml(id)}">
+                                <label>Email login<input type="email" name="email" value="${escapeHtml(data.email || "")}" required></label>
+                                <label>Nama panggilan<input name="nama_panggilan" value="${escapeHtml(data.nama_panggilan || "")}" required></label>
+                                <small>Password awal mengikuti tanggal lahir (ddmmyy).</small>
+                                <button type="submit" class="btn-primary">Buat akun</button>
+                            </form>
+                        </details>` : `<small class="text-muted">Akun portal belum dibuat</small>`}
+                    <button class="btn-icon text-danger btn-hapus-anak" data-id="${escapeHtml(id)}" title="Hapus"><i class="fas fa-trash"></i></button>
+                </td>
+            `;
+            tabelAnak.appendChild(tr);
+        });
+
+        viewAnak.querySelectorAll(".btn-hapus-anak").forEach(btn => {
+            btn.onclick = async (e) => {
+                const idHapus = e.currentTarget.getAttribute("data-id");
+                if (confirm("Hapus data anak ini secara permanen?")) {
+                    try {
+                        const childData = snapshot.docs.find((item) => item.id === idHapus)?.data();
+                        if (childData?.akun_uid) {
+                            tampilkanNotifikasi("Data ini sudah memiliki akun portal. Ubah status anak menjadi tidak aktif agar riwayat akun dan transaksi tetap aman.", "error");
+                            return;
+                        }
+                        await deleteDoc(doc(db, "anak", idHapus));
+                        tampilkanNotifikasi("Data anak dihapus.", "success");
+                    } catch (error) {
+                        console.error(error);
+                        tampilkanNotifikasi("Gagal menghapus data anak. Periksa izin akses.", "error");
+                    }
+                }
+            };
+        });
+        viewAnak.querySelectorAll("[data-child-account]").forEach((form) => {
+            form.onsubmit = async (event) => {
+                event.preventDefault();
+                const childId = form.dataset.childAccount;
+                const childSnapshot = snapshot.docs.find((item) => item.id === childId);
+                const existingChild = childSnapshot?.data();
+                if (!existingChild || existingChild.akun_uid) return;
+                const button = form.querySelector("button[type='submit']");
+                button.disabled = true;
+                try {
+                    await buatAkunPortalAnak({
+                        ...existingChild,
+                        email: form.querySelector("[name='email']").value.trim(),
+                        nama_panggilan: form.querySelector("[name='nama_panggilan']").value.trim()
+                    }, {
+                        createdBy: auth.currentUser.uid,
+                        childRef: doc(db, "anak", childId)
+                    });
+                    tampilkanNotifikasi("Akun portal anak berhasil dibuat. Password awal mengikuti tanggal lahir (ddmmyy); minta anak menggantinya saat login pertama.", "success");
+                } catch (error) {
+                    console.error(error);
+                    const message = error.code === "auth/email-already-in-use"
+                        ? "Email tersebut sudah digunakan akun Firebase lain."
+                        : error.message || "Gagal membuat akun portal anak.";
+                    tampilkanNotifikasi(message, "error");
+                } finally {
+                    button.disabled = false;
+                }
+            };
+        });
+    }, (error) => {
+        console.error(error);
+        tabelAnak.innerHTML = `<tr><td colspan="20" class="text-center text-danger">Gagal memuat data anak.</td></tr>`;
+        tampilkanNotifikasi("Gagal memuat data anak. Periksa koneksi dan izin akses.", "error");
+    });
+}
+
+async function buatAkunPortalAnak(childData, { createdBy, foto, createRecord = false, childRef }) {
+    if (!childData.email || !childData.tanggal_lahir) {
+        throw new Error("Email dan tanggal lahir wajib diisi untuk membuat akun portal.");
+    }
+    if (!createdBy) throw new Error("Sesi Super Admin tidak ditemukan.");
+    const [year, month, day] = String(childData.tanggal_lahir).split("-");
+    if (!year || !month || !day) throw new Error("Format tanggal lahir tidak valid.");
+    const nickname = String(childData.nama_panggilan || childData.nama || "").trim();
+    if (!nickname) throw new Error("Nama panggilan wajib diisi.");
+    const record = {
+        ...childData,
+        email: childData.email.trim(),
+        nama_panggilan: nickname,
+        username: nickname
+    };
+    const childAuthApp = createIsolatedAuthApp();
+    const childAuth = getAuth(childAuthApp);
+    let createdUser = null;
+    let profileCreated = false;
+    let directoryCreated = false;
+    let childRecordRef = childRef || null;
+    try {
+        await setPersistence(childAuth, inMemoryPersistence);
+        const credential = await createUserWithEmailAndPassword(childAuth, record.email, `${day}${month}${year.slice(-2)}`);
+        createdUser = credential.user;
+        if (createRecord) {
+            childRecordRef = await addDoc(collection(db, "anak"), {
+                ...record,
+                akun_uid: createdUser.uid,
+                halaqoh: record.musyrif,
+                foto_url: foto?.url || "",
+                foto_media_id: foto?.id || "",
+                foto_public_id: foto?.public_id || "",
+                created_by: createdBy,
+                created_at: serverTimestamp()
+            });
+        }
+        await setDoc(doc(db, "pegawai", createdUser.uid), {
+            nama: record.nama,
+            email: record.email,
+            role: "Anak Asuh",
+            roles: ["Anak Asuh"],
+            jenis_akun: "anak",
+            anak_uid: childRecordRef.id,
+            must_change_password: true,
+            created_by: createdBy,
+            created_at: serverTimestamp(),
+            profile_photo_url: foto?.url || record.foto_url || "",
+            cover_photo_url: ""
+        });
+        profileCreated = true;
+        await setDoc(doc(db, "anak_kontak", createdUser.uid), {
+            nama: record.nama,
+            anak_uid: childRecordRef.id,
+            updated_at: serverTimestamp()
+        });
+        directoryCreated = true;
+        if (!createRecord) {
+            await updateDoc(childRecordRef, {
+                email: record.email,
+                nama_panggilan: nickname,
+                username: nickname,
+                akun_uid: createdUser.uid
+            });
+        }
+        createdUser = null;
+    } catch (error) {
+        if (createdUser && directoryCreated) {
+            await deleteDoc(doc(db, "anak_kontak", createdUser.uid));
+        }
+        if (createdUser && profileCreated) {
+            await deleteDoc(doc(db, "pegawai", createdUser.uid));
+        }
+        if (createRecord && childRecordRef) await deleteDoc(childRecordRef);
+        if (createdUser) {
+            try {
+                await deleteUser(createdUser);
+            } catch (cleanupError) {
+                console.error("Gagal membatalkan akun anak setelah registrasi gagal:", cleanupError);
+                throw new Error("Akun gagal ditautkan dan tidak dapat dibatalkan otomatis. Hubungi administrator sebelum mencoba lagi.");
+            }
+        }
+        throw error;
+    } finally {
+        try { await signOut(childAuth); } catch (error) { console.error("Gagal mengakhiri sesi akun anak sementara:", error); }
+        try { await deleteApp(childAuthApp); } catch (error) { console.error("Gagal membersihkan aplikasi Firebase anak sementara:", error); }
+    }
+}
+
+function escapeHtml(value) {
+    return String(value ?? "Belum ada data").replace(/[&<>"']/g, (character) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[character]);
+}
