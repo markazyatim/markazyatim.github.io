@@ -209,6 +209,32 @@ td { background: white; }
 
 @media (max-width: 900px) {
     .navbar .container { position: relative; min-height: 68px; }
+
+    .blog-intro { max-width: 680px; margin: -14px auto 30px; color: var(--text-light); text-align: center; }
+    .blog-card { display: flex; flex-direction: column; align-items: flex-start; }
+    .blog-card h3 { margin-top: 7px; }
+    .blog-card p { color: var(--text-light); }
+    .blog-date { display: block; margin: 3px 0 8px; color: var(--text-light); font-size: 13px; font-weight: 600; }
+    .blog-read-link { margin-top: 16px; }
+    .article-detail { max-width: 860px; margin: 0 auto; padding: clamp(20px, 5vw, 46px); background: white; border: 1px solid var(--border); border-radius: 22px; box-shadow: var(--shadow); }
+    .article-back-link { display: inline-block; margin-bottom: 22px; color: var(--primary-dark); font-weight: 700; text-decoration: none; }
+    .article-cover { display: block; width: 100%; max-height: 480px; margin-bottom: 26px; border-radius: 16px; object-fit: cover; }
+    .article-detail h1 { margin: 4px 0 16px; color: var(--text-dark); font-size: clamp(30px, 5vw, 48px); line-height: 1.12; letter-spacing: -.04em; }
+    .article-summary { margin-bottom: 28px; color: var(--text-light); font-size: 18px; }
+    .article-body { color: var(--text-dark); font-size: 17px; line-height: 1.85; overflow-wrap: anywhere; }
+    .article-body p, .article-body ul, .article-body ol, .article-body blockquote, .article-body pre { margin: 0 0 18px; }
+    .article-body ul, .article-body ol { padding-left: 26px; }
+    .article-body blockquote { padding: 14px 18px; border-left: 4px solid var(--primary); background: #f0f7f3; color: var(--text-light); }
+    .article-body a { color: var(--primary-dark); text-decoration: underline; }
+    .donation-accounts { display: grid; gap: 12px; margin-bottom: 24px; }
+    .donation-account { display: grid; gap: 3px; padding: 15px; border: 1px solid var(--border); border-radius: 14px; background: #f7faf8; }
+    .donation-account-number { color: var(--primary); font-size: 22px; font-weight: 800; letter-spacing: .03em; overflow-wrap: anywhere; }
+
+    @media (max-width: 600px) {
+        .article-detail { border-radius: 16px; }
+        .article-summary { font-size: 16px; }
+        .article-body { font-size: 16px; }
+    }
     .nav-toggle { display: inline-grid; place-items: center; flex: 0 0 auto; }
     .nav-links { display: none; position: absolute; z-index: 120; top: calc(100% + 8px); left: 0; right: 0; padding: 14px; background: #fff; border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); align-items: stretch; gap: 4px; }
     .nav-links.is-open { display: flex; flex-direction: column; }

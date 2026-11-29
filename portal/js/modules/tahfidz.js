@@ -1,8 +1,9 @@
 // portal/js/modules/tahfidz.js
 
 import { db, auth } from '../config/firebase.js';
-import { collection, addDoc, onSnapshot, query, where, getDoc, doc, orderBy } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
+import { collection, addDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 import { escapeHtml, tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js';
+import { getSelectedChildRadio, loadChildPickerContext, renderChildRadioPicker } from '../utils/child-picker.js?v=20261129-1';
 
 export async function initTahfidz() {
     console.log("Modul Tahfidz Dimuat");
@@ -11,13 +12,8 @@ export async function initTahfidz() {
     
     // Asumsi: Kita harus tahu Musyrif ini mengajar halaqoh apa.
     // Kita ambil data role-nya dari Firestore berdasarkan UID login saat ini.
+    const childPickerContext = await loadChildPickerContext();
     const userUID = auth.currentUser.uid;
-    const userRef = doc(db, "pegawai", userUID);
-    const userSnap = await getDoc(userRef);
-    
-    let namaHalaqohAjar = "Semua Halaqoh (Admin)";
-    // Pada skenario riil, tabel pegawai harusnya punya field 'mengajar_halaqoh'
-    // Untuk demo ini, kita izinkan Musyrif memilih nama anak dari tabel 'anak'
 
     if (!document.getElementById("container-tahfidz")) {
         viewTahfidz.innerHTML = `
@@ -29,11 +25,7 @@ export async function initTahfidz() {
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
                         
                         <div class="form-group">
-                            <label>Nama Santri</label>
-                            <select id="input-nama-santri" required>
-                                <option value="">-- Pilih Anak Asuh --</option>
-                                <!-- Opsi anak akan diisi oleh Firebase -->
-                            </select>
+                            <fieldset id="input-nama-santri" class="form-group child-radio-picker"></fieldset>
                         </div>
                         
                         <div class="form-group">
@@ -80,23 +72,18 @@ export async function initTahfidz() {
             </div>
         `;
     }
-    // 1. ISI DROPDOWN NAMA SANTRI (Tarik dari Firestore 'anak')
+    // 1. ISI PILIHAN RADIO NAMA SANTRI
     const dropdownSantri = document.getElementById("input-nama-santri");
     onSnapshot(collection(db, "anak"), (snapshot) => {
-        dropdownSantri.innerHTML = `<option value="">-- Pilih Anak Asuh --</option>`;
-        if (snapshot.empty) {
-            dropdownSantri.insertAdjacentHTML("beforeend", `<option value="" disabled>Belum ada data</option>`);
-            return;
-        }
-        snapshot.forEach(doc => {
-            const opt = document.createElement("option");
-            opt.value = doc.data().nama; // Simpan nama anak sebagai value
-            opt.textContent = `${doc.data().nama} (${doc.data().asrama || "Asrama belum diatur"})`;
-            dropdownSantri.appendChild(opt);
+        const children = snapshot.docs.map((childDoc) => ({ id: childDoc.id, data: childDoc.data() }));
+        renderChildRadioPicker(dropdownSantri, children, childPickerContext, {
+            groupName: "tahfidz-anak-radio",
+            legend: "Nama santri",
+            labelForChild: (child) => `${child.data.nama || "Anak"} · ${child.data.asrama || "Asrama belum diatur"}`
         });
     }, (error) => {
         console.error(error);
-        dropdownSantri.innerHTML = `<option value="">Gagal memuat daftar anak</option>`;
+        dropdownSantri.innerHTML = `<legend>Nama anak</legend><p class="child-radio-empty">Gagal memuat daftar anak.</p>`;
         tampilkanNotifikasi("Gagal memuat data anak untuk setoran tahfidz.", "error");
     });
 
@@ -107,8 +94,11 @@ export async function initTahfidz() {
         setTombolLoading("btn-simpan-setoran", true, "Menyimpan...");
 
         try {
+            const selectedChild = getSelectedChildRadio(dropdownSantri);
+            if (!selectedChild) throw new Error("Pilih nama santri terlebih dahulu.");
             await addDoc(collection(db, "tahfidz"), {
-                nama_santri: document.getElementById("input-nama-santri").value,
+                anak_uid: selectedChild.childId,
+                nama_santri: selectedChild.name,
                 jenis: document.getElementById("input-jenis-setoran").value,
                 surah: document.getElementById("input-surah").value,
                 nilai: document.getElementById("input-nilai").value,

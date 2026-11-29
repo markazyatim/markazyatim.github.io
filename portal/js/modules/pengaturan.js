@@ -1,9 +1,10 @@
 import { auth, db } from "../config/firebase.js";
-import { addDoc, collection, doc, getDoc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
+import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, setDoc, updateDoc, writeBatch } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 import { aturIzinRole, DAFTAR_IZIN_MENU, daftarHalamanPortal } from "../auth/rbac.js";
 import { setTombolLoading, tampilkanNotifikasi } from "../utils/ui.js";
-import { pasangImporEkspor, pasangImporEksporDokumen } from "../utils/data-transfer.js";
+import { pasangImporEkspor, pasangImporEksporDokumen } from "../utils/data-transfer.js?v=20261128-1";
 import { CLOUD_NAME, UPLOAD_PRESET, downloadCloudinaryImage, uploadImageToCloudinary } from "../config/cloud.js";
+import { sanitizeRichHtml } from "../../../js-public/rich-content.js";
 
 const HALAMAN_LABEL = {
     dashboard: "Dasbor utama",
@@ -19,6 +20,307 @@ const HALAMAN_LABEL = {
     "portal-anak": "Portal anak asuh",
     "konten-publik": "Konten Publik"
 };
+
+function escapePublicContent(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[character]);
+}
+
+function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[character]);
+}
+
+function setImagePreview(id, url) {
+    const preview = document.getElementById(id);
+    if (!preview || !url) return;
+    preview.src = url;
+    preview.classList.remove("hidden");
+}
+
+function formatBytes(bytes) {
+    if (!Number.isFinite(Number(bytes)) || Number(bytes) <= 0) return "Belum ada data";
+    return `${(Number(bytes) / 1024).toFixed(0)} KB`;
+}
+
+async function migrateLegacyPublicRecords(website, userId) {
+    if (website.multi_content_migrated) return 0;
+    const [accounts, businesses] = await Promise.all([
+        getDocs(collection(db, "rekening_yayasan")),
+        getDocs(collection(db, "unit_usaha"))
+    ]);
+    const batch = writeBatch(db);
+    const legacyAccount = {
+        nama_bank: String(website.nama_bank || "").trim(),
+        nomor_rekening: String(website.nomor_rekening || "").trim(),
+        pemilik_rekening: String(website.pemilik_rekening || "").trim()
+    };
+    const legacyBusiness = {
+        nama: String(website.unit_usaha_nama || "").trim(),
+        deskripsi: String(website.unit_usaha_deskripsi || "").trim(),
+        url: String(website.unit_usaha_url || "").trim(),
+        telepon: String(website.unit_usaha_telepon || "").trim()
+    };
+    const accountExists = accounts.docs.some((item) =>
+        String(item.data().nomor_rekening || "") === legacyAccount.nomor_rekening
+        && legacyAccount.nomor_rekening
+    );
+    const businessExists = businesses.docs.some((item) =>
+        String(item.data().nama || "").trim() === legacyBusiness.nama && legacyBusiness.nama
+    );
+
+    let migratedRecords = 0;
+    if (!accountExists && Object.values(legacyAccount).some(Boolean)) {
+        batch.set(doc(collection(db, "rekening_yayasan")), {
+            ...legacyAccount,
+            created_at: new Date().toISOString(),
+            created_by: userId,
+            migrated_from: "pengaturan/website"
+        });
+        migratedRecords += 1;
+    }
+    if (!businessExists && Object.values(legacyBusiness).some(Boolean)) {
+        batch.set(doc(collection(db, "unit_usaha")), {
+            ...legacyBusiness,
+            created_at: new Date().toISOString(),
+            created_by: userId,
+            migrated_from: "pengaturan/website"
+        });
+        migratedRecords += 1;
+    }
+    batch.set(doc(db, "pengaturan", "website"), {
+        multi_content_migrated: true,
+        nama_bank: "",
+        nomor_rekening: "",
+        pemilik_rekening: "",
+        unit_usaha_nama: "",
+        unit_usaha_deskripsi: "",
+        unit_usaha_url: "",
+        unit_usaha_telepon: ""
+    }, { merge: true });
+    await batch.commit();
+    return migratedRecords;
+}
+
+function bindPublicCollection({ form, list, collectionName, user, imageContext, imageFields, editorId, category }) {
+    let records = [];
+    let editingRecord = null;
+    const editor = editorId ? document.getElementById(editorId) : null;
+    const imageInput = imageFields ? form.querySelector('input[type="file"]') : null;
+    const saveButton = form.querySelector('button[type="submit"]');
+    const saveLabel = saveButton.dataset.saveLabel || saveButton.textContent.trim();
+    const cancelButton = form.querySelector("[data-cancel-edit]");
+
+    function resetForm() {
+        form.reset();
+        if (editor) editor.innerHTML = "";
+        const dateInput = form.querySelector('input[type="date"]');
+        if (dateInput) dateInput.value = new Date().toLocaleDateString("sv-SE");
+        editingRecord = null;
+        saveButton.textContent = saveLabel;
+        cancelButton.classList.add("hidden");
+    }
+
+    function render() {
+        if (!records.length) {
+            list.innerHTML = '<p class="text-muted">Belum ada data.</p>';
+            return;
+        }
+        list.innerHTML = records.map((record) => {
+            const title = record.judul || record.nama || record.nama_bank || "Data";
+            const detail = collectionName === "rekening_yayasan"
+                ? `${record.nomor_rekening || ""}${record.pemilik_rekening ? ` · a.n. ${record.pemilik_rekening}` : ""}`
+                : record.jabatan || record.keterangan || record.ringkasan
+                    || record.deskripsi || record.nomor_rekening || "";
+            const imageUrl = record.foto_url || record.image_url || "";
+            const status = record.dipublikasikan === false ? "Draf" : "Terbit";
+            return `
+                <article class="content-record">
+                    ${/^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\//i.test(imageUrl) ? `<img src="${escapePublicContent(imageUrl)}" alt="" loading="lazy">` : ""}
+                    <div class="content-record-copy">
+                        <strong>${escapePublicContent(title)}</strong>
+                        <span>${escapePublicContent(detail)}</span>
+                        ${record.tanggal ? `<small>${escapePublicContent(record.tanggal)} · ${status}</small>` : ""}
+                    </div>
+                    <div class="content-record-actions">
+                        <button type="button" class="btn-secondary" data-edit-record="${escapePublicContent(record.id)}">Edit</button>
+                        <button type="button" class="btn-secondary text-danger" data-delete-record="${escapePublicContent(record.id)}">Hapus</button>
+                    </div>
+                </article>
+            `;
+        }).join("");
+    }
+
+    function startEdit(record) {
+        editingRecord = record;
+        [...form.elements].forEach((input) => {
+            if (!input.name || input.type === "file") return;
+            if (input.type === "checkbox") input.checked = Boolean(record[input.name]);
+            else if (collectionName === "program" && input.name === "judul") input.value = record.judul || record.nama || "";
+            else if (collectionName === "program" && input.name === "ringkasan") input.value = record.ringkasan || record.deskripsi || "";
+            else if (input.type === "date") input.value = record[input.name] || new Date().toLocaleDateString("sv-SE");
+            else input.value = record[input.name] ?? "";
+        });
+        if (editor) editor.innerHTML = sanitizeRichHtml(record.isi || record.deskripsi || "");
+        saveButton.textContent = "Simpan Perubahan";
+        cancelButton.classList.remove("hidden");
+        form.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const editorHtml = editor ? sanitizeRichHtml(editor.innerHTML) : "";
+        const editorText = editor ? editor.textContent.trim() : "";
+        if (editor && !editorText) {
+            tampilkanNotifikasi("Isi artikel tidak boleh kosong.", "error");
+            editor.focus();
+            return;
+        }
+
+        const values = Object.fromEntries(new FormData(form).entries());
+        if (editor) values.isi = editorHtml;
+        if (category) values.kategori = category;
+        if (collectionName === "program") {
+            values.nama = String(values.judul || "").trim();
+            values.deskripsi = String(values.ringkasan || "").trim();
+        }
+        if (form.querySelector('[name="dipublikasikan"]')) {
+            values.dipublikasikan = form.querySelector('[name="dipublikasikan"]').checked;
+        }
+        Object.keys(values).forEach((key) => {
+            if (typeof values[key] === "string") values[key] = values[key].trim();
+        });
+        if (values.url) {
+            try {
+                if (new URL(values.url).protocol !== "https:") throw new Error();
+            } catch {
+                tampilkanNotifikasi("Situs unit usaha harus menggunakan tautan HTTPS yang valid.", "error");
+                return;
+            }
+        }
+
+        saveButton.disabled = true;
+        saveButton.textContent = "Menyimpan...";
+        try {
+            if (imageFields) {
+                const file = imageInput.files[0];
+                if (file) {
+                    const media = await uploadImageToCloudinary(file, imageContext);
+                    values[imageFields.url] = media.url;
+                    values[imageFields.mediaId] = media.id;
+                    values[imageFields.publicId] = media.public_id;
+                } else if (editingRecord) {
+                    values[imageFields.url] = editingRecord[imageFields.url] || "";
+                    values[imageFields.mediaId] = editingRecord[imageFields.mediaId] || "";
+                    values[imageFields.publicId] = editingRecord[imageFields.publicId] || "";
+                } else {
+                    values[imageFields.url] = "";
+                    values[imageFields.mediaId] = "";
+                    values[imageFields.publicId] = "";
+                }
+            }
+
+            const now = new Date().toISOString();
+            const record = {
+                ...values,
+                created_at: editingRecord?.created_at || now,
+                created_by: editingRecord?.created_by || user.uid,
+                updated_at: now,
+                updated_by: user.uid
+            };
+            if (editingRecord) {
+                await updateDoc(doc(db, collectionName, editingRecord.id), record);
+                tampilkanNotifikasi("Konten berhasil diperbarui.", "success");
+            } else {
+                await addDoc(collection(db, collectionName), record);
+                tampilkanNotifikasi("Konten berhasil ditambahkan.", "success");
+            }
+            resetForm();
+        } catch (error) {
+            console.error(error);
+            tampilkanNotifikasi(error.message || "Gagal menyimpan konten.", "error");
+        } finally {
+            saveButton.disabled = false;
+            saveButton.textContent = editingRecord ? "Simpan Perubahan" : saveLabel;
+        }
+    });
+
+    cancelButton.addEventListener("click", resetForm);
+    list.addEventListener("click", async (event) => {
+        const editButton = event.target.closest("[data-edit-record]");
+        const deleteButton = event.target.closest("[data-delete-record]");
+        if (editButton) {
+            const record = records.find((item) => item.id === editButton.dataset.editRecord);
+            if (record) startEdit(record);
+            return;
+        }
+        if (!deleteButton) return;
+        const record = records.find((item) => item.id === deleteButton.dataset.deleteRecord);
+        if (!record || !window.confirm(`Hapus "${record.judul || record.nama || record.nama_bank || "data"}"?`)) return;
+        deleteButton.disabled = true;
+        try {
+            await deleteDoc(doc(db, collectionName, record.id));
+            if (editingRecord?.id === record.id) resetForm();
+            tampilkanNotifikasi("Konten berhasil dihapus.", "success");
+        } catch (error) {
+            console.error(error);
+            tampilkanNotifikasi("Gagal menghapus konten.", "error");
+        } finally {
+            deleteButton.disabled = false;
+        }
+    });
+
+    onSnapshot(collection(db, collectionName), (snapshot) => {
+        records = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))
+            .sort((first, second) => String(second.tanggal || second.updated_at || second.created_at || "")
+                .localeCompare(String(first.tanggal || first.updated_at || first.created_at || "")));
+        render();
+    }, (error) => {
+        console.error(error);
+        list.innerHTML = '<p class="text-danger">Gagal memuat data. Periksa izin dan koneksi Firebase.</p>';
+        tampilkanNotifikasi(`Gagal memuat koleksi ${collectionName}.`, "error");
+    });
+}
+
+function setupRichEditors(root) {
+    root.querySelectorAll("[data-editor-toolbar]").forEach((toolbar) => {
+        const editor = document.getElementById(toolbar.dataset.editorToolbar);
+        toolbar.addEventListener("mousedown", (event) => {
+            if (event.target.closest("button")) event.preventDefault();
+        });
+        toolbar.addEventListener("click", (event) => {
+            const button = event.target.closest("[data-rich-command]");
+            if (!button || !editor) return;
+            const command = button.dataset.richCommand;
+            editor.focus();
+            if (command === "createLink") {
+                const href = window.prompt("Masukkan tautan HTTPS atau email:");
+                if (!href) return;
+                try {
+                    const url = new URL(href);
+                    if (url.protocol !== "https:" && url.protocol !== "mailto:") throw new Error();
+                } catch {
+                    tampilkanNotifikasi("Tautan harus menggunakan HTTPS atau mailto.", "error");
+                    return;
+                }
+                document.execCommand(command, false, href);
+            } else {
+                document.execCommand(command, false, button.dataset.richValue || null);
+            }
+        });
+    });
+}
+
 export async function initPengaturan() {
     const view = document.getElementById("view-pengaturan");
     const user = auth.currentUser;
@@ -56,17 +358,8 @@ export async function initPengaturan() {
                     <div class="form-group"><label for="website-tagline">Tagline beranda</label><input id="website-tagline" name="tagline" required></div>
                     <div class="form-group"><label for="website-alamat">Alamat</label><input id="website-alamat" name="alamat" required></div>
                     <div class="form-group"><label for="website-telepon">Nomor telepon / WhatsApp</label><input id="website-telepon" name="telepon" required></div>
-                    <div class="form-group"><label for="website-bank">Nama bank</label><input id="website-bank" name="nama_bank" required></div>
-                    <div class="form-group"><label for="website-rekening">Nomor rekening</label><input id="website-rekening" name="nomor_rekening" required></div>
-                    <div class="form-group"><label for="website-pemilik-rekening">Nama pemilik rekening</label><input id="website-pemilik-rekening" name="pemilik_rekening" required></div>
                     <div class="form-group"><label for="website-deskripsi">Deskripsi beranda</label><textarea id="website-deskripsi" name="deskripsi_beranda" rows="3" required></textarea></div>
-                    <div class="form-group"><label for="website-statistik-anak">Statistik anak asuh</label><input id="website-statistik-anak" name="statistik_anak" type="number" min="0"></div>
-                    <div class="form-group"><label for="website-statistik-asrama">Statistik asrama</label><input id="website-statistik-asrama" name="statistik_asrama" type="number" min="0"></div>
-                    <div class="form-group"><label for="website-statistik-donatur">Statistik donatur</label><input id="website-statistik-donatur" name="statistik_donatur" type="number" min="0"></div>
-                    <div class="form-group"><label for="website-unit-usaha-nama">Nama unit usaha (opsional)</label><input id="website-unit-usaha-nama" name="unit_usaha_nama"></div>
-                    <div class="form-group"><label for="website-unit-usaha-deskripsi">Deskripsi unit usaha (opsional)</label><textarea id="website-unit-usaha-deskripsi" name="unit_usaha_deskripsi" rows="2"></textarea></div>
-                    <div class="form-group"><label for="website-unit-usaha-url">Situs unit usaha (opsional, HTTPS)</label><input id="website-unit-usaha-url" name="unit_usaha_url" type="url" placeholder="https://"></div>
-                    <div class="form-group"><label for="website-unit-usaha-telepon">Telepon / WhatsApp unit usaha (opsional)</label><input id="website-unit-usaha-telepon" name="unit_usaha_telepon" type="tel"></div>
+                    <p class="settings-help">Statistik anak dan asrama dihitung dari Buku Induk. Donatur aktif dihitung dari donasi disetujui dalam 90 hari terakhir. Sinkronisasi berlangsung selama sesi Super Admin aktif dan dilanjutkan saat login berikutnya.</p>
                     <div class="form-group"><label for="website-qris-file">Gambar QRIS</label><input id="website-qris-file" type="file" accept="image/*"><small>Gambar otomatis dikompres sebelum upload.</small><label class="settings-clear-image"><input id="website-qris-clear" type="checkbox"> Hapus QRIS saat disimpan</label><img id="website-qris-preview" class="settings-image-preview hidden" alt="Pratinjau QRIS"></div>
                     <div class="form-group"><label for="website-banner-file">Banner beranda</label><input id="website-banner-file" type="file" accept="image/*"><small>Gambar otomatis dikompres sebelum upload.</small><label class="settings-clear-image"><input id="website-banner-clear" type="checkbox"> Hapus banner saat disimpan</label><img id="website-banner-preview" class="settings-image-preview hidden" alt="Pratinjau banner beranda"></div>
                     <button id="btn-simpan-pengaturan-website" type="submit" class="btn-primary">Simpan Pengaturan Website</button>
@@ -81,41 +374,84 @@ export async function initPengaturan() {
                     <div class="form-group"><label for="profil-misi">Misi</label><textarea id="profil-misi" rows="3"></textarea></div>
                     <button id="btn-simpan-konten-profil" type="submit" class="btn-primary">Simpan Profil</button>
                 </form>
-                <hr>
-                <h4>Tambah foto pengurus</h4>
-                <form id="form-konten-pengurus">
-                    <div class="form-group"><label for="pengurus-nama">Nama</label><input id="pengurus-nama" required></div>
-                    <div class="form-group"><label for="pengurus-jabatan">Jabatan</label><input id="pengurus-jabatan" required></div>
-                    <div class="form-group"><label for="pengurus-gambar">Foto pengurus (wajib)</label><input id="pengurus-gambar" type="file" accept="image/*" required><small>Gambar otomatis dikompres sebelum upload.</small></div>
-                    <button id="btn-simpan-konten-pengurus" type="submit" class="btn-primary">Simpan Pengurus</button>
-                </form>
-                <hr>
-                <h4>Tambah dokumen legalitas</h4>
-                <form id="form-konten-legalitas">
-                    <div class="form-group"><label for="legalitas-nama">Nama dokumen</label><input id="legalitas-nama" required></div>
-                    <div class="form-group"><label for="legalitas-keterangan">Nomor / keterangan</label><input id="legalitas-keterangan" required></div>
-                    <div class="form-group"><label for="legalitas-gambar">Scan gambar dokumen (opsional)</label><input id="legalitas-gambar" type="file" accept="image/*"></div>
-                    <button id="btn-simpan-konten-legalitas" type="submit" class="btn-primary">Simpan Dokumen</button>
-                </form>
             </section>
 
             <section class="card settings-card" data-public-content>
-                <div class="settings-title"><div><p class="settings-eyebrow">KONTEN PUBLIK</p><h3>Program dan berita</h3></div><i class="fas fa-newspaper"></i></div>
-                <form id="form-konten-program">
-                    <h4>Tambah program</h4>
-                    <div class="form-group"><label for="program-nama">Nama program</label><input id="program-nama" required></div>
-                    <div class="form-group"><label for="program-deskripsi">Deskripsi</label><textarea id="program-deskripsi" rows="3" required></textarea></div>
-                    <div class="form-group"><label for="program-gambar">Gambar program (opsional)</label><input id="program-gambar" type="file" accept="image/*"></div>
-                    <button id="btn-simpan-konten-program" type="submit" class="btn-primary">Simpan Program</button>
+                <div class="settings-title"><div><p class="settings-eyebrow">DATA PENGURUS</p><h3>Pengurus yayasan</h3></div><i class="fas fa-users"></i></div>
+                <form id="form-konten-pengurus">
+                    <div class="form-group"><label for="pengurus-nama">Nama</label><input id="pengurus-nama" name="nama" required></div>
+                    <div class="form-group"><label for="pengurus-jabatan">Jabatan</label><input id="pengurus-jabatan" name="jabatan" required></div>
+                    <div class="form-group"><label for="pengurus-gambar">Foto (opsional)</label><input id="pengurus-gambar" type="file" accept="image/*"><small>Gambar otomatis dikompres sebelum upload.</small></div>
+                    <div class="content-form-actions"><button type="submit" class="btn-primary" data-save-label="Simpan Pengurus">Simpan Pengurus</button><button type="button" class="btn-secondary hidden" data-cancel-edit>Batalkan edit</button></div>
                 </form>
-                <hr>
-                <form id="form-konten-berita">
-                    <h4>Tambah berita</h4>
-                    <div class="form-group"><label for="berita-judul">Judul</label><input id="berita-judul" required></div>
-                    <div class="form-group"><label for="berita-ringkasan">Ringkasan</label><textarea id="berita-ringkasan" rows="3" required></textarea></div>
-                    <div class="form-group"><label for="berita-gambar">Gambar berita (opsional)</label><input id="berita-gambar" type="file" accept="image/*"></div>
-                    <button id="btn-simpan-konten-berita" type="submit" class="btn-primary">Simpan Berita</button>
+                <div id="daftar-pengurus-admin" class="content-record-list"></div>
+            </section>
+
+            <section class="card settings-card" data-public-content>
+                <div class="settings-title"><div><p class="settings-eyebrow">DOKUMEN PUBLIK</p><h3>Legalitas yayasan</h3></div><i class="fas fa-file-shield"></i></div>
+                <form id="form-konten-legalitas">
+                    <div class="form-group"><label for="legalitas-nama">Nama dokumen</label><input id="legalitas-nama" name="nama" required></div>
+                    <div class="form-group"><label for="legalitas-keterangan">Nomor / keterangan</label><input id="legalitas-keterangan" name="keterangan" required></div>
+                    <div class="form-group"><label for="legalitas-gambar">Scan gambar (opsional)</label><input id="legalitas-gambar" type="file" accept="image/*"></div>
+                    <div class="content-form-actions"><button type="submit" class="btn-primary" data-save-label="Simpan Dokumen">Simpan Dokumen</button><button type="button" class="btn-secondary hidden" data-cancel-edit>Batalkan edit</button></div>
                 </form>
+                <div id="daftar-legalitas-admin" class="content-record-list"></div>
+            </section>
+
+            <section class="card settings-card" data-public-content>
+                <div class="settings-title"><div><p class="settings-eyebrow">DONASI</p><h3>Rekening yayasan</h3></div><i class="fas fa-building-columns"></i></div>
+                <form id="form-konten-rekening">
+                    <div class="form-group"><label for="rekening-bank">Nama bank</label><input id="rekening-bank" name="nama_bank" required></div>
+                    <div class="form-group"><label for="rekening-nomor">Nomor rekening</label><input id="rekening-nomor" name="nomor_rekening" required></div>
+                    <div class="form-group"><label for="rekening-pemilik">Nama pemilik rekening</label><input id="rekening-pemilik" name="pemilik_rekening" required></div>
+                    <div class="content-form-actions"><button type="submit" class="btn-primary" data-save-label="Simpan Rekening">Simpan Rekening</button><button type="button" class="btn-secondary hidden" data-cancel-edit>Batalkan edit</button></div>
+                </form>
+                <div id="daftar-rekening-admin" class="content-record-list"></div>
+            </section>
+
+            <section class="card settings-card" data-public-content>
+                <div class="settings-title"><div><p class="settings-eyebrow">UNIT USAHA</p><h3>Daftar unit usaha</h3></div><i class="fas fa-store"></i></div>
+                <form id="form-konten-unit-usaha">
+                    <div class="form-group"><label for="unit-usaha-nama">Nama unit usaha</label><input id="unit-usaha-nama" name="nama" required></div>
+                    <div class="form-group"><label for="unit-usaha-deskripsi">Deskripsi</label><textarea id="unit-usaha-deskripsi" name="deskripsi" rows="3" required></textarea></div>
+                    <div class="form-group"><label for="unit-usaha-url">Situs (opsional, HTTPS)</label><input id="unit-usaha-url" name="url" type="url" placeholder="https://"></div>
+                    <div class="form-group"><label for="unit-usaha-telepon">Telepon / WhatsApp (opsional)</label><input id="unit-usaha-telepon" name="telepon" type="tel"></div>
+                    <div class="content-form-actions"><button type="submit" class="btn-primary" data-save-label="Simpan Unit Usaha">Simpan Unit Usaha</button><button type="button" class="btn-secondary hidden" data-cancel-edit>Batalkan edit</button></div>
+                </form>
+                <div id="daftar-unit-usaha-admin" class="content-record-list"></div>
+            </section>
+
+            <section class="card settings-card blog-admin-card" data-public-content>
+                <div class="settings-title"><div><p class="settings-eyebrow">BLOG PUBLIK</p><h3>Program dan berita</h3></div><i class="fas fa-newspaper"></i></div>
+                <p class="settings-help">Buat posting bertanggal, simpan sebagai draf, lalu terbitkan kapan saja. Isi mendukung format artikel, daftar, dan tautan.</p>
+                <div class="blog-admin-columns">
+                    <section>
+                        <h4>Posting Program</h4>
+                        <form id="form-konten-program">
+                            <div class="form-group"><label for="program-nama">Judul</label><input id="program-nama" name="judul" required></div>
+                            <div class="form-group"><label for="program-tanggal">Tanggal artikel</label><input id="program-tanggal" name="tanggal" type="date" required></div>
+                            <div class="form-group"><label for="program-ringkasan">Ringkasan</label><textarea id="program-ringkasan" name="ringkasan" rows="3" required></textarea></div>
+                            <div class="form-group"><label>Isi artikel</label><div class="rich-editor-toolbar" data-editor-toolbar="program-isi"><button type="button" data-rich-command="bold"><strong>B</strong></button><button type="button" data-rich-command="italic"><em>I</em></button><button type="button" data-rich-command="insertUnorderedList">Daftar</button><button type="button" data-rich-command="insertOrderedList">Nomor</button><button type="button" data-rich-command="formatBlock" data-rich-value="h2">Subjudul</button><button type="button" data-rich-command="formatBlock" data-rich-value="blockquote">Kutipan</button><button type="button" data-rich-command="createLink">Tautan</button></div><div id="program-isi" class="rich-editor" contenteditable="true" role="textbox" aria-multiline="true"></div></div>
+                            <div class="form-group"><label for="program-gambar">Gambar sampul (opsional)</label><input id="program-gambar" type="file" accept="image/*"></div>
+                            <label class="presensi-switch"><span><strong>Terbitkan sekarang</strong><small>Jika tidak dicentang, posting disimpan sebagai draf.</small></span><input id="program-dipublikasikan" name="dipublikasikan" type="checkbox"></label>
+                            <div class="content-form-actions"><button type="submit" class="btn-primary" data-save-label="Simpan Program">Simpan Program</button><button type="button" class="btn-secondary hidden" data-cancel-edit>Batalkan edit</button></div>
+                        </form>
+                        <div id="daftar-program-admin" class="content-record-list"></div>
+                    </section>
+                    <section>
+                        <h4>Posting Berita</h4>
+                        <form id="form-konten-berita">
+                            <div class="form-group"><label for="berita-judul">Judul</label><input id="berita-judul" name="judul" required></div>
+                            <div class="form-group"><label for="berita-tanggal">Tanggal artikel</label><input id="berita-tanggal" name="tanggal" type="date" required></div>
+                            <div class="form-group"><label for="berita-ringkasan">Ringkasan</label><textarea id="berita-ringkasan" name="ringkasan" rows="3" required></textarea></div>
+                            <div class="form-group"><label>Isi artikel</label><div class="rich-editor-toolbar" data-editor-toolbar="berita-isi"><button type="button" data-rich-command="bold"><strong>B</strong></button><button type="button" data-rich-command="italic"><em>I</em></button><button type="button" data-rich-command="insertUnorderedList">Daftar</button><button type="button" data-rich-command="insertOrderedList">Nomor</button><button type="button" data-rich-command="formatBlock" data-rich-value="h2">Subjudul</button><button type="button" data-rich-command="formatBlock" data-rich-value="blockquote">Kutipan</button><button type="button" data-rich-command="createLink">Tautan</button></div><div id="berita-isi" class="rich-editor" contenteditable="true" role="textbox" aria-multiline="true"></div></div>
+                            <div class="form-group"><label for="berita-gambar">Gambar sampul (opsional)</label><input id="berita-gambar" type="file" accept="image/*"></div>
+                            <label class="presensi-switch"><span><strong>Terbitkan sekarang</strong><small>Jika tidak dicentang, posting disimpan sebagai draf.</small></span><input id="berita-dipublikasikan" name="dipublikasikan" type="checkbox"></label>
+                            <div class="content-form-actions"><button type="submit" class="btn-primary" data-save-label="Simpan Berita">Simpan Berita</button><button type="button" class="btn-secondary hidden" data-cancel-edit>Batalkan edit</button></div>
+                        </form>
+                        <div id="daftar-berita-admin" class="content-record-list"></div>
+                    </section>
+                </div>
             </section>
 
             <section class="card settings-card" data-public-content>
@@ -145,15 +481,17 @@ export async function initPengaturan() {
     const publicContentView = document.getElementById("view-konten-publik");
     publicContentView.innerHTML = `
         <div class="settings-heading">
-            <div><p class="settings-eyebrow">WEBSITE YAYASAN</p><h2>Konten Publik</h2><p class="text-muted">Kelola informasi, profil, pengurus, program, berita, legalitas, dan gambar yang tampil di website publik.</p></div>
+            <div><p class="settings-eyebrow">WEBSITE YAYASAN</p><h2>Konten Publik</h2><p class="text-muted">Kelola profil, banyak pengurus, legalitas, rekening, unit usaha, serta artikel Program dan Berita.</p></div>
             <i class="fas fa-globe"></i>
         </div>
         <div class="settings-sections"></div>
     `;
     const publicSections = publicContentView.querySelector(".settings-sections");
     view.querySelectorAll("[data-public-content]").forEach((section) => publicSections.appendChild(section));
+    setupRichEditors(publicContentView);
     pasangImporEksporDokumen({
-        root: view,
+        root: document.getElementById("form-pengaturan-presensi").closest(".settings-card"),
+        beforeSelector: "#form-pengaturan-presensi",
         documentPath: ["pengaturan", "presensi"],
         fields: ["kameraAktif", "gpsAktif", "latitude", "longitude", "radius"],
         fileName: "pengaturan-presensi",
@@ -168,11 +506,11 @@ export async function initPengaturan() {
         }
     });
     pasangImporEksporDokumen({
-        root: publicContentView,
+        root: document.getElementById("form-pengaturan-website").closest(".settings-card"),
+        beforeSelector: "#form-pengaturan-website",
         documentPath: ["pengaturan", "website"],
-        fields: ["nama_yayasan", "tagline", "alamat", "telepon", "nama_bank", "nomor_rekening", "pemilik_rekening", "deskripsi_beranda", "statistik_anak", "statistik_asrama", "statistik_donatur", "unit_usaha_nama", "unit_usaha_deskripsi", "unit_usaha_url", "unit_usaha_telepon", "qris_url", "qris_media_id", "qris_public_id", "banner_url", "banner_media_id", "banner_public_id"],
+        fields: ["nama_yayasan", "tagline", "alamat", "telepon", "deskripsi_beranda", "qris_url", "qris_media_id", "qris_public_id", "banner_url", "banner_media_id", "banner_public_id"],
         fileName: "pengaturan-website",
-        numberFields: ["statistik_anak", "statistik_asrama", "statistik_donatur"],
         onImported: (values) => {
             website = { ...website, ...values };
             Object.entries(values).forEach(([key, value]) => {
@@ -184,7 +522,8 @@ export async function initPengaturan() {
         }
     });
     pasangImporEksporDokumen({
-        root: publicContentView,
+        root: document.getElementById("form-konten-profil").closest(".settings-card"),
+        beforeSelector: "#form-konten-profil",
         documentPath: ["pengaturan", "profil"],
         fields: ["sejarah", "visi", "misi"],
         fileName: "profil-yayasan",
@@ -199,30 +538,62 @@ export async function initPengaturan() {
             collectionName: "pengurus_yayasan",
             fields: ["nama", "jabatan", "foto_url", "foto_media_id", "foto_public_id"],
             required: ["nama", "jabatan"],
-            fileName: "pengurus-yayasan"
+            fileName: "pengurus-yayasan",
+            formSelector: "#form-konten-pengurus",
+            label: "Data pengurus"
         },
         {
             collectionName: "legalitas_yayasan",
             fields: ["nama", "keterangan", "image_url", "image_media_id", "image_public_id"],
             required: ["nama", "keterangan"],
-            fileName: "legalitas-yayasan"
+            fileName: "legalitas-yayasan",
+            formSelector: "#form-konten-legalitas",
+            label: "Dokumen legalitas"
+        },
+        {
+            collectionName: "rekening_yayasan",
+            fields: ["nama_bank", "nomor_rekening", "pemilik_rekening"],
+            required: ["nama_bank", "nomor_rekening", "pemilik_rekening"],
+            fileName: "rekening-yayasan",
+            formSelector: "#form-konten-rekening",
+            label: "Rekening yayasan"
+        },
+        {
+            collectionName: "unit_usaha",
+            fields: ["nama", "deskripsi", "url", "telepon"],
+            required: ["nama", "deskripsi"],
+            fileName: "unit-usaha",
+            formSelector: "#form-konten-unit-usaha",
+            label: "Unit usaha"
         },
         {
             collectionName: "program",
-            fields: ["nama", "deskripsi", "image_url", "image_media_id", "image_public_id", "dipublikasikan"],
-            required: ["nama", "deskripsi"],
-            fileName: "program-yayasan"
+            fields: ["judul", "nama", "ringkasan", "deskripsi", "isi", "tanggal", "kategori", "image_url", "image_media_id", "image_public_id", "dipublikasikan"],
+            required: ["judul", "ringkasan", "isi", "tanggal"],
+            dateFields: ["tanggal"],
+            booleanFields: ["dipublikasikan"],
+            fileName: "program-yayasan",
+            formSelector: "#form-konten-program",
+            label: "Posting program"
         },
         {
             collectionName: "berita",
-            fields: ["judul", "ringkasan", "image_url", "image_media_id", "image_public_id", "tanggal", "dipublikasikan"],
-            required: ["judul", "ringkasan", "tanggal"],
-            fileName: "berita-yayasan"
+            fields: ["judul", "ringkasan", "isi", "tanggal", "kategori", "image_url", "image_media_id", "image_public_id", "dipublikasikan"],
+            required: ["judul", "ringkasan", "isi", "tanggal"],
+            dateFields: ["tanggal"],
+            booleanFields: ["dipublikasikan"],
+            fileName: "berita-yayasan",
+            formSelector: "#form-konten-berita",
+            label: "Posting berita"
         }
-    ].forEach((transfer) => pasangImporEkspor({
-        root: publicContentView,
-        ...transfer
-    }));
+    ].forEach(({ formSelector, ...transfer }) => {
+        const form = publicContentView.querySelector(formSelector);
+        pasangImporEkspor({
+            root: form.closest(".settings-card"),
+            beforeSelector: formSelector,
+            ...transfer
+        });
+    });
 
     const presensiRef = doc(db, "pengaturan", "presensi");
     const websiteRef = doc(db, "pengaturan", "website");
@@ -247,6 +618,28 @@ export async function initPengaturan() {
             document.getElementById("presensi-radius").value = config.radius ?? "";
         }
         website = websiteSnapshot.exists() ? websiteSnapshot.data() : {};
+        if (!website.multi_content_migrated) {
+            try {
+                const migratedRecords = await migrateLegacyPublicRecords(website, user.uid);
+                if (migratedRecords) {
+                    tampilkanNotifikasi("Data rekening/unit usaha lama dipindahkan ke daftar multi-entri.", "success");
+                }
+                website = {
+                    ...website,
+                    multi_content_migrated: true,
+                    nama_bank: "",
+                    nomor_rekening: "",
+                    pemilik_rekening: "",
+                    unit_usaha_nama: "",
+                    unit_usaha_deskripsi: "",
+                    unit_usaha_url: "",
+                    unit_usaha_telepon: ""
+                };
+            } catch (error) {
+                console.error("Migrasi konten publik lama gagal:", error);
+                tampilkanNotifikasi("Gagal memindahkan rekening/unit usaha lama. Data lama tetap dipertahankan; periksa aturan Firestore.", "error");
+            }
+        }
         Object.entries(website).forEach(([key, value]) => {
             const input = document.querySelector(`[name="${key}"]`);
             if (input) input.value = value ?? "";
@@ -270,6 +663,63 @@ export async function initPengaturan() {
         tampilkanNotifikasi("Gagal memuat semua pengaturan. Periksa koneksi dan hak akses Firebase.", "error");
         return;
     }
+
+    const today = new Date().toLocaleDateString("sv-SE");
+    ["program-tanggal", "berita-tanggal"].forEach((id) => {
+        const input = document.getElementById(id);
+        if (!input.value) input.value = today;
+    });
+    [
+        {
+            form: "#form-konten-pengurus",
+            list: "#daftar-pengurus-admin",
+            collectionName: "pengurus_yayasan",
+            imageContext: "pengurus",
+            imageFields: { url: "foto_url", mediaId: "foto_media_id", publicId: "foto_public_id" }
+        },
+        {
+            form: "#form-konten-legalitas",
+            list: "#daftar-legalitas-admin",
+            collectionName: "legalitas_yayasan",
+            imageContext: "legalitas",
+            imageFields: { url: "image_url", mediaId: "image_media_id", publicId: "image_public_id" }
+        },
+        {
+            form: "#form-konten-rekening",
+            list: "#daftar-rekening-admin",
+            collectionName: "rekening_yayasan"
+        },
+        {
+            form: "#form-konten-unit-usaha",
+            list: "#daftar-unit-usaha-admin",
+            collectionName: "unit_usaha"
+        },
+        {
+            form: "#form-konten-program",
+            list: "#daftar-program-admin",
+            collectionName: "program",
+            editorId: "program-isi",
+            category: "Program",
+            imageContext: "program",
+            imageFields: { url: "image_url", mediaId: "image_media_id", publicId: "image_public_id" }
+        },
+        {
+            form: "#form-konten-berita",
+            list: "#daftar-berita-admin",
+            collectionName: "berita",
+            editorId: "berita-isi",
+            category: "Berita",
+            imageContext: "berita",
+            imageFields: { url: "image_url", mediaId: "image_media_id", publicId: "image_public_id" }
+        }
+    ].forEach((config) => {
+        bindPublicCollection({
+            ...config,
+            form: publicContentView.querySelector(config.form),
+            list: publicContentView.querySelector(config.list),
+            user
+        });
+    });
 
     document.getElementById("form-pengaturan-presensi").addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -342,8 +792,18 @@ export async function initPengaturan() {
                 values.banner_media_id = website.banner_media_id || "";
                 values.banner_public_id = website.banner_public_id || "";
             }
-            await setDoc(websiteRef, { ...values, updated_at: new Date().toISOString(), updated_by: user.uid });
+            await setDoc(websiteRef, {
+                ...values,
+                statistik_anak: deleteField(),
+                statistik_asrama: deleteField(),
+                statistik_donatur: deleteField(),
+                updated_at: new Date().toISOString(),
+                updated_by: user.uid
+            }, { merge: true });
             website = { ...website, ...values };
+            delete website.statistik_anak;
+            delete website.statistik_asrama;
+            delete website.statistik_donatur;
             if (values.qris_url) setImagePreview("website-qris-preview", values.qris_url);
             if (values.banner_url) setImagePreview("website-banner-preview", values.banner_url);
             tampilkanNotifikasi("Pengaturan website berhasil disimpan.", "success");
@@ -372,108 +832,6 @@ export async function initPengaturan() {
             tampilkanNotifikasi("Gagal menyimpan profil yayasan.", "error");
         } finally {
             setTombolLoading("btn-simpan-konten-profil", false, "Simpan Profil");
-        }
-    });
-
-    document.getElementById("form-konten-legalitas").addEventListener("submit", async (event) => {
-        event.preventDefault();
-        setTombolLoading("btn-simpan-konten-legalitas", true, "Simpan Dokumen");
-        try {
-            const imageFile = document.getElementById("legalitas-gambar").files[0];
-            const image = imageFile ? await uploadImageToCloudinary(imageFile, "legalitas") : null;
-            await addDoc(collection(db, "legalitas_yayasan"), {
-                nama: document.getElementById("legalitas-nama").value.trim(),
-                keterangan: document.getElementById("legalitas-keterangan").value.trim(),
-                image_url: image?.url || "",
-                image_media_id: image?.id || "",
-                image_public_id: image?.public_id || "",
-                created_at: new Date().toISOString(),
-                created_by: user.uid
-            });
-            event.currentTarget.reset();
-            tampilkanNotifikasi("Dokumen legalitas berhasil ditambahkan.", "success");
-        } catch (error) {
-            console.error(error);
-            tampilkanNotifikasi(error.message || "Gagal menyimpan dokumen legalitas.", "error");
-        } finally {
-            setTombolLoading("btn-simpan-konten-legalitas", false, "Simpan Dokumen");
-        }
-    });
-
-    document.getElementById("form-konten-pengurus").addEventListener("submit", async (event) => {
-        event.preventDefault();
-        setTombolLoading("btn-simpan-konten-pengurus", true, "Simpan Pengurus");
-        try {
-            const image = await uploadImageToCloudinary(document.getElementById("pengurus-gambar").files[0], "pengurus");
-            await addDoc(collection(db, "pengurus_yayasan"), {
-                nama: document.getElementById("pengurus-nama").value.trim(),
-                jabatan: document.getElementById("pengurus-jabatan").value.trim(),
-                foto_url: image.url,
-                foto_media_id: image.id,
-                foto_public_id: image.public_id,
-                created_at: new Date().toISOString(),
-                created_by: user.uid
-            });
-            event.currentTarget.reset();
-            tampilkanNotifikasi("Data pengurus berhasil ditambahkan.", "success");
-        } catch (error) {
-            console.error(error);
-            tampilkanNotifikasi(error.message || "Gagal menyimpan data pengurus.", "error");
-        } finally {
-            setTombolLoading("btn-simpan-konten-pengurus", false, "Simpan Pengurus");
-        }
-    });
-
-    document.getElementById("form-konten-program").addEventListener("submit", async (event) => {
-        event.preventDefault();
-        setTombolLoading("btn-simpan-konten-program", true, "Simpan Program");
-        try {
-            const imageFile = document.getElementById("program-gambar").files[0];
-            const image = imageFile ? await uploadImageToCloudinary(imageFile, "program") : null;
-            await addDoc(collection(db, "program"), {
-                nama: document.getElementById("program-nama").value.trim(),
-                deskripsi: document.getElementById("program-deskripsi").value.trim(),
-                image_url: image?.url || "",
-                image_media_id: image?.id || "",
-                image_public_id: image?.public_id || "",
-                dipublikasikan: true,
-                created_at: new Date().toISOString(),
-                created_by: user.uid
-            });
-            event.currentTarget.reset();
-            tampilkanNotifikasi("Program berhasil ditambahkan.", "success");
-        } catch (error) {
-            console.error(error);
-            tampilkanNotifikasi(error.message || "Gagal menyimpan program.", "error");
-        } finally {
-            setTombolLoading("btn-simpan-konten-program", false, "Simpan Program");
-        }
-    });
-
-    document.getElementById("form-konten-berita").addEventListener("submit", async (event) => {
-        event.preventDefault();
-        setTombolLoading("btn-simpan-konten-berita", true, "Simpan Berita");
-        try {
-            const imageFile = document.getElementById("berita-gambar").files[0];
-            const image = imageFile ? await uploadImageToCloudinary(imageFile, "berita") : null;
-            await addDoc(collection(db, "berita"), {
-                judul: document.getElementById("berita-judul").value.trim(),
-                ringkasan: document.getElementById("berita-ringkasan").value.trim(),
-                image_url: image?.url || "",
-                image_media_id: image?.id || "",
-                image_public_id: image?.public_id || "",
-                tanggal: new Date().toLocaleDateString("sv-SE"),
-                dipublikasikan: true,
-                created_at: new Date().toISOString(),
-                created_by: user.uid
-            });
-            event.currentTarget.reset();
-            tampilkanNotifikasi("Berita berhasil ditambahkan.", "success");
-        } catch (error) {
-            console.error(error);
-            tampilkanNotifikasi(error.message || "Gagal menyimpan berita.", "error");
-        } finally {
-            setTombolLoading("btn-simpan-konten-berita", false, "Simpan Berita");
         }
     });
 
@@ -572,27 +930,6 @@ export async function initPengaturan() {
             return;
         }
 
-        function setImagePreview(id, url) {
-            const preview = document.getElementById(id);
-            if (!preview || !url) return;
-            preview.src = url;
-            preview.classList.remove("hidden");
-        }
-
-        function formatBytes(bytes) {
-            if (!Number.isFinite(Number(bytes)) || Number(bytes) <= 0) return "Belum ada data";
-            return `${(Number(bytes) / 1024).toFixed(0)} KB`;
-        }
-
-        function escapeHtml(value) {
-            return String(value ?? "").replace(/[&<>"']/g, (character) => ({
-                "&": "&amp;",
-                "<": "&lt;",
-                ">": "&gt;",
-                '"': "&quot;",
-                "'": "&#39;"
-            })[character]);
-        }
         if (Object.hasOwn(roles, name)) {
             tampilkanNotifikasi("Jabatan tersebut sudah tersedia.", "error");
             return;

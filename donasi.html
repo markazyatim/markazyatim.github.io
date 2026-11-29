@@ -23,17 +23,13 @@
         <div class="container">
             <h2 class="section-title">Pilih Cara Berdonasi</h2>
             
-            <div class="grid" style="grid-template-columns: 1fr 1fr;">
+            <div class="grid donation-methods-grid">
                 <!-- Kolom Rekening & QRIS -->
                 <div class="card" style="text-align: center;">
                     <h3>Rekening Resmi Yayasan</h3>
                     <p>Harap transfer hanya ke rekening atas nama yayasan:</p>
                     <br>
-                    <div style="background: #f3f4f6; padding: 15px; border-radius: 5px; margin-bottom: 20px;">
-                        <strong data-site-setting="nama_bank">Belum ada data</strong><br>
-                            <span data-site-setting="nomor_rekening" style="font-size: 24px; color: var(--primary); font-weight: bold;">Belum ada data</span><br>
-                            a.n. <span data-site-setting="pemilik_rekening">Belum ada data</span>
-                    </div>
+                    <div id="daftar-rekening" class="donation-accounts"><p class="public-empty">Memuat rekening...</p></div>
                     
                     <h3>Scan QRIS</h3>
                     <p id="qris-belum-tersedia" class="text-muted">Belum ada data</p>
@@ -55,15 +51,15 @@
                     <form id="formKonfirmasi">
                         <div class="form-group">
                             <label>Nama Lengkap Donatur</label>
-                            <input type="text" id="nama-donatur" placeholder="Masukkan nama Anda (Bisa Hamba Allah)" required>
+                            <input type="text" id="nama-donatur" minlength="2" maxlength="120" placeholder="Masukkan nama Anda (Bisa Hamba Allah)" required>
                         </div>
                         <div class="form-group">
                             <label>Nomor WhatsApp</label>
-                            <input type="tel" id="wa-donatur" placeholder="0812xxxx" required>
+                            <input type="tel" id="wa-donatur" maxlength="30" placeholder="0812xxxx" required>
                         </div>
                         <div class="form-group">
                             <label>Nominal Transfer (Rp)</label>
-                            <input type="number" id="nominal-donasi" min="1000" step="1000" placeholder="Contoh: 100000" required>
+                            <input type="number" id="nominal-donasi" min="1000" max="100000000000" step="1000" placeholder="Contoh: 100000" required>
                         </div>
                         <div class="form-group">
                             <label>Tanggal Transfer</label>

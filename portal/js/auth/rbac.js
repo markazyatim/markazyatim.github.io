@@ -2,10 +2,10 @@
 
 // Matriks Hak Akses Menu berdasarkan Role (Jabatan)
 export const DAFTAR_IZIN_MENU = {
-    "Super Admin": ["dashboard", "sdm", "anak", "keuangan", "tahfidz", "asrama", "presensi", "email", "profil-pegawai", "mikro", "portal-anak", "pengaturan", "konten-publik"],
-    "Tata Usaha": ["dashboard", "sdm", "anak", "keuangan", "presensi", "email", "profil-pegawai", "mikro"],
+    "Super Admin": ["dashboard", "sdm", "anak", "keuangan", "tahfidz", "asrama", "inventaris", "presensi", "email", "profil-pegawai", "mikro", "portal-anak", "pengaturan", "konten-publik"],
+    "Tata Usaha": ["dashboard", "sdm", "anak", "keuangan", "inventaris", "presensi", "email", "profil-pegawai", "mikro"],
     "Bendahara": ["dashboard", "keuangan", "presensi", "email", "profil-pegawai"],
-    "Pengasuh": ["dashboard", "anak", "asrama", "presensi", "email", "profil-pegawai", "mikro"],
+    "Pengasuh": ["dashboard", "anak", "asrama", "inventaris", "presensi", "email", "profil-pegawai", "mikro"],
     "Musyrif": ["dashboard", "tahfidz", "presensi", "email", "profil-pegawai"],
     "Security": ["dashboard", "presensi", "email", "profil-pegawai", "mikro"],
     "Anak Asuh": ["dashboard", "portal-anak", "email", "profil-pegawai"],
@@ -40,6 +40,7 @@ export function terapkanHakAkses(roleUser) {
             ...roles.flatMap((role) => Array.isArray(izinRoleTersimpan[role])
             ? izinRoleTersimpan[role]
             : DAFTAR_IZIN_MENU[role] || ["dashboard"]),
+            ...(roles.some((role) => ["Tata Usaha", "Pengasuh"].includes(role)) ? ["inventaris"] : []),
             ...(roles.includes("Anak Asuh") ? ["dashboard", "portal-anak", "email", "profil-pegawai"] : [])
         ])]
             .filter((page) => page !== "pengaturan" && page !== "konten-publik");

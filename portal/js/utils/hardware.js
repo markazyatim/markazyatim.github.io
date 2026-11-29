@@ -25,21 +25,3 @@ export function ambilLokasiGPS() {
         );
     });
 }
-
-/**
- * (Kerangka) Fungsi untuk menyalakan Kamera Depan (Selfie)
- * Nantinya ini akan dihubungkan ke elemen <video> di HTML saat menu Absen dibuat
- */
-export async function jalankanKamera(videoElementId) {
-    try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
-        const videoElement = document.getElementById(videoElementId);
-        if(videoElement) {
-            videoElement.srcObject = stream;
-            videoElement.play();
-        }
-        return stream; // Dikembalikan agar bisa dimatikan nanti
-    } catch (error) {
-        throw new Error("Gagal mengakses kamera. Pastikan izin kamera diberikan.");
-    }
-}

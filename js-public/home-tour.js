@@ -1,6 +1,6 @@
 
     /* ============================================================
-       1. DATA REPOSITORY FOR ALL 9 CHAPTERS
+       1. DATA REPOSITORY FOR ALL 10 CHAPTERS
        ============================================================ */
     const CHAPTERS = [
       { id: 0, short: 'Depan', title: 'Halaman Depan Rumah' },
@@ -10,8 +10,9 @@
       { id: 4, short: 'Transparansi', title: 'Ringkasan Transparansi Yayasan' },
       { id: 5, short: 'Laporan', title: 'Laporan Transparansi' },
       { id: 6, short: 'Program', title: 'Program Yayasan' },
-      { id: 7, short: 'Unit Usaha', title: 'Informasi Unit Usaha' },
-      { id: 8, short: 'Kontak', title: 'Samping Rumah: Kotak Surat 3D' }
+      { id: 7, short: 'Inventaris', title: 'Daftar Inventaris Asrama' },
+      { id: 8, short: 'Unit Usaha', title: 'Informasi Unit Usaha' },
+      { id: 9, short: 'Kontak', title: 'Samping Rumah: Kotak Surat 3D' }
     ];
 
     let LEGALITAS_DOCS = [];
@@ -71,6 +72,19 @@
       if (digits.startsWith('0')) digits = `62${digits.slice(1)}`;
       if (!digits || digits.length < 9) return '';
       return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+    }
+
+    function getBusinessEntries() {
+      const entries = window.homepageContent?.unitUsaha;
+      if (Array.isArray(entries) && entries.length) return entries;
+      const website = window.homepageContent?.website || {};
+      if (!cleanText(website.unit_usaha_nama, '')) return [];
+      return [{
+        nama: website.unit_usaha_nama,
+        deskripsi: website.unit_usaha_deskripsi,
+        url: website.unit_usaha_url,
+        telepon: website.unit_usaha_telepon
+      }];
     }
 
     function fillFour(items, placeholder) {
@@ -180,10 +194,13 @@
 
       window.homepageContent = {
         website: settings,
+        publicStats: data.publicStats || {},
         profile,
         pengurus: board,
+        unitUsaha: data.unitUsaha || [],
         programs: data.program || [],
-        reports
+        reports,
+        loadErrors: data.loadErrors || {}
       };
     }
 
@@ -330,18 +347,23 @@
     }
 
     /**
-     * Plafon teras putih keabuan bergaris panel (#E5E7EB)
+     * PVC ceiling panels with narrow, continuous seams.
      */
     function createCeilingPanelTexture() {
       const c = document.createElement('canvas');
       c.width = 512; c.height = 512;
       const ctx = c.getContext('2d');
-      ctx.fillStyle = '#e5e7eb';
+      ctx.fillStyle = '#f5f5f4';
       ctx.fillRect(0, 0, 512, 512);
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 4;
-      for (let i = 0; i <= 512; i += 64) {
-        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+      for (let i = 0; i <= 512; i += 48) {
+        ctx.fillStyle = '#d6d3d1';
+        ctx.fillRect(i, 0, 2, 512);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(i + 2, 0, 2, 512);
+      }
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 512; i += 256) {
         ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
       }
       const tex = makeTexture(c);
@@ -373,17 +395,63 @@
       return tex;
     }
 
+    function createCloudCeramicTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+      const tileSize = 128;
+
+      for (let y = 0; y < 512; y += tileSize) {
+        for (let x = 0; x < 512; x += tileSize) {
+          ctx.fillStyle = '#d7eaf4';
+          ctx.fillRect(x, y, tileSize, tileSize);
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(x + 2, y + 2, tileSize - 4, tileSize - 4);
+          ctx.clip();
+
+          const offset = ((x / tileSize + y / tileSize) % 2) * 9;
+          const cloud = ctx.createRadialGradient(x + 58 + offset, y + 61, 8, x + 64, y + 64, 58);
+          cloud.addColorStop(0, 'rgba(255,255,255,0.98)');
+          cloud.addColorStop(0.55, 'rgba(190,222,239,0.94)');
+          cloud.addColorStop(1, 'rgba(190,222,239,0)');
+          ctx.fillStyle = cloud;
+          ctx.fillRect(x, y, tileSize, tileSize);
+
+          ctx.fillStyle = 'rgba(145, 198, 223, 0.76)';
+          ctx.beginPath();
+          ctx.arc(x + 42 + offset, y + 76, 15, 0, Math.PI * 2);
+          ctx.arc(x + 61 + offset, y + 64, 21, 0, Math.PI * 2);
+          ctx.arc(x + 83 + offset, y + 76, 15, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          ctx.strokeStyle = '#a9c8d9';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x + 1, y + 1, tileSize - 2, tileSize - 2);
+        }
+      }
+
+      const tex = makeTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(10, 10);
+      return tex;
+    }
+
     /**
      * Bab 02: Papan Profil 3D di Ruang Tamu (1024x768)
      */
     function paintProfileBoardCanvas(canvas) {
       const ctx = canvas.getContext('2d');
       const w = canvas.width, h = canvas.height;
-      const { website = {}, profile = {}, pengurus = [] } = window.homepageContent || {};
+      const { website = {}, publicStats = {}, profile = {}, pengurus = [] } = window.homepageContent || {};
       const stats = [
-        { num: cleanText(website.statistik_anak), lbl: 'Anak Asuh', bg: '#dcfce7', tc: '#166534' },
-        { num: cleanText(website.statistik_asrama), lbl: 'Asrama Binaan', bg: '#fef9c3', tc: '#854d0e' },
-        { num: cleanText(website.statistik_donatur), lbl: 'Donatur Aktif', bg: '#e0f2fe', tc: '#075985' }
+        { num: cleanText(publicStats.anakAsuh, '-'), lbl: 'Anak Asuh', bg: '#dcfce7', tc: '#166534' },
+        { num: cleanText(publicStats.asramaBinaan, '-'), lbl: 'Asrama Binaan', bg: '#fef9c3', tc: '#854d0e' },
+        { num: cleanText(publicStats.donaturAktif, '-'), lbl: 'Donatur Aktif', bg: '#e0f2fe', tc: '#075985' }
       ];
 
       // Clean warm ivory board background
@@ -837,8 +905,9 @@
       c.width = 1024; c.height = 320;
       const ctx = c.getContext('2d');
       const { website = {} } = window.homepageContent || {};
-      const businessName = cleanText(website.unit_usaha_nama);
-      const businessDescription = cleanText(website.unit_usaha_deskripsi);
+      const business = getBusinessEntries()[0] || {};
+      const businessName = cleanText(business.nama || website.unit_usaha_nama);
+      const businessDescription = cleanText(business.deskripsi || website.unit_usaha_deskripsi);
 
       if (!isPromo) {
         const g = ctx.createLinearGradient(0, 0, 1024, 320);
@@ -877,11 +946,11 @@
 
         ctx.fillStyle = '#0f172a';
         ctx.font = '800 38px Plus Jakarta Sans, sans-serif';
-        ctx.fillText(cleanText(website.unit_usaha_url), 512, 192, 900);
+        ctx.fillText(cleanText(business.url || website.unit_usaha_url), 512, 192, 900);
 
         ctx.fillStyle = '#0369a1';
         ctx.font = '800 30px Plus Jakarta Sans, sans-serif';
-        ctx.fillText(cleanText(website.unit_usaha_telepon), 512, 262, 900);
+        ctx.fillText(cleanText(business.telepon || website.unit_usaha_telepon), 512, 262, 900);
       }
       return makeTexture(c);
     }
@@ -941,7 +1010,12 @@
 
     // Animated 3D References
     let leftDoorPivot, rightDoorPivot;
-    let childGroup, childParts = {};
+    let childGroup, childCharacter;
+    let dormitoryCharacters = [];
+    let laundryCharacters = [];
+    let inventoryItems = [];
+    let inventoryDataStatus = 'loading';
+    let inventoryBoardCanvas, inventoryBoardTexture;
     let dioramaModels = [];
     let atriumLanterns = [];
     let washingDrums = [], soapBubbles = [];
@@ -961,7 +1035,7 @@
     let parallaxX = 0, parallaxY = 0;
 
     /**
-     * Exact Camera Keyframes (t = 0..8) — Close, Crisp Framing & Zero Wall Clipping
+     * Camera waypoints use Catmull-Rom interpolation for continuous movement.
      */
     const CAMERA_KEYFRAMES = [
       // Bab 01 (t=0): Full daylight front facade matching uploaded photo
@@ -982,22 +1056,95 @@
       { t: 4.00, pos: [0.0, 2.68, 1.05], look: [0.0, 1.38, -2.5] },
       // Bab 06 (t=5): Left Rear Wall — Mading LED 3D Penyaluran Terbaru
       { t: 5.00, pos: [-2.85, 1.92, -5.5], look: [-8.1, 1.92, -5.5] },
-      // Bab 07 (t=6): Rear Atrium — Lentera & 4 Stand Poster Kampanye 3D
-      { t: 6.00, pos: [-0.45, 1.72, -3.2], look: [3.85, 1.48, -6.5] },
-      // Corridor waypoint: gliding straight out open rear door (x=0, z=-9)
-      { t: 6.55, pos: [0.0, 1.85, -8.8], look: [0.0, 1.75, -14.8] },
-      // Bab 08 (t=7): Backyard Pavilion — Laundry QU (Washers, Bubbles & Boards)
-      { t: 7.00, pos: [0.0, 1.92, -10.4], look: [0.0, 1.88, -15.6] },
-      // Exterior right-rear corner orbit (zero wall clipping)
-      { t: 7.45, pos: [12.4, 3.1, -11.0], look: [7.8, 1.8, -2.5] },
-      { t: 7.75, pos: [14.8, 2.2, -1.2], look: [10.4, 1.6, 2.3] },
-      // Bab 09 (t=8): Side Yard — Interactive 3D Kotak Surat & Plang
-      { t: 8.00, pos: [13.9, 1.82, 5.25], look: [10.7, 1.62, 2.15] }
+      // Bab 07 (t=6): face the campaign posters directly.
+      {
+        t: 6.00,
+        pos: [-3.8, 2.8, 4.8],
+        look: [-4.2, 1.8, -6.5],
+        mobilePos: [-3.8, 3.2, 6.0],
+        mobileLook: [-4.2, 1.8, -6.5]
+      },
+      {
+        t: 6.55,
+        pos: [1.2, 2.8, 3.8],
+        look: [3.6, 1.0, -2.35],
+        mobilePos: [2.0, 3.1, 5.5],
+        mobileLook: [4.8, 0.9, -2.35]
+      },
+      // Bab 08 (t=7): show the beds and children reading at their feet.
+      {
+        t: 7.00,
+        pos: [4.1, 3.2, 6.5],
+        look: [3.6, 1.2, -5.3],
+        mobilePos: [4.1, 3.6, 6.5],
+        mobileLook: [3.6, 1.2, -5.3]
+      },
+      // Leave the dormitory through the front entrance.
+      {
+        t: 7.42,
+        pos: [0.0, 1.85, 6.2],
+        look: [0.0, 1.75, 3.0],
+        mobilePos: [0.0, 1.85, 6.2],
+        mobileLook: [0.0, 1.75, 3.0]
+      },
+      {
+        t: 7.62,
+        pos: [0.0, 1.85, 11.4],
+        look: [0.0, 1.75, 7.2],
+        mobilePos: [0.0, 1.85, 11.4],
+        mobileLook: [0.0, 1.75, 7.2]
+      },
+      // Round the front-left corner to reach the laundry on the house's left side.
+      {
+        t: 7.82,
+        pos: [-11.0, 2.0, 11.8],
+        look: [-13.3, 1.9, -5.0],
+        mobilePos: [-12.0, 2.1, 12.5],
+        mobileLook: [-13.3, 1.9, -5.0]
+      },
+      {
+        t: 7.94,
+        pos: [-19.0, 3.2, 9.0],
+        look: [-13.3, 1.9, -5.0],
+        mobilePos: [-24.0, 3.8, 16.0],
+        mobileLook: [-13.3, 1.8, -5.0]
+      },
+      // Bab 09 (t=8): front view of the laundry on the left side of the house.
+      {
+        t: 8.00,
+        pos: [-19.0, 3.2, 9.0],
+        look: [-13.3, 1.9, -3.5],
+        mobilePos: [-24.0, 3.8, 16.0],
+        mobileLook: [-13.3, 1.9, -3.5]
+      },
+      // Continue along the front yard before approaching the mailbox.
+      {
+        t: 8.45,
+        pos: [-15.0, 2.8, 10.0],
+        look: [-13.3, 1.9, -3.5],
+        mobilePos: [-21.0, 3.8, 15.0],
+        mobileLook: [-13.3, 1.9, -3.5]
+      },
+      {
+        t: 8.75,
+        pos: [0.0, 3.2, 18.0],
+        look: [0.0, 1.8, 7.2],
+        mobilePos: [0.0, 4.0, 22.0],
+        mobileLook: [0.0, 1.8, 7.2]
+      },
+      // Bab 10 (t=9): Side Yard — Interactive 3D Kotak Surat & Plang
+      {
+        t: 9.00,
+        pos: [13.9, 1.82, 5.25],
+        look: [10.7, 1.62, 2.15],
+        mobilePos: [18.0, 1.82, 7.0],
+        mobileLook: [10.7, 1.62, 2.15]
+      }
     ];
 
     function sampleCamera(tVal) {
       const kf = CAMERA_KEYFRAMES;
-      const clamped = Math.max(0, Math.min(8, tVal));
+      const clamped = Math.max(0, Math.min(9, tVal));
       let seg = 0;
       for (let i = 0; i < kf.length - 1; i++) {
         if (clamped >= kf[i].t && clamped <= kf[i + 1].t) {
@@ -1005,26 +1152,39 @@
           break;
         }
       }
-      const p0 = kf[Math.max(0, seg - 1)];
-      const p1 = kf[seg];
-      const p2 = kf[Math.min(kf.length - 1, seg + 1)];
-      const p3 = kf[Math.min(kf.length - 1, seg + 2)];
+      const isMobile = window.innerWidth < 768;
+      const keyframePose = (keyframe) => ({
+        t: keyframe.t,
+        pos: isMobile ? keyframe.mobilePos || keyframe.pos : keyframe.pos,
+        look: isMobile ? keyframe.mobileLook || keyframe.look : keyframe.look
+      });
+      const p0 = keyframePose(kf[Math.max(0, seg - 1)]);
+      const p1 = keyframePose(kf[seg]);
+      const p2 = keyframePose(kf[Math.min(kf.length - 1, seg + 1)]);
+      const p3 = keyframePose(kf[Math.min(kf.length - 1, seg + 2)]);
       const u = (clamped - p1.t) / Math.max(0.0001, p2.t - p1.t);
 
-      function catmull(v0, v1, v2, v3, a) {
+      function catmull(v0, v1, v2, v3, a, t0, t1, t2, t3) {
         const a2 = a * a, a3 = a2 * a;
-        return 0.5 * ((2 * v1) + (-v0 + v2) * a + (2 * v0 - 5 * v1 + 4 * v2 - v3) * a2 + (-v0 + 3 * v1 - 3 * v2 + v3) * a3);
+        const span = t2 - t1;
+        const secant = v2 - v1;
+        const tangent1 = t1 > t0 ? ((v2 - v0) / (t2 - t0)) * span : secant;
+        const tangent2 = t3 > t2 ? ((v3 - v1) / (t3 - t1)) * span : secant;
+        return (2 * a3 - 3 * a2 + 1) * v1
+          + (a3 - 2 * a2 + a) * tangent1
+          + (-2 * a3 + 3 * a2) * v2
+          + (a3 - a2) * tangent2;
       }
       return {
         pos: new THREE.Vector3(
-          catmull(p0.pos[0], p1.pos[0], p2.pos[0], p3.pos[0], u),
-          catmull(p0.pos[1], p1.pos[1], p2.pos[1], p3.pos[1], u),
-          catmull(p0.pos[2], p1.pos[2], p2.pos[2], p3.pos[2], u)
+          catmull(p0.pos[0], p1.pos[0], p2.pos[0], p3.pos[0], u, p0.t, p1.t, p2.t, p3.t),
+          catmull(p0.pos[1], p1.pos[1], p2.pos[1], p3.pos[1], u, p0.t, p1.t, p2.t, p3.t),
+          catmull(p0.pos[2], p1.pos[2], p2.pos[2], p3.pos[2], u, p0.t, p1.t, p2.t, p3.t)
         ),
         look: new THREE.Vector3(
-          catmull(p0.look[0], p1.look[0], p2.look[0], p3.look[0], u),
-          catmull(p0.look[1], p1.look[1], p2.look[1], p3.look[1], u),
-          catmull(p0.look[2], p1.look[2], p2.look[2], p3.look[2], u)
+          catmull(p0.look[0], p1.look[0], p2.look[0], p3.look[0], u, p0.t, p1.t, p2.t, p3.t),
+          catmull(p0.look[1], p1.look[1], p2.look[1], p3.look[1], u, p0.t, p1.t, p2.t, p3.t),
+          catmull(p0.look[2], p1.look[2], p2.look[2], p3.look[2], u, p0.t, p1.t, p2.t, p3.t)
         )
       };
     }
@@ -1188,7 +1348,7 @@
       const trunkMat = new THREE.MeshStandardMaterial({ color: 0x8b6b4a, roughness: 0.92 });
       const frondMat = new THREE.MeshStandardMaterial({ color: 0x2d7a36, roughness: 0.78 });
       const palmCoords = [
-        [-13.5, 6.0, 1.15], [-15.2, -3.5, 1.3], [-12.0, -14.5, 1.2],
+        [-13.5, 6.0, 1.15], [-22.0, -10.0, 1.3], [-12.0, -14.5, 1.2],
         [14.2, -13.5, 1.25], [16.5, -5.5, 1.15], [13.5, 10.5, 1.05], [-12.8, 13.5, 1.0]
       ];
       palmCoords.forEach(([px, pz, sc]) => {
@@ -1217,7 +1377,7 @@
 
       // Neighboring lush leafy trees on far left & right
       const treeCrownMat = new THREE.MeshStandardMaterial({ color: 0x3b8c3e, roughness: 0.85, flatShading: true });
-      [[-11.5, 1.5, 1.1], [12.5, -16.5, 1.3], [-10.5, -18.0, 1.15]].forEach(([tx, tz, s]) => {
+      [[-18.5, -19.0, 1.1], [12.5, -16.5, 1.3], [-10.5, -18.0, 1.15]].forEach(([tx, tz, s]) => {
         const t = new THREE.Group();
         const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * s, 0.3 * s, 2.4 * s, 7), trunkMat);
         tr.position.y = 1.2 * s;
@@ -1248,7 +1408,11 @@
       const spandekRoofMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.45, roughness: 0.48 });
       const ceilingSoffitMat = new THREE.MeshStandardMaterial({ map: createCeilingPanelTexture(), roughness: 0.78 });
       const porchTileMat = new THREE.MeshStandardMaterial({ map: createTileTexture('#dfc8a6', '#c9b08a', 14, 4), roughness: 0.45 });
-      const interiorTileMat = new THREE.MeshStandardMaterial({ map: createTileTexture('#f1ead8', '#dcd3bd', 12, 12), roughness: 0.4 });
+      const interiorTileMat = new THREE.MeshStandardMaterial({
+        map: createCloudCeramicTexture(),
+        roughness: 0.2,
+        metalness: 0.02
+      });
 
       // 1. Porch Floor (Z = +7.0..+10.8, X = -8.8..+8.8, slightly elevated y = 0.24)
       const porchFloor = new THREE.Mesh(new THREE.BoxGeometry(17.6, 0.24, 3.8), porchTileMat);
@@ -1429,13 +1593,13 @@
       rightFascia.rotation.x = 0.032;
       roofGroup.add(rightFascia);
 
-      // Porch Ceiling Soffit (Plafon putih keabuan bergaris panel #E5E7EB)
+      // PVC ceiling panels continue across the porch soffit.
       const porchCeiling = new THREE.Mesh(new THREE.PlaneGeometry(18.2, 4.6), ceilingSoffitMat);
       porchCeiling.rotation.x = Math.PI / 2;
       porchCeiling.position.set(0, 3.82, 9.2);
       roofGroup.add(porchCeiling);
 
-      // Interior Ceiling (with sunlit open atrium skylight around X = +3.5, Z = -6.0)
+      // PVC ceiling panels cover the interior, including the dormitory area.
       const intCeilFront = new THREE.Mesh(new THREE.PlaneGeometry(16.6, 10.5), ceilingSoffitMat);
       intCeilFront.rotation.x = Math.PI / 2;
       intCeilFront.position.set(0, 3.92, 1.8);
@@ -1446,7 +1610,189 @@
       intCeilRearL.position.set(-4.2, 3.92, -6.2);
       roofGroup.add(intCeilRearL);
 
+      const intCeilRearR = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 5.6), ceilingSoffitMat);
+      intCeilRearR.rotation.x = Math.PI / 2;
+      intCeilRearR.position.set(4.2, 3.92, -6.2);
+      roofGroup.add(intCeilRearR);
+
       house.add(roofGroup);
+
+      // Three two-level bunks make the rear-right room read as a shared dormitory.
+      const bunkFrameMat = new THREE.MeshStandardMaterial({ color: 0x5f4631, roughness: 0.62 });
+      const mattressMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.88 });
+      const pillowMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+      const blanketMats = [
+        new THREE.MeshStandardMaterial({ color: 0x60a5fa, roughness: 0.84 }),
+        new THREE.MeshStandardMaterial({ color: 0x86efac, roughness: 0.84 }),
+        new THREE.MeshStandardMaterial({ color: 0xfcd34d, roughness: 0.84 })
+      ];
+      const bedRailGeo = new THREE.BoxGeometry(0.08, 0.1, 2.0);
+      const bedEndGeo = new THREE.BoxGeometry(1.2, 0.1, 0.08);
+
+      [3.05, 4.85, 6.65].forEach((x, index) => {
+        const bunk = new THREE.Group();
+        bunk.position.set(x, 0.24, -4.35);
+
+        [-0.56, 0.56].forEach((px) => {
+          [-0.96, 0.96].forEach((pz) => {
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.9, 0.1), bunkFrameMat);
+            post.position.set(px, 1.45, pz);
+            bunk.add(post);
+          });
+          [0.55, 1.95].forEach((y) => {
+            const rail = new THREE.Mesh(bedRailGeo, bunkFrameMat);
+            rail.position.set(px, y, 0);
+            bunk.add(rail);
+          });
+        });
+
+        [0.55, 1.95].forEach((y) => {
+          [-0.96, 0.96].forEach((pz) => {
+            const endRail = new THREE.Mesh(bedEndGeo, bunkFrameMat);
+            endRail.position.set(0, y, pz);
+            bunk.add(endRail);
+          });
+
+          const mattress = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.16, 1.82), mattressMat);
+          mattress.position.set(0, y + 0.1, 0);
+          bunk.add(mattress);
+
+          const blanket = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.035, 1.18), blanketMats[index]);
+          blanket.position.set(0, y + 0.205, 0.28);
+          bunk.add(blanket);
+
+          const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.11, 0.3), pillowMat);
+          pillow.position.set(0, y + 0.22, -0.62);
+          bunk.add(pillow);
+        });
+
+        [-0.56, 0.56].forEach((px) => {
+          const guard = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.46, 1.68), bunkFrameMat);
+          guard.position.set(px, 2.35, 0);
+          bunk.add(guard);
+        });
+
+          [-0.12, 0.22].forEach((px) => {
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.72, 0.07), bunkFrameMat);
+            rail.position.set(px, 1.06, 1.02);
+            bunk.add(rail);
+          });
+        for (let step = 0; step < 4; step++) {
+          const rung = new THREE.Mesh(new THREE.BoxGeometry(0.39, 0.06, 0.07), bunkFrameMat);
+          rung.position.set(0.05, 0.48 + step * 0.4, 1.02);
+          bunk.add(rung);
+        }
+
+        house.add(bunk);
+      });
+
+      if (typeof window.createKurta3WarnaCharacter !== 'function') {
+        throw new Error('Model karakter 3D kurta tidak berhasil dimuat.');
+      }
+
+      const readingChildren = [
+        { x: 3.55, z: -2.65, mat: 0x7dd3fc, kurta2: '#166534', kurta3: '#facc15' },
+        { x: 5.15, z: -2.85, mat: 0x86efac, kurta2: '#1d4ed8', kurta3: '#f59e0b' },
+        { x: 6.75, z: -2.65, mat: 0xfcd34d, kurta2: '#7c2d12', kurta3: '#facc15' }
+      ];
+      const prayerMatColors = readingChildren.map(({ mat }) => new THREE.MeshStandardMaterial({ color: mat, roughness: 0.92 }));
+      const quranCoverMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.72 });
+      const quranPageMat = new THREE.MeshStandardMaterial({ color: 0xfffdf2, roughness: 0.86 });
+      const quranGoldMat = new THREE.MeshStandardMaterial({ color: 0xd4a843, metalness: 0.25, roughness: 0.5 });
+      dormitoryCharacters = [];
+
+      readingChildren.forEach((childData) => {
+        const character = window.createKurta3WarnaCharacter(THREE, {
+          pattern: 'chestBlock',
+          proportion: 'child',
+          sleeveMode: 'long',
+          wearSocks: false,
+          necklessGap: 0.04,
+          animation: 'sit',
+          speed: 0.4,
+          colors: {
+            kurta1: '#f5f1e6',
+            kurta2: childData.kurta2,
+            kurta3: childData.kurta3,
+            sirwal: '#1a1f29',
+            shoes: '#1b1817',
+            peci: '#12141a',
+            socks: '#1f2633',
+            skin: '#e4c1a8'
+          }
+        });
+        character.setPlaying(false);
+        character.group.position.set(childData.x, 0.24, childData.z);
+
+        const prayerMat = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.025, 0.94), prayerMatColors[dormitoryCharacters.length]);
+        prayerMat.position.set(0, 0.016, 0.02);
+        character.group.add(prayerMat);
+
+        const quran = new THREE.Group();
+        quran.position.set(0, 0.82, 0.23);
+        quran.rotation.x = -0.12;
+        [-1, 1].forEach((side) => {
+          const cover = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.025, 0.29), quranCoverMat);
+          cover.position.x = side * 0.11;
+          cover.rotation.z = side * 0.05;
+          quran.add(cover);
+
+          const page = new THREE.Mesh(new THREE.BoxGeometry(0.205, 0.012, 0.27), quranPageMat);
+          page.position.set(side * 0.11, 0.019, 0);
+          page.rotation.z = side * 0.05;
+          quran.add(page);
+        });
+        const spine = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.035, 0.30), quranGoldMat);
+        spine.position.y = 0.012;
+        quran.add(spine);
+        character.group.add(quran);
+
+        character.update(0.016);
+        house.add(character.group);
+        dormitoryCharacters.push(character);
+      });
+
+      const inventoryBoard = new THREE.Group();
+      inventoryBoard.position.set(4.85, 0.89, -3.55);
+      inventoryBoard.scale.setScalar(0.55);
+      const inventoryFrameMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.58 });
+      const inventoryStandMat = new THREE.MeshStandardMaterial({ color: 0x684b31, roughness: 0.68 });
+      const inventoryFrame = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.34, 0.13), inventoryFrameMat);
+      inventoryFrame.position.y = 1.48;
+      inventoryBoard.add(inventoryFrame);
+
+      inventoryBoardCanvas = document.createElement('canvas');
+      inventoryBoardCanvas.width = 1024;
+      inventoryBoardCanvas.height = 720;
+      inventoryBoardTexture = new THREE.CanvasTexture(inventoryBoardCanvas);
+      inventoryBoardTexture.encoding = THREE.sRGBEncoding;
+      const inventoryScreen = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.74, 1.18),
+        new THREE.MeshStandardMaterial({ map: inventoryBoardTexture, roughness: 0.72 })
+      );
+      inventoryScreen.position.set(0, 1.48, 0.071);
+      inventoryBoard.add(inventoryScreen);
+
+      [-0.66, 0.66].forEach((x) => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.48, 0.09), inventoryStandMat);
+        post.position.set(x, 0.76, 0);
+        inventoryBoard.add(post);
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.38), inventoryStandMat);
+        foot.position.set(x, 0.05, 0.06);
+        inventoryBoard.add(foot);
+      });
+      house.add(inventoryBoard);
+      drawInventoryBoard();
+      startInventoryDataSubscription();
+      house.updateMatrixWorld(true);
+      const inventoryHotspot = inventoryBoard.localToWorld(new THREE.Vector3(0, 1.48, 0.08));
+      registerInteractive(inventoryScreen, {
+        title: 'Papan Kondisi Inventaris',
+        pinLabel: 'Klik Papan Inventaris',
+        chapter: 7,
+        hotspotPos: inventoryHotspot,
+        onClick: () => openInventoryModal()
+      });
 
       // 9. PORCH FURNITURE MATCHING PHOTO:
       // Right Porch: 1 Red Rectangular Table + 4 Red Chairs + Low Cream Concrete Bench Wall
@@ -1534,23 +1880,13 @@
         house.add(sp);
       });
 
-      // Rear Wall (Z = -9.0) with wide open passage (X = -2.2..+2.2) to Backyard Laundry QU
-      const rearL = new THREE.Mesh(new THREE.BoxGeometry(6.3, 4.0, 0.26), wallCreamMat);
-      rearL.position.set(-5.35, 2.2, -9.0);
-      house.add(rearL);
-      const rearR = new THREE.Mesh(new THREE.BoxGeometry(6.3, 4.0, 0.26), wallCreamMat);
-      rearR.position.set(5.35, 2.2, -9.0);
-      house.add(rearR);
-      const rearTop = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.2, 0.26), wallCreamMat);
-      rearTop.position.set(0, 3.6, -9.0);
-      house.add(rearTop);
-
-      // Yellow-Blue matching trim on rear doorway
-      [-2.2, 2.2].forEach((rx) => {
-        const trim = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.8, 0.32), yellowFrameMat);
-        trim.position.set(rx, 1.6, -9.0);
-        house.add(trim);
-      });
+      // Solid rear wall closes the former doorway behind the dormitory.
+      const rearExt = new THREE.Mesh(new THREE.BoxGeometry(16.9, 4.0, 0.26), wallCreamMat);
+      rearExt.position.set(0, 2.2, -9.0);
+      house.add(rearExt);
+      const rearInt = new THREE.Mesh(new THREE.BoxGeometry(16.7, 3.9, 0.12), interiorCreamMat);
+      rearInt.position.set(0, 2.18, -8.8);
+      house.add(rearInt);
 
       // Warm Bright Interior Ceiling Lights (No dark gloomy corners)
       [[0, 3.55, 4.5], [-4.5, 3.55, 1.6], [4.5, 3.55, 1.6], [0, 3.55, -2.5], [-4.5, 3.55, -5.5], [3.5, 3.6, -6.2]].forEach(([lx, ly, lz]) => {
@@ -1563,78 +1899,32 @@
     }
 
     /**
-     * Friendly Stylized 3D Child Character (White Baju Koko & Black Peci)
+     * Builds the foyer child using the shared three-color kurta character model.
      */
     function buildChildCharacter() {
-      childGroup = new THREE.Group();
-
-      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c29b, roughness: 0.65 });
-      const kokoMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 });
-      const accentMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.45 });
-      const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
-      const peciMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
-
-      const legGeo = new THREE.CylinderGeometry(0.095, 0.08, 0.56, 10);
-      const leftLegPivot = new THREE.Group();
-      leftLegPivot.position.set(-0.14, 0.58, 0);
-      const lLeg = new THREE.Mesh(legGeo, pantsMat);
-      lLeg.position.y = -0.28;
-      leftLegPivot.add(lLeg);
-      childGroup.add(leftLegPivot);
-
-      const rightLegPivot = new THREE.Group();
-      rightLegPivot.position.set(0.14, 0.58, 0);
-      const rLeg = new THREE.Mesh(legGeo, pantsMat);
-      rLeg.position.y = -0.28;
-      rightLegPivot.add(rLeg);
-      childGroup.add(rightLegPivot);
-
-      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.29, 0.74, 12), kokoMat);
-      torso.position.y = 0.94;
-      childGroup.add(torso);
-
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.46, 0.06), accentMat);
-      strip.position.set(0, 1.02, 0.24);
-      childGroup.add(strip);
-
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 16, 16), skinMat);
-      head.position.y = 1.56;
-      childGroup.add(head);
-
-      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
-      [-0.085, 0.085].forEach((ex) => {
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), eyeMat);
-        eye.position.set(ex, 1.59, 0.24);
-        childGroup.add(eye);
+      childCharacter = window.createKurta3WarnaCharacter(THREE, {
+        pattern: 'chestBlock',
+        proportion: 'child',
+        sleeveMode: 'long',
+        wearSocks: false,
+        animation: 'wave',
+        speed: 0.75,
+        colors: {
+          kurta1: '#f5f1e6',
+          kurta2: '#166534',
+          kurta3: '#facc15',
+          sirwal: '#1a1f29',
+          shoes: '#1b1817',
+          peci: '#12141a',
+          socks: '#1f2633',
+          skin: '#e4c1a8'
+        }
       });
-
-      const peci = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.26, 0.21, 16), peciMat);
-      peci.position.y = 1.79;
-      childGroup.add(peci);
-
-      const armGeo = new THREE.CylinderGeometry(0.075, 0.065, 0.52, 10);
-      const handGeo = new THREE.SphereGeometry(0.075, 10, 10);
-
-      const leftArmPivot = new THREE.Group();
-      leftArmPivot.position.set(-0.31, 1.22, 0);
-      const lArm = new THREE.Mesh(armGeo, kokoMat);
-      lArm.position.y = -0.24;
-      const lHand = new THREE.Mesh(handGeo, skinMat);
-      lHand.position.y = -0.50;
-      leftArmPivot.add(lArm, lHand);
-      childGroup.add(leftArmPivot);
-
-      const rightArmPivot = new THREE.Group();
-      rightArmPivot.position.set(0.31, 1.22, 0);
-      const rArm = new THREE.Mesh(armGeo, kokoMat);
-      rArm.position.y = -0.24;
-      const rHand = new THREE.Mesh(handGeo, skinMat);
-      rHand.position.y = -0.50;
-      rightArmPivot.add(rArm, rHand);
-      childGroup.add(rightArmPivot);
-
-      childParts = { leftLegPivot, rightLegPivot, leftArmPivot, rightArmPivot };
+      childGroup = childCharacter.group;
+      childCharacter.setAnimation('wave');
+      childCharacter.setPlaying(true);
       childGroup.position.set(0.55, 0.04, 14.5);
+      childCharacter.update(0.016);
       scene.add(childGroup);
     }
 
@@ -1925,7 +2215,7 @@
       for (let i = 0; i < 16; i++) {
         const orb = new THREE.Mesh(orbGeo, i % 2 === 0 ? orbMatGold : orbMatLime);
         const x = 1.6 + Math.random() * 5.2;
-        const y = 2.6 + Math.random() * 1.4;
+        const y = 2.7 + Math.random() * 0.8;
         const z = -4.5 - Math.random() * 3.6;
         orb.position.set(x, y, z);
         orb.userData = { baseY: y, phase: Math.random() * 6 };
@@ -1933,12 +2223,12 @@
         atriumLanterns.push(orb);
       }
 
-      // 4 Freestanding 3D Campaign Poster Stands arranged in clean semi-circle facing camera at (-0.45, 1.72, -3.2)
+      // Four freestanding campaign poster stands face the left-side viewing area.
       const standConfigs = [
-        { x: 1.55, z: -7.1, ry: -0.25 },
-        { x: 3.05, z: -7.35, ry: -0.45 },
-        { x: 4.55, z: -6.95, ry: -0.72 },
-        { x: 5.75, z: -5.95, ry: -1.02 }
+        { x: -6.6, z: -7.1, ry: 0.25 },
+        { x: -5.0, z: -7.35, ry: 0.45 },
+        { x: -3.4, z: -6.95, ry: 0.72 },
+        { x: -1.8, z: -5.95, ry: 1.02 }
       ];
 
       const frameMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.35 });
@@ -1980,12 +2270,12 @@
     }
 
     /**
-     * Bab 08: Belakang Rumah — Paviliun Unit Usaha LAUNDRY QU
-     * (Serasi memakai dinding krem #F3EBC8 & tiang hijau lime #7EE82A!)
+     * Bab 08: Paviliun Laundry QU di sisi kiri rumah, menghadap halaman depan.
      */
     function buildBackyardLaundryQu() {
       const pav = new THREE.Group();
-      pav.position.set(0.0, 0.0, -15.6);
+      pav.position.set(-13.3, 0.0, -5.0);
+      pav.rotation.y = 0;
 
       const wallCreamMat = new THREE.MeshStandardMaterial({ color: 0xf3ebc8, roughness: 0.84 });
       const limeColMat = new THREE.MeshStandardMaterial({ color: 0x7ee82a, roughness: 0.45 });
@@ -2006,6 +2296,13 @@
       roof.position.set(0, 3.9, 0);
       pav.add(roof);
 
+      const customerApron = new THREE.Mesh(
+        new THREE.BoxGeometry(8.8, 0.14, 3.3),
+        new THREE.MeshStandardMaterial({ map: createTileTexture('#f5f3ed', '#c5c2ba', 7, 3), roughness: 0.24 })
+      );
+      customerApron.position.set(0, 0.07, 4.0);
+      pav.add(customerApron);
+
       const fascia = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.24, 0.12), fasciaMat);
       fascia.position.set(0, 3.76, 2.95);
       pav.add(fascia);
@@ -2017,6 +2314,54 @@
         pav.add(col);
       });
 
+      // Five customers waiting in a spaced queue to make the unit feel active.
+      const people = [
+        { x: -3.05, z: 3.7, kurta2: '#2563eb', kurta3: '#7dd3fc', sirwal: '#334155', skin: '#d8a47f', scale: 0.96 },
+        { x: -1.55, z: 4.25, kurta2: '#0f766e', kurta3: '#5eead4', sirwal: '#1f2937', skin: '#c98d68', scale: 1.02 },
+        { x: 0.0, z: 3.75, kurta2: '#c2410c', kurta3: '#facc15', sirwal: '#374151', skin: '#e7b98e', scale: 0.94, basket: true },
+        { x: 1.55, z: 4.25, kurta2: '#7c3aed', kurta3: '#c4b5fd', sirwal: '#44403c', skin: '#d5a17e', scale: 1.0 },
+        { x: 3.05, z: 3.7, kurta2: '#15803d', kurta3: '#a3e635', sirwal: '#1e293b', skin: '#c68a67', scale: 0.98, basket: true }
+      ];
+
+      laundryCharacters = [];
+      people.forEach((person) => {
+        const customer = window.createKurta3WarnaCharacter(THREE, {
+          pattern: 'chestBlock',
+          proportion: 'adult',
+          sleeveMode: 'long',
+          wearSocks: true,
+          animation: 'idle',
+          colors: {
+            kurta1: '#f5f1e6',
+            kurta2: person.kurta2,
+            kurta3: person.kurta3,
+            sirwal: person.sirwal,
+            shoes: '#1b1817',
+            peci: '#12141a',
+            socks: '#1f2633',
+            skin: person.skin
+          }
+        });
+        customer.setAnimation('idle');
+        customer.setPlaying(false);
+
+        if (person.basket) {
+          const basket = new THREE.Mesh(
+            new THREE.BoxGeometry(0.36, 0.24, 0.3),
+            new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.72 })
+          );
+          basket.position.set(0.3, 0.56, 0.1);
+          customer.group.add(basket);
+        }
+
+        customer.group.position.set(person.x, 0.1, person.z);
+        customer.group.rotation.y = Math.PI;
+        customer.group.scale.setScalar(person.scale);
+        customer.update(0.016);
+        pav.add(customer.group);
+        laundryCharacters.push(customer);
+      });
+
       // Large Top Signboard: "LAUNDRY QU — Unit Usaha Markaz Yatim Duafa Qurani"
       const signMesh = new THREE.Mesh(
         new THREE.BoxGeometry(6.2, 1.35, 0.12),
@@ -2026,10 +2371,10 @@
       pav.add(signMesh);
 
       registerInteractive(signMesh, {
-        title: cleanText(window.homepageContent?.website?.unit_usaha_nama, 'Informasi unit usaha'),
+        title: cleanText(getBusinessEntries()[0]?.nama, 'Informasi unit usaha'),
         pinLabel: 'Info unit usaha',
-        chapter: 7,
-        hotspotPos: new THREE.Vector3(0, 3.45, -12.95),
+        chapter: 8,
+        hotspotPos: pav.localToWorld(new THREE.Vector3(0, 3.45, 2.55)),
         onClick: () => openLaundryModal()
       });
 
@@ -2042,8 +2387,8 @@
       pav.add(promoMesh);
 
       registerInteractive(promoMesh, {
-        title: cleanText(window.homepageContent?.website?.unit_usaha_deskripsi, 'Informasi unit usaha'),
-        chapter: 7,
+        title: cleanText(getBusinessEntries()[0]?.deskripsi, 'Informasi unit usaha'),
+        chapter: 8,
         onClick: () => openLaundryModal()
       });
 
@@ -2096,9 +2441,7 @@
 
         registerInteractive(box, {
           title: 'Unit usaha yayasan',
-          pinLabel: idx === 0 ? 'Info unit usaha' : null,
-          chapter: 7,
-          hotspotPos: idx === 0 ? new THREE.Vector3(wx, 2.25, -16.85) : null,
+          chapter: 8,
           onClick: () => openLaundryModal()
         });
       });
@@ -2251,13 +2594,13 @@
       registerInteractive(body, {
         title: 'Kotak Surat Yayasan',
         pinLabel: 'Klik untuk Kirim Pesan',
-        chapter: 8,
+        chapter: 9,
         hotspotPos: new THREE.Vector3(10.8, 2.38, 2.2),
         onClick: () => openMailboxModal()
       });
       registerInteractive(signBoard, {
         title: 'Plang Pesan & Konsultasi',
-        chapter: 8,
+        chapter: 9,
         onClick: () => openMailboxModal()
       });
     }
@@ -2371,7 +2714,7 @@
       // Smooth damped scroll progress
       const damp = 1 - Math.exp(-7.2 * dt);
       smoothScrollNorm += (targetScrollNorm - smoothScrollNorm) * damp;
-      const sceneT = smoothScrollNorm * 8.0;
+      const sceneT = smoothScrollNorm * 9.0;
 
       // Camera Choreography + Subtle Parallax
       const targetPose = sampleCamera(sceneT);
@@ -2407,33 +2750,24 @@
         if (walkProg <= 0.02) {
           // Scene 0: Facing viewer cheerfully waving
           childGroup.rotation.y = THREE.MathUtils.lerp(childGroup.rotation.y, 0.08, 0.12);
-          childGroup.position.y = baseFloorY + Math.sin(elapsed * 2.6) * 0.02;
-          childParts.rightArmPivot.rotation.z = 2.45 + Math.sin(elapsed * 6.5) * 0.35;
-          childParts.rightArmPivot.rotation.x = 0;
-          childParts.leftArmPivot.rotation.x = 0;
-          childParts.leftLegPivot.rotation.x = 0;
-          childParts.rightLegPivot.rotation.x = 0;
+          childGroup.position.y = baseFloorY;
+          childCharacter.setAnimation('wave');
         } else if (isWalking) {
           // Walking into the house
           childGroup.rotation.y = THREE.MathUtils.lerp(childGroup.rotation.y, Math.PI, 0.16);
-          const stride = walkProg * Math.PI * 12;
-          childGroup.position.y = baseFloorY + Math.abs(Math.sin(stride)) * 0.1;
-          childParts.leftLegPivot.rotation.x = Math.sin(stride) * 0.65;
-          childParts.rightLegPivot.rotation.x = -Math.sin(stride) * 0.65;
-          childParts.leftArmPivot.rotation.x = -Math.sin(stride) * 0.55;
-          childParts.rightArmPivot.rotation.x = Math.sin(stride) * 0.55;
-          childParts.rightArmPivot.rotation.z = 0;
+          childGroup.position.y = baseFloorY;
+          childCharacter.setAnimation('walk');
         } else {
           // Inside foyer beside Papan Profil welcoming viewer
           childGroup.rotation.y = THREE.MathUtils.lerp(childGroup.rotation.y, 0.45, 0.1);
-          childGroup.position.y = 0.24 + Math.sin(elapsed * 2.4) * 0.015;
-          childParts.leftLegPivot.rotation.x = 0;
-          childParts.rightLegPivot.rotation.x = 0;
-          childParts.rightArmPivot.rotation.z = 2.25 + Math.sin(elapsed * 5.0) * 0.22;
-          childParts.rightArmPivot.rotation.x = 0;
-          childParts.leftArmPivot.rotation.x = 0;
+          childGroup.position.y = 0.24;
+          childCharacter.setAnimation('wave');
         }
+        childCharacter.update(dt);
       }
+
+      dormitoryCharacters.forEach((character) => character.update(dt));
+      laundryCharacters.forEach((character) => character.update(dt));
 
       // 3. Scene 4: Gently Rotating & Floating Diorama Miniatures
       dioramaModels.forEach((d) => {
@@ -2446,7 +2780,7 @@
         orb.position.y = orb.userData.baseY + Math.sin(elapsed * 1.4 + orb.userData.phase) * 0.16;
       });
 
-      // 5. Scene 7: Laundry QU Spinning Drums & Soap Bubbles
+      // 5. Scene 8: Laundry QU Spinning Drums & Soap Bubbles
       washingDrums.forEach((dr) => { dr.rotation.z -= dt * dr.userData.speed; });
       soapBubbles.forEach((b) => {
         b.position.y += dt * b.userData.speed;
@@ -2454,12 +2788,12 @@
         if (b.position.y > 3.7) b.position.y = 0.7;
       });
 
-      // 6. Scene 8: Interactive 3D Kotak Surat & Envelope Flight
+      // 6. Scene 9: Interactive 3D Kotak Surat & Envelope Flight
       if (mailboxLidPivot && mailboxFlagPivot && envelopeMesh) {
-        const atScene8 = sceneT > 7.55;
+        const atScene9 = sceneT > 8.55;
         if (mailboxAnim.state === 'idle') {
-          const targetLid = atScene8 ? Math.PI * 0.56 : 0;
-          const targetFlag = atScene8 ? 0 : -Math.PI / 2;
+          const targetLid = atScene9 ? Math.PI * 0.56 : 0;
+          const targetFlag = atScene9 ? 0 : -Math.PI / 2;
           mailboxLidPivot.rotation.x += (targetLid - mailboxLidPivot.rotation.x) * 0.08;
           mailboxFlagPivot.rotation.x += (targetFlag - mailboxFlagPivot.rotation.x) * 0.09;
           envelopeMesh.visible = true;
@@ -2557,16 +2891,16 @@
       const fill = document.getElementById('rail-fill');
       if (fill) fill.style.height = `${(targetScrollNorm * 100).toFixed(1)}%`;
 
-      const nearest = Math.round(targetScrollNorm * 8);
+      const nearest = Math.round(targetScrollNorm * 9);
       if (nearest !== activeChapter) {
         updateChapterHUD(nearest);
       }
     }
 
     function updateChapterHUD(idx) {
-      activeChapter = Math.max(0, Math.min(8, idx));
+      activeChapter = Math.max(0, Math.min(9, idx));
 
-      document.getElementById('hud-bab-badge').textContent = `0${activeChapter + 1}/09`;
+      document.getElementById('hud-bab-badge').textContent = `${String(activeChapter + 1).padStart(2, '0')}/10`;
       document.getElementById('hud-bab-title').textContent = CHAPTERS[activeChapter].title;
 
       // Show Hero Bottom Dock ONLY in Bab 01
@@ -2591,13 +2925,13 @@
       });
 
       document.getElementById('btn-prev').disabled = activeChapter === 0;
-      document.getElementById('btn-next').disabled = activeChapter === 8;
+      document.getElementById('btn-next').disabled = activeChapter === 9;
     }
 
     function scrollToScene(idx) {
-      const targetIdx = Math.max(0, Math.min(8, idx));
+      const targetIdx = Math.max(0, Math.min(9, idx));
       const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      window.scrollTo({ top: (targetIdx / 8) * maxScroll, behavior: 'smooth' });
+      window.scrollTo({ top: (targetIdx / 9) * maxScroll, behavior: 'smooth' });
     }
 
     function stepScene(delta) {
@@ -2630,6 +2964,142 @@
       const m = document.getElementById('detail-modal');
       m.classList.add('hidden');
       m.classList.remove('flex');
+    }
+
+    function drawInventoryBoard() {
+      if (!inventoryBoardCanvas || !inventoryBoardTexture) return;
+
+      const ctx = inventoryBoardCanvas.getContext('2d');
+      if (!ctx) {
+        console.error('Browser tidak dapat menggambar papan inventaris 3D.');
+        return;
+      }
+
+      ctx.clearRect(0, 0, inventoryBoardCanvas.width, inventoryBoardCanvas.height);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, 1024, 720);
+      ctx.fillStyle = '#166534';
+      ctx.fillRect(0, 0, 1024, 130);
+      ctx.strokeStyle = '#d4a843';
+      ctx.lineWidth = 12;
+      ctx.strokeRect(12, 12, 1000, 696);
+      ctx.fillStyle = '#fef08a';
+      ctx.textAlign = 'center';
+      ctx.font = '800 48px Arial, sans-serif';
+      ctx.fillText('INVENTARIS ASRAMA', 512, 82);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 32px Arial, sans-serif';
+      ctx.fillText('Ringkasan kondisi barang', 56, 184);
+
+      if (inventoryDataStatus === 'loading') {
+        ctx.fillStyle = '#475569';
+        ctx.font = '600 30px Arial, sans-serif';
+        ctx.fillText('Memuat data inventaris...', 56, 260);
+      } else if (inventoryDataStatus === 'error') {
+        ctx.fillStyle = '#b91c1c';
+        ctx.font = '600 28px Arial, sans-serif';
+        ctx.fillText('Data tidak dapat dimuat. Coba kembali nanti.', 56, 260, 900);
+      } else if (inventoryItems.length === 0) {
+        ctx.fillStyle = '#475569';
+        ctx.font = '600 30px Arial, sans-serif';
+        ctx.fillText('Belum ada data inventaris.', 56, 260);
+      } else {
+        const totals = { 'Baik': 0, 'Perlu Perbaikan': 0, 'Rusak': 0 };
+        inventoryItems.forEach((item) => {
+          if (Object.prototype.hasOwnProperty.call(totals, item.kondisi)) {
+            totals[item.kondisi] += Number(item.jumlah) || 0;
+          }
+        });
+
+        const statusRows = [
+          { label: 'Baik', color: '#16a34a' },
+          { label: 'Perlu Perbaikan', color: '#d97706' },
+          { label: 'Rusak', color: '#dc2626' }
+        ];
+        statusRows.forEach((status, index) => {
+          const x = 56 + index * 310;
+          ctx.fillStyle = status.color;
+          ctx.fillRect(x, 220, 280, 82);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '700 22px Arial, sans-serif';
+          ctx.fillText(status.label, x + 18, 250, 245);
+          ctx.font = '800 30px Arial, sans-serif';
+          ctx.fillText(String(totals[status.label]), x + 18, 284);
+        });
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '700 28px Arial, sans-serif';
+        ctx.fillText(`Daftar barang (${inventoryItems.length})`, 56, 366);
+        ctx.font = '600 23px Arial, sans-serif';
+        inventoryItems.slice(0, 4).forEach((item, index) => {
+          const label = `${String(item.nama_barang || 'Barang').slice(0, 32)} · ${Number(item.jumlah) || 0} · ${item.kondisi || '—'}`;
+          ctx.fillStyle = item.kondisi === 'Rusak' ? '#b91c1c' : item.kondisi === 'Perlu Perbaikan' ? '#92400e' : '#166534';
+          ctx.fillText(label, 68, 420 + index * 54, 885);
+        });
+        if (inventoryItems.length > 4) {
+          ctx.fillStyle = '#475569';
+          ctx.font = '600 20px Arial, sans-serif';
+          ctx.fillText(`+ ${inventoryItems.length - 4} barang lainnya`, 68, 648);
+        }
+      }
+
+      ctx.fillStyle = '#475569';
+      ctx.textAlign = 'center';
+      ctx.font = '700 22px Arial, sans-serif';
+      ctx.fillText('KLIK PAPAN UNTUK DETAIL', 512, 678);
+      inventoryBoardTexture.needsUpdate = true;
+    }
+
+    function startInventoryDataSubscription() {
+      import('./inventory-public.js')
+        .then(({ subscribePublicInventory }) => {
+          subscribePublicInventory((items) => {
+            inventoryItems = items;
+            inventoryDataStatus = 'ready';
+            drawInventoryBoard();
+          }, (error) => {
+            console.error('Gagal memuat data publik inventaris:', error);
+            inventoryDataStatus = 'error';
+            drawInventoryBoard();
+          });
+        })
+        .catch((error) => {
+          console.error('Gagal memulai pemantauan inventaris publik:', error);
+          inventoryDataStatus = 'error';
+          drawInventoryBoard();
+        });
+    }
+
+    function openInventoryModal() {
+      let body;
+      if (inventoryDataStatus === 'loading') {
+        body = '<p>Data inventaris sedang dimuat. Silakan coba kembali sebentar lagi.</p>';
+      } else if (inventoryDataStatus === 'error') {
+        body = '<p class="text-red-700">Data inventaris belum dapat dimuat. Silakan coba kembali nanti.</p>';
+      } else if (inventoryItems.length === 0) {
+        body = '<p>Belum ada data inventaris yang ditampilkan.</p>';
+      } else {
+        const statusStyles = {
+          'Baik': 'bg-emerald-100 text-emerald-800',
+          'Perlu Perbaikan': 'bg-amber-100 text-amber-800',
+          'Rusak': 'bg-red-100 text-red-800'
+        };
+        const rows = inventoryItems.map((item) => {
+          return `
+            <article class="rounded-2xl border border-slate-200 bg-white p-4">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h4 class="font-bold text-slate-900">${escapeHTML(cleanText(item.nama_barang))}</h4>
+                  <p class="mt-1 text-slate-600">${escapeHTML(cleanText(item.lokasi))} · Jumlah ${escapeHTML(item.jumlah)}</p>
+                </div>
+                <span class="rounded-full px-3 py-1 text-xs font-bold ${statusStyles[item.kondisi] || 'bg-slate-100 text-slate-700'}">${escapeHTML(cleanText(item.kondisi))}</span>
+              </div>
+            </article>`;
+        }).join('');
+        body = `<div class="space-y-3">${rows}</div><p class="text-xs text-slate-500">Informasi ini hanya memuat kondisi inventaris yang dipublikasikan.</p>`;
+      }
+      showDetailModal('Inventaris Asrama', 'Kondisi Inventaris Terkini', body);
     }
 
     // Bab 01 & 02: Profil & Struktur Lengkap
@@ -2736,20 +3206,24 @@
 
     // Bab 08: Modal Detail Unit Usaha Laundry QU
     function openLaundryModal() {
-      const { website = {} } = window.homepageContent || {};
-      const businessName = cleanText(website.unit_usaha_nama);
-      const businessDescription = cleanText(website.unit_usaha_deskripsi);
-      const businessUrl = validHttpsUrl(website.unit_usaha_url);
-      const businessPhone = cleanText(website.unit_usaha_telepon);
-      const contactLink = whatsappUrl(website.unit_usaha_telepon, `Assalamu'alaikum, saya ingin bertanya tentang ${businessName}.`);
-      const body = `
-        <h4 class="font-display font-extrabold">${escapeHTML(businessName)}</h4>
-        <p>${escapeHTML(businessDescription)}</p>
-        <p>Telepon / WhatsApp: ${escapeHTML(businessPhone)}</p>
-        ${businessUrl ? `<a href="${escapeHTML(businessUrl)}" target="_blank" rel="noopener noreferrer" class="text-sky-700 underline">Kunjungi situs unit usaha</a>` : ''}
-        ${contactLink ? `<a href="${escapeHTML(contactLink)}" target="_blank" rel="noopener noreferrer" class="block mt-3 py-3 px-4 rounded-xl text-xs font-extrabold text-white bg-emerald-600 text-center shadow">Hubungi melalui WhatsApp</a>` : ''}
-      `;
-      showDetailModal('Unit Usaha', businessName, body);
+      const businesses = getBusinessEntries();
+      const body = businesses.length
+        ? businesses.map((business) => {
+          const businessName = cleanText(business.nama);
+          const contactLink = whatsappUrl(business.telepon, `Assalamu'alaikum, saya ingin bertanya tentang ${businessName}.`);
+          const businessUrl = validHttpsUrl(business.url);
+          return `
+            <article class="mb-5 rounded-xl border border-slate-200 p-4">
+              <h4 class="font-display font-extrabold">${escapeHTML(businessName)}</h4>
+              <p>${escapeHTML(cleanText(business.deskripsi))}</p>
+              <p>Telepon / WhatsApp: ${escapeHTML(cleanText(business.telepon))}</p>
+              ${businessUrl ? `<a href="${escapeHTML(businessUrl)}" target="_blank" rel="noopener noreferrer" class="text-sky-700 underline">Kunjungi situs unit usaha</a>` : ''}
+              ${contactLink ? `<a href="${escapeHTML(contactLink)}" target="_blank" rel="noopener noreferrer" class="block mt-3 py-3 px-4 rounded-xl text-xs font-extrabold text-white bg-emerald-600 text-center shadow">Hubungi melalui WhatsApp</a>` : ''}
+            </article>
+          `;
+        }).join('')
+        : `<p>${escapeHTML(DATA_UNAVAILABLE)}</p>`;
+      showDetailModal('Unit Usaha', 'Informasi unit usaha yayasan', body);
     }
 
     function openDonationModal() {
@@ -2846,7 +3320,7 @@
         const item = document.createElement('div');
         item.className = 'rail-item relative flex items-center';
         item.innerHTML = `
-          <span class="rail-tip absolute right-6 whitespace-nowrap px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-900/90 text-lime-200 border border-white/15 shadow-lg">0${ch.id + 1}. ${ch.short}</span>
+          <span class="rail-tip absolute right-6 whitespace-nowrap px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-900/90 text-lime-200 border border-white/15 shadow-lg">${String(ch.id + 1).padStart(2, '0')}. ${ch.short}</span>
           <button data-rail="${ch.id}" onclick="scrollToScene(${ch.id})" aria-label="${ch.title}" class="rail-dot ${ch.id === 0 ? 'w-3 h-3 bg-yellow-300 scale-125 shadow-[0_0_10px_#facc15]' : 'w-2.5 h-2.5 bg-white/35 hover:bg-lime-300'} rounded-full transition-all cursor-pointer"></button>
         `;
         box.appendChild(item);
@@ -2855,9 +3329,12 @@
 
     window.onload = async function () {
       let dataLoadError = null;
+      let partialDataError = false;
       try {
         if (!window.homepageDataReady) throw new Error('Homepage data loader did not initialize.');
-        applyHomepageData(await window.homepageDataReady || {});
+        const data = await window.homepageDataReady || {};
+        applyHomepageData(data);
+        partialDataError = Object.values(data.loadErrors || {}).some(Boolean);
       } catch (error) {
         dataLoadError = error;
         console.error('Gagal memuat konten beranda dari Firebase:', error);
@@ -2868,6 +3345,8 @@
       initThreeWorld();
       if (dataLoadError) {
         showToast('Gagal memuat data', 'Konten publik belum dapat dimuat dari Firebase. Periksa koneksi atau konfigurasi layanan.');
+      } else if (partialDataError) {
+        showToast('Sebagian data belum tersedia', 'Beberapa bagian konten gagal dimuat dari Firebase. Bagian lain tetap dapat digunakan.');
       }
 
       document.getElementById('mobile-menu-btn').addEventListener('click', () => toggleMobileDrawer());

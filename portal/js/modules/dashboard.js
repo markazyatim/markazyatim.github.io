@@ -14,7 +14,7 @@ import {
     where
 } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 import { tampilkanNotifikasi } from "../utils/ui.js";
-import { pasangImporEkspor } from "../utils/data-transfer.js";
+import { pasangImporEkspor } from "../utils/data-transfer.js?v=20261128-1";
 
 const WIDGETS = [
     { id: "executive", title: "Statistik Eksekutif", description: "Total anak asuh, pegawai aktif, dan asrama binaan.", pages: ["anak", "sdm"] },
@@ -682,6 +682,7 @@ function renderDataEntryPanel(root, forms, employee) {
         numberFields: ["amount", "threshold"],
         dateFields: ["date"],
         fileName: "data-widget-dasbor",
+        label: "Data widget dasbor",
         queryBuilder: () => {
             const constraints = [where("type", "==", select.value)];
             if (select.value === "savings" && employee?.nama && !employeeIsSuperAdmin(employee)) {
