@@ -3,9 +3,10 @@
 import { auth, db } from '../config/firebase.js';
 import { collection, addDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 import { escapeHtml, tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js';
-import { pasangImporEkspor } from '../utils/data-transfer.js';
+import { pasangImporEkspor } from '../utils/data-transfer.js?v=20261128-1';
+import { getSelectedChildRadio, loadChildPickerContext, renderChildRadioPicker } from '../utils/child-picker.js?v=20261129-1';
 
-export function initAsrama() {
+export async function initAsrama() {
     console.log("Modul Asrama Dimuat");
 
     const viewAsrama = document.getElementById("view-asrama");
@@ -18,10 +19,7 @@ export function initAsrama() {
                 <form id="form-jurnal-adab" style="margin-top: 15px;">
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
                         <div class="form-group">
-                            <label>Nama Santri</label>
-                            <select id="input-nama-santri-asrama" required>
-                                <option value="">-- Pilih Anak --</option>
-                            </select>
+                            <fieldset id="input-nama-santri-asrama" class="form-group child-radio-picker"></fieldset>
                         </div>
                         <div class="form-group">
                             <label>Jenis Catatan</label>
@@ -50,30 +48,34 @@ export function initAsrama() {
         `;
     }
     pasangImporEkspor({
-        root: viewAsrama,
+        root: document.getElementById("tabel-jurnal").closest(".card"),
+        beforeSelector: ".table",
         collectionName: "jurnal_asrama",
-        fields: ["nama_santri", "jenis", "deskripsi", "tanggal"],
+        fields: ["anak_uid", "nama_santri", "jenis", "deskripsi", "tanggal"],
         required: ["nama_santri", "jenis", "deskripsi", "tanggal"],
         fileName: "jurnal-asrama"
     });
 
-    // 1. ISI DROPDOWN NAMA SANTRI
+    // 1. ISI PILIHAN RADIO NAMA SANTRI
     const dropdownSantri = document.getElementById("input-nama-santri-asrama");
+    let childPickerContext = null;
+    try {
+        childPickerContext = await loadChildPickerContext();
+    } catch (error) {
+        console.error("Gagal memuat penugasan pegawai untuk daftar anak:", error);
+        dropdownSantri.innerHTML = `<legend>Nama anak</legend><p class="child-radio-empty">Gagal memuat penugasan. Muat ulang halaman atau hubungi Super Admin.</p>`;
+        tampilkanNotifikasi("Gagal memuat profil penugasan untuk daftar anak.", "error");
+    }
     onSnapshot(collection(db, "anak"), (snapshot) => {
-        dropdownSantri.innerHTML = `<option value="">-- Pilih Anak --</option>`;
-        if (snapshot.empty) {
-            dropdownSantri.insertAdjacentHTML("beforeend", `<option value="" disabled>Belum ada data</option>`);
-            return;
-        }
-        snapshot.forEach(doc => {
-            const opt = document.createElement("option");
-            opt.value = doc.data().nama;
-            opt.textContent = doc.data().nama;
-            dropdownSantri.appendChild(opt);
+        if (!childPickerContext) return;
+        const children = snapshot.docs.map((childDoc) => ({ id: childDoc.id, data: childDoc.data() }));
+        renderChildRadioPicker(dropdownSantri, children, childPickerContext, {
+            groupName: "asrama-anak-radio",
+            legend: "Nama santri"
         });
     }, (error) => {
         console.error(error);
-        dropdownSantri.innerHTML = `<option value="">Gagal memuat daftar anak</option>`;
+        dropdownSantri.innerHTML = `<legend>Nama anak</legend><p class="child-radio-empty">Gagal memuat daftar anak.</p>`;
         tampilkanNotifikasi("Gagal memuat data anak untuk jurnal asrama.", "error");
     });
 
@@ -84,8 +86,11 @@ export function initAsrama() {
         setTombolLoading("btn-simpan-adab", true, "Menyimpan...");
 
         try {
+            const selectedChild = getSelectedChildRadio(dropdownSantri);
+            if (!selectedChild) throw new Error("Pilih nama santri terlebih dahulu.");
             await addDoc(collection(db, "jurnal_asrama"), {
-                nama_santri: document.getElementById("input-nama-santri-asrama").value,
+                anak_uid: selectedChild.childId,
+                nama_santri: selectedChild.name,
                 jenis: document.getElementById("input-jenis-adab").value,
                 deskripsi: document.getElementById("input-deskripsi-adab").value,
                 created_by: auth.currentUser.uid,

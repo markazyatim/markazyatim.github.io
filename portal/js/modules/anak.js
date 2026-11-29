@@ -10,8 +10,10 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-auth.js";
 import { deleteApp } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-app.js";
 import { tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js';
-import { pasangImporEkspor } from '../utils/data-transfer.js';
+import { pasangImporEkspor } from '../utils/data-transfer.js?v=20261128-1';
 import { uploadImageToCloudinary } from '../config/cloud.js';
+import { getSelectedChildRadio, renderChildRadioPicker } from '../utils/child-picker.js?v=20261129-1';
+import { updatePublicStatisticsFromChildren } from '../utils/public-statistics.js?v=20261129-1';
 
 const FIELD_LABELS = {
     nama: "Nama Anak",
@@ -46,6 +48,10 @@ export async function initAnak() {
     const currentProfile = auth.currentUser
         ? await getDoc(doc(db, "pegawai", auth.currentUser.uid))
         : null;
+    const childPickerContext = {
+        uid: auth.currentUser?.uid || "",
+        employee: currentProfile?.exists() ? currentProfile.data() : {}
+    };
     const canProvisionChildAccounts = currentProfile?.exists()
         && (currentProfile.data().role === "Super Admin"
             || currentProfile.data().roles?.includes("Super Admin"));
@@ -60,7 +66,8 @@ export async function initAnak() {
         numberFields: ["anak_ke", "jumlah_saudara"],
         dateFields: ["tanggal_lahir", "tanggal_masuk"],
         fieldLabels: FIELD_LABELS,
-        fileName: "buku-induk-anak"
+        fileName: "buku-induk-anak",
+        label: "Buku induk anak"
     });
 
     if (!document.getElementById("form-tambah-anak-container")) {
@@ -126,7 +133,7 @@ export async function initAnak() {
             <section class="card mt-20 child-achievement-admin">
                 <h3>Catat prestasi anak</h3>
                 <form id="form-prestasi-anak" class="child-record-grid">
-                    <div class="form-group"><label for="prestasi-anak-select">Anak</label><select id="prestasi-anak-select" required><option value="">Memuat daftar anak...</option></select></div>
+                    <fieldset id="prestasi-anak-select" class="form-group child-radio-picker"></fieldset>
                     <div class="form-group"><label for="prestasi-tanggal">Tanggal</label><input id="prestasi-tanggal" type="date" required></div>
                     <div class="form-group"><label for="prestasi-judul">Prestasi</label><input id="prestasi-judul" maxlength="160" required></div>
                     <div class="form-group"><label for="prestasi-deskripsi">Keterangan</label><textarea id="prestasi-deskripsi" maxlength="2000" rows="2"></textarea></div>
@@ -142,14 +149,15 @@ export async function initAnak() {
         required: ["anak_uid", "nama", "judul", "tanggal"],
         dateFields: ["tanggal"],
         serverTimestampFields: ["created_at"],
-        fileName: "prestasi-anak"
+        fileName: "prestasi-anak",
+        label: "Prestasi anak"
     });
     if (!viewAnak.querySelector("[data-child-import-note]")) {
         const importNote = document.createElement("p");
         importNote.dataset.childImportNote = "";
         importNote.className = "text-muted";
         importNote.textContent = "Impor buku induk hanya menambahkan data. Gunakan Anak Baru untuk membuat akun login Portal Anak dan menautkannya dengan data anak.";
-        viewAnak.querySelector('[data-transfer="anak"]')?.after(importNote);
+        viewAnak.querySelector("[data-transfer-group]")?.after(importNote);
     }
 
     const btnTambah = viewAnak.querySelector('.btn-primary');
@@ -215,14 +223,17 @@ export async function initAnak() {
     };
     achievementForm.onsubmit = async (event) => {
         event.preventDefault();
-        const selected = achievementChildSelect.selectedOptions[0];
-        if (!selected?.value) return;
+        const selected = getSelectedChildRadio(achievementChildSelect);
+        if (!selected) {
+            tampilkanNotifikasi("Pilih anak untuk dicatat prestasinya.", "error");
+            return;
+        }
         const button = achievementForm.querySelector("button[type='submit']");
         button.disabled = true;
         try {
             await addDoc(collection(db, "prestasi_anak"), {
-                anak_uid: selected.value,
-                nama: selected.dataset.name,
+                anak_uid: selected.childId,
+                nama: selected.name,
                 judul: document.getElementById("prestasi-judul").value.trim(),
                 deskripsi: document.getElementById("prestasi-deskripsi").value.trim(),
                 tanggal: document.getElementById("prestasi-tanggal").value,
@@ -241,11 +252,17 @@ export async function initAnak() {
 
     // TAMPILKAN DATA ANAK SECARA REALTIME
     const anakRef = collection(db, "anak");
-    unsubscribeChildrenSnapshot = onSnapshot(anakRef, (snapshot) => {
+    unsubscribeChildrenSnapshot = onSnapshot(anakRef, { includeMetadataChanges: true }, (snapshot) => {
+        updatePublicStatisticsFromChildren(snapshot).catch((error) => {
+            console.error("Gagal memperbarui statistik publik dari Buku Induk:", error);
+            tampilkanNotifikasi("Statistik publik gagal diperbarui dari Buku Induk.", "error");
+        });
         tabelAnak.innerHTML = ""; 
-        achievementChildSelect.innerHTML = `<option value="">Pilih anak</option>${snapshot.docs.map((childDoc) =>
-            `<option value="${escapeHtml(childDoc.id)}" data-name="${escapeHtml(childDoc.data().nama)}">${escapeHtml(childDoc.data().nama)}</option>`
-        ).join("")}`;
+        const children = snapshot.docs.map((childDoc) => ({ id: childDoc.id, data: childDoc.data() }));
+        renderChildRadioPicker(achievementChildSelect, children, childPickerContext, {
+            groupName: "prestasi-anak-radio",
+            legend: "Nama anak"
+        });
 
         if (snapshot.empty) {
             tabelAnak.innerHTML = `<tr><td colspan="20" class="text-center text-muted">Belum ada data</td></tr>`;

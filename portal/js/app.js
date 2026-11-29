@@ -3,16 +3,17 @@
 import { prosesLogin, prosesLogoutFirebase, pantauSesiLogin, kirimLinkResetPassword } from './auth/login.js';
 
 // Impor fungsi inisialisasi dari masing-masing modul
-import { initDashboard } from './modules/dashboard.js';
-import { initSDM } from './modules/sdm.js';
-import { initAnak } from './modules/anak.js';
-import { initKeuangan } from './modules/keuangan.js';
-import { initTahfidz } from './modules/tahfidz.js';
-import { initAsrama } from './modules/asrama.js';
+import { initDashboard } from './modules/dashboard.js?v=20261128-1';
+import { initSDM } from './modules/sdm.js?v=20261129-2';
+import { initAnak } from './modules/anak.js?v=20261129-2';
+import { initKeuangan } from './modules/keuangan.js?v=20261129-2';
+import { initTahfidz } from './modules/tahfidz.js?v=20261129-1';
+import { initAsrama } from './modules/asrama.js?v=20261129-1';
+import { initInventaris } from './modules/inventaris.js?v=20261129-1';
 import { initMikro } from './modules/mikro.js';
 import { initPortalAnak } from './modules/portal-anak.js';
 import { initPresensi } from './modules/presensi.js';
-import { initPengaturan } from './modules/pengaturan.js';
+import { initPengaturan } from './modules/pengaturan.js?v=20261130-2';
 import { initProfilPegawai } from './modules/profil-pegawai.js';
 import { initEmailInternal } from './modules/email.js';
 import { tampilkanNotifikasi } from './utils/ui.js';
@@ -116,14 +117,30 @@ document.addEventListener("DOMContentLoaded", () => {
                         tampilkanNotifikasi("Gagal memuat buku induk anak.", "error");
                     });
                 }
-                if (hasPageAccess("keuangan")) initKeuangan();
+                if (hasPageAccess("keuangan")) {
+                    initKeuangan().catch((error) => {
+                        console.error(error);
+                        tampilkanNotifikasi("Gagal memuat modul keuangan.", "error");
+                    });
+                }
                 if (hasPageAccess("tahfidz")) {
                     initTahfidz().catch((error) => {
                         console.error(error);
                         tampilkanNotifikasi("Gagal memuat modul tahfidz.", "error");
                     });
                 }
-                if (hasPageAccess("asrama")) initAsrama();
+                if (hasPageAccess("asrama")) {
+                    initAsrama().catch((error) => {
+                        console.error(error);
+                        tampilkanNotifikasi("Gagal memuat modul asrama.", "error");
+                    });
+                }
+                if (hasPageAccess("inventaris")) {
+                    initInventaris().catch((error) => {
+                        console.error(error);
+                        tampilkanNotifikasi("Gagal memuat modul inventaris.", "error");
+                    });
+                }
                 if (hasPageAccess("pengaturan") || hasPageAccess("konten-publik")) {
                     initPengaturan().catch((error) => {
                         console.error(error);

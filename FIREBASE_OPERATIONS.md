@@ -4,7 +4,7 @@ Dokumen ini mencakup akses data, pemulihan akun, audit, dan backup untuk proyek 
 
 ## 1. Firestore Security Rules dan indeks
 
-Rules berada di `firestore.rules`; indeks email berada di `firestore.indexes.json`. Portal dan website publik menggunakan Firebase Authentication dan Firestore langsung; source website tidak memakai Cloud Functions.
+Rules berada di `firestore.rules`; indeks email berada di `firestore.indexes.json`. Portal dan website publik menggunakan Firebase Authentication dan Firestore. Statistik publik dihitung oleh sesi Super Admin di browser, lalu disimpan sebagai angka agregat terpisah; koleksi anak dan donasi tetap tertutup bagi publik.
 
 Sebelum menerapkan pada produksi:
 
@@ -19,7 +19,17 @@ Sebelum menerapkan pada produksi:
 
 `firebase.json` menunjuk file Rules dan indeks. Jangan mengganti Rules produksi sebelum setidaknya satu akun admin dapat login dan pengujian akses lulus.
 
-Source website ini tidak lagi mengandung Cloud Functions. Jika fungsi lama sudah pernah di-deploy, menghapus source lokal tidak menghapus deployment di Firebase. Periksa dengan `firebase functions:list --project newmarkaz`, lalu hapus fungsi lama yang tidak dipakai dari Firebase Console → Functions atau dengan `firebase functions:delete NAMA_FUNGSI --region us-central1 --project newmarkaz`. Periksa nama dan region sebelum menghapus karena penghapusan bersifat permanen.
+### Statistik publik
+
+Portal menggunakan snapshot Buku Induk dan Keuangan yang memang sudah dibuka setelah Super Admin login; tidak menambah listener atau query sumber baru. Perubahan data menghitung ulang lalu menyimpan angka ke `statistik_publik/website`; website publik hanya membaca ringkasan ini. Firestore Rules menolak akses publik ke koleksi sumber dan membatasi penulisan ringkasan ke Super Admin.
+
+- **Anak Asuh** menghitung semua dokumen pada `anak`; skema saat ini tidak memiliki field status keaktifan terpisah.
+- **Asrama Binaan** menghitung nilai `asrama` unik yang tidak kosong pada dokumen `anak` (perbedaan huruf besar/kecil dan spasi diabaikan).
+- **Donatur Aktif** menghitung identitas unik dari nomor WhatsApp, atau nama jika nomor tidak ada, dengan donasi berstatus `Disetujui` dalam 90 hari terakhir.
+
+Jumlah anak mencakup semua dokumen Buku Induk karena skema saat ini tidak memiliki field status keaktifan terpisah. Jumlah asrama menghitung nilai `asrama` unik yang tidak kosong (perbedaan huruf besar/kecil dan spasi diabaikan). Donatur aktif berarti identitas unik dari nomor WhatsApp, atau nama jika nomor kosong, dengan donasi berstatus `Disetujui` dalam 90 hari terakhir.
+
+Hitungan donatur diperiksa ulang setiap enam jam selama sesi Super Admin aktif agar angka yang melewati batas 90 hari ikut diperbarui. Tanpa Cloud Functions atau server berbayar, tidak ada proses yang berjalan saat semua admin logout; ringkasan akan tersinkron kembali ketika Super Admin login. Tidak ada akses publik ke data pribadi untuk menghitung angka.
 
 Email menggunakan koleksi `internal_mail` untuk pesan, `pegawai_email` untuk direktori pegawai, dan `anak_kontak` untuk direktori kontak anak yang hanya menyimpan nama serta UID tautan, bukan alamat email login. `anak_email` adalah data lama yang hanya dapat dibaca Super Admin. Pegawai dapat berkirim pesan dua arah dengan pegawai lain dan mengirim pesan satu arah kepada anak; anak hanya dapat berkirim pesan dua arah dengan anak lain. Firestore Rules menolak pesan dari anak kepada pegawai. Query kotak masuk dan pesan terkirim membutuhkan indeks gabungan yang sudah dicantumkan di `firestore.indexes.json`.
 
@@ -29,13 +39,15 @@ Dasbor pegawai memiliki widget yang dipilih Super Admin berdasarkan jabatan mela
 
 Log Aktivitas Kritis belum mencatat aktivitas otomatis. Firestore Rules menutup penulisan `audit_logs`; membuat audit yang dapat dipercaya memerlukan pencatatan terpusat di server, sehingga widget tidak mengaku sebagai catatan audit yang lengkap. Terapkan Rules dan indeks terbaru sebelum memakai widget atau formulir data dasbor. Pengaturan widget hanya dapat diubah Super Admin dan tidak dapat memberikan hak data melebihi hak akses menu suatu jabatan.
 
-Website publik membaca dokumen konten yang memang disediakan untuk umum dari Firestore. Dokumen berita dan program hanya dapat dibaca publik jika `dipublikasikan` bernilai `true`. Rules membatasi pengubahan konten ke Super Admin. Pemakaian Firestore tetap tunduk pada kuota gratis; cek Firebase Console jika jumlah baca/tulis meningkat.
+Website publik membaca dokumen konten yang memang disediakan untuk umum dari Firestore. Dokumen berita dan program hanya dapat dibaca publik jika `dipublikasikan` bernilai `true`; Super Admin dapat membaca semua dokumen, termasuk draft, untuk mengelolanya dari portal. Rules membatasi pengubahan konten ke Super Admin. Pemakaian Firestore tetap tunduk pada kuota gratis; cek Firebase Console jika jumlah baca/tulis meningkat.
 
 Super Admin dapat membuat akun pegawai langsung dari portal. Akun dibuat melalui Firebase Authentication dengan password awal berupa nama lengkap (minimal 6 karakter), lalu profil dicatat di Firestore. Pegawai dapat memiliki maksimal tiga jabatan; hak akses menu dan widget pegawai tersebut merupakan gabungan jabatan. **Ketua Yayasan adalah jabatan terpisah dari Super Admin.** Akun Super Admin dan akun anak tidak ditampilkan dalam daftar pegawai. Proses pembuatan akun menggunakan sesi Authentication sementara agar sesi Super Admin tidak terganti.
 
+Profil pegawai dengan jabatan **Pengasuh** harus memiliki field `asrama` yang sesuai dengan nilai `asrama` pada Buku Induk Anak. Super Admin mengisi atau memperbaikinya melalui **SDM → Ubah jabatan**. Pilihan anak untuk Pengasuh dibatasi ke asrama tersebut; pilihan Musyrif dibatasi berdasarkan nama Musyrif pada data anak, dan jika satu pegawai memegang kedua jabatan, kedua penugasan digabungkan. Jika field `asrama` belum diisi, daftar anak untuk Pengasuh sengaja kosong sampai penugasan dilengkapi.
+
 Saat mendaftarkan anak di Buku Induk, Super Admin mengisi email, nama panggilan, dan tanggal lahir. Username portal otomatis mengikuti nama panggilan; email tetap menjadi kredensial login Firebase. Password awal mengikuti tanggal lahir `ddmmyy`, lalu anak diwajibkan mengganti password pada login pertama. Password tidak disimpan di dokumen Firestore. Firebase Authentication **Email/Password** dan email password-reset harus aktif. Jalankan Rules terbaru sebelum membuat akun anak; pembuatan akun juga menambahkan profil anak, tautan ke buku induk, serta kontak tanpa email pada `anak_kontak`.
 
-Impor data pegawai melalui JSON/Excel hanya menambahkan dokumen data pegawai; impor tersebut tidak membuat akun Authentication. Gunakan tombol **Tambah Pegawai** untuk membuat akun dan profil sekaligus.
+Impor JSON/Excel menerima file berisi 1–500 baris dan membatasi ukuran file hingga 5 MB. Di halaman yang mengelola beberapa koleksi, pilih jenis data pada dropdown sebelum mengekspor atau mengimpor. Baris yang seluruh kolom bisnisnya sama dengan data yang sudah ada atau baris lain di file akan dilewati; kolom metadata seperti waktu pembuatan tidak dipakai untuk pencocokan. Hasil impor menampilkan jumlah data baru dan duplikat yang dilewati. Impor data pegawai hanya menambahkan dokumen Firestore, tidak membuat akun Authentication; gunakan tombol **Tambah Pegawai** untuk membuat akun dan profil sekaligus.
 
 ## 2. Pemulihan password
 

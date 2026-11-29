@@ -12,16 +12,18 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-auth.js";
 import { collection, onSnapshot, deleteDoc, doc, getDoc, serverTimestamp, setDoc } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 import { escapeHtml, tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js';
-import { pasangImporEkspor } from '../utils/data-transfer.js';
+import { pasangImporEkspor } from '../utils/data-transfer.js?v=20261128-1';
 import { daftarJabatanPortal } from '../auth/rbac.js';
 import { roleCanUseInternalMail } from '../utils/mail-directory.js';
 
 let unsubscribeEmployeeSnapshot;
+let unsubscribeDormSnapshot;
 let rolePermissionsListener;
 
 export async function initSDM() {
     console.log("Modul SDM Dimuat");
     unsubscribeEmployeeSnapshot?.();
+    unsubscribeDormSnapshot?.();
     if (rolePermissionsListener) window.removeEventListener("role-permissions-updated", rolePermissionsListener);
 
     const currentUser = auth.currentUser;
@@ -34,10 +36,12 @@ export async function initSDM() {
     const tabelPegawai = document.getElementById("tabel-pegawai");
     const viewSdm = document.getElementById("view-sdm");
     pasangImporEkspor({
-        root: viewSdm,
+        root: tabelPegawai.closest(".card"),
+        beforeSelector: ".table",
         collectionName: "pegawai",
-        fields: ["nama", "email", "no_wa", "role", "roles", "nik", "tempat_lahir", "tanggal_lahir", "jenis_kelamin", "alamat", "pendidikan", "kontak_darurat", "created_at"],
+        fields: ["nama", "email", "no_wa", "role", "roles", "asrama", "nik", "tempat_lahir", "tanggal_lahir", "jenis_kelamin", "alamat", "pendidikan", "kontak_darurat", "created_at"],
         required: ["nama", "email", "role"],
+        arrayFields: ["roles"],
         fileName: "data-pegawai"
     });
     if (!viewSdm.querySelector("[data-employee-import-note]")) {
@@ -45,7 +49,7 @@ export async function initSDM() {
         importNote.dataset.employeeImportNote = "";
         importNote.className = "text-muted";
         importNote.textContent = "Impor hanya menambahkan data pegawai. Gunakan Tambah Pegawai untuk membuat akun login dan data pegawai sekaligus.";
-        viewSdm.querySelector('[data-transfer="pegawai"]')?.after(importNote);
+        viewSdm.querySelector("[data-transfer-group]")?.after(importNote);
     }
 
     // 1. BUAT FORM TAMBAH PEGAWAI (Disuntikkan ke HTML)
@@ -73,6 +77,11 @@ export async function initSDM() {
                             <legend>Jabatan (pilih maksimal 3)</legend>
                             <div id="input-roles-pegawai"></div>
                         </fieldset>
+                        <div id="input-asrama-pengasuh-wrap" class="form-group employee-asrama-field" hidden>
+                            <label for="input-asrama-pengasuh">Asrama Pengasuh</label>
+                            <input id="input-asrama-pengasuh" name="asrama" list="employee-asrama-options" maxlength="100">
+                            <small>Gunakan nama asrama yang sama dengan Buku Induk Anak.</small>
+                        </div>
                     </div>
                     <div style="margin-top: 15px; text-align: right;">
                         <button type="button" id="btn-batal-pegawai" class="btn-icon" style="margin-right: 15px; font-size: 14px;">Batal</button>
@@ -84,8 +93,19 @@ export async function initSDM() {
         // Sisipkan form setelah judul (sebelum tabel)
         viewSdm.querySelector('.flex-between').insertAdjacentHTML('afterend', formHTML);
     }
+    if (!document.getElementById("employee-asrama-options")) {
+        viewSdm.insertAdjacentHTML("beforeend", `<datalist id="employee-asrama-options"></datalist>`);
+    }
     const roleOptions = document.getElementById("input-roles-pegawai");
     const employeeRoleList = () => daftarJabatanPortal().filter((role) => role !== "Anak Asuh");
+    const newDormField = document.getElementById("input-asrama-pengasuh-wrap");
+    const newDormInput = document.getElementById("input-asrama-pengasuh");
+    const updateNewDormRequirement = () => {
+        const selected = [...roleOptions.querySelectorAll("input:checked")].map((input) => input.value);
+        const requiresDorm = selected.includes("Pengasuh");
+        newDormField.hidden = !requiresDorm;
+        newDormInput.required = requiresDorm;
+    };
     const populateRoles = () => {
         const selectedRoles = [...roleOptions.querySelectorAll("input:checked")].map((input) => input.value);
         roleOptions.replaceChildren();
@@ -106,6 +126,7 @@ export async function initSDM() {
                     input.disabled = selected.includes("Super Admin") && input.value !== "Super Admin"
                         || input.value === "Super Admin" && selected.some((item) => item !== "Super Admin");
                 });
+                updateNewDormRequirement();
             });
             roleOptions.appendChild(label);
         });
@@ -114,6 +135,7 @@ export async function initSDM() {
             input.disabled = selected.includes("Super Admin") && input.value !== "Super Admin"
                 || input.value === "Super Admin" && selected.some((item) => item !== "Super Admin");
         });
+        updateNewDormRequirement();
     };
     populateRoles();
     rolePermissionsListener = populateRoles;
@@ -127,7 +149,7 @@ export async function initSDM() {
 
     btnTambah.hidden = !canManageEmployees;
     if (!canManageEmployees) {
-        const importToolbar = viewSdm.querySelector('[data-transfer="pegawai"]');
+        const importToolbar = viewSdm.querySelector("[data-transfer-group]");
         importToolbar?.querySelector(".data-import-label")?.setAttribute("hidden", "");
         importToolbar?.querySelector("[data-import]")?.setAttribute("hidden", "");
     }
@@ -153,9 +175,11 @@ export async function initSDM() {
             const noWa = document.getElementById("input-wa-pegawai").value.trim();
             const roles = [...roleOptions.querySelectorAll("input:checked")].map((input) => input.value);
             const role = roles[0];
+            const asrama = newDormInput.value.trim();
             if (!roles.length) throw new Error("Pilih setidaknya satu jabatan.");
             if (roles.length > 3) throw new Error("Satu akun dapat memegang maksimal 3 jabatan.");
             if (roles.includes("Super Admin") && roles.length > 1) throw new Error("Super Admin tidak dapat digabung dengan jabatan lain.");
+            if (roles.includes("Pengasuh") && !asrama) throw new Error("Isi asrama untuk pegawai dengan jabatan Pengasuh.");
             if (nama.length < 6) throw new Error("Nama lengkap minimal 6 karakter karena digunakan sebagai password awal.");
             if (!auth.currentUser) throw new Error("Sesi login berakhir. Silakan masuk kembali.");
             if (!canManageEmployees) throw new Error("Hanya Super Admin yang dapat menambahkan pegawai.");
@@ -173,6 +197,7 @@ export async function initSDM() {
                     no_wa: noWa,
                     role,
                     roles,
+                    ...(roles.includes("Pengasuh") ? { asrama } : {}),
                     created_at: serverTimestamp(),
                     created_by: auth.currentUser.uid,
                     profile_photo_url: "",
@@ -221,6 +246,22 @@ export async function initSDM() {
 
     // 4. LOGIKA TAMPILKAN TABEL SECARA REALTIME (onSnapshot)
     const pegawaiRef = collection(db, "pegawai");
+    if (canManageEmployees) {
+        unsubscribeDormSnapshot = onSnapshot(collection(db, "anak"), (snapshot) => {
+            const dormNames = [...new Set(snapshot.docs
+                .map((child) => String(child.data().asrama || "").trim())
+                .filter(Boolean))].sort((first, second) => first.localeCompare(second, "id"));
+            const dormOptions = document.getElementById("employee-asrama-options");
+            dormOptions.replaceChildren(...dormNames.map((name) => {
+                const option = document.createElement("option");
+                option.value = name;
+                return option;
+            }));
+        }, (error) => {
+            console.error("Gagal memuat saran asrama dari Buku Induk:", error);
+            tampilkanNotifikasi("Gagal memuat daftar asrama dari Buku Induk Anak.", "error");
+        });
+    }
     const accessSettingsPromise = getDoc(doc(db, "pengaturan", "otoritas"))
         .then((snapshot) => snapshot.exists() ? snapshot.data().roles || {} : {});
     unsubscribeEmployeeSnapshot = onSnapshot(pegawaiRef, (snapshot) => {
@@ -276,6 +317,7 @@ export async function initSDM() {
             visibleEmployeeCount += 1;
             const details = [
                 ["Email", data.email], ["Nomor WhatsApp", data.no_wa], ["NIK", data.nik],
+                ["Asrama Pengasuh", data.asrama],
                 ["Tempat lahir", data.tempat_lahir], ["Tanggal lahir", data.tanggal_lahir],
                 ["Jenis kelamin", data.jenis_kelamin], ["Alamat", data.alamat],
                 ["Pendidikan", data.pendidikan], ["Kontak darurat", data.kontak_darurat]
@@ -307,6 +349,10 @@ export async function initSDM() {
                         <summary>Ubah jabatan</summary>
                         <form data-employee-roles="${escapeHtml(id)}">
                             <div class="employee-role-edit-options">${roleCheckboxes}</div>
+                            <div class="form-group employee-asrama-field" data-employee-dorm-field hidden>
+                                <label>Asrama Pengasuh<input name="asrama" list="employee-asrama-options" value="${escapeHtml(data.asrama || "")}" maxlength="100"></label>
+                                <small>Gunakan nama asrama yang sama dengan Buku Induk Anak.</small>
+                            </div>
                             <button type="submit" class="btn-primary">Simpan Jabatan</button>
                         </form>
                     </details>
@@ -320,17 +366,35 @@ export async function initSDM() {
         }
 
         viewSdm.querySelectorAll("[data-employee-roles]").forEach((form) => {
+            const dormField = form.querySelector("[data-employee-dorm-field]");
+            const dormInput = form.querySelector("[name='asrama']");
+            const updateDormRequirement = () => {
+                const selected = [...form.querySelectorAll("input[name='role']:checked")].map((input) => input.value);
+                const requiresDorm = selected.includes("Pengasuh");
+                dormField.hidden = !requiresDorm;
+                dormInput.required = requiresDorm;
+            };
+            form.querySelectorAll("input[name='role']").forEach((input) => {
+                input.addEventListener("change", updateDormRequirement);
+            });
+            updateDormRequirement();
             form.onsubmit = async (event) => {
                 event.preventDefault();
                 const roles = [...form.querySelectorAll("input:checked")].map((input) => input.value);
+                const asrama = dormInput.value.trim();
                 if (!roles.length || roles.length > 3 || (roles.includes("Super Admin") && roles.length > 1)) {
                     tampilkanNotifikasi("Pilih 1–3 jabatan. Super Admin harus menjadi satu-satunya jabatan.", "error");
+                    return;
+                }
+                if (roles.includes("Pengasuh") && !asrama) {
+                    tampilkanNotifikasi("Isi asrama untuk pegawai dengan jabatan Pengasuh.", "error");
                     return;
                 }
                 try {
                     await setDoc(doc(db, "pegawai", form.dataset.employeeRoles), {
                         role: roles[0],
                         roles,
+                        ...(roles.includes("Pengasuh") ? { asrama } : {}),
                         updated_by: auth.currentUser.uid
                     }, { merge: true });
                     tampilkanNotifikasi("Jabatan pegawai berhasil diperbarui.", "success");

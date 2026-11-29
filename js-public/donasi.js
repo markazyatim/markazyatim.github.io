@@ -34,8 +34,28 @@ document.addEventListener("DOMContentLoaded", () => {
         const tanggal = dateInput.value;
         const peruntukan = document.getElementById("peruntukan-donasi").value;
         const fileInput = document.getElementById("bukti-donasi").files[0];
+        if (nama.length < 2 || nama.length > 120) {
+            alert("Nama donatur harus berisi 2–120 karakter.");
+            return;
+        }
+        if (!wa || wa.length > 30) {
+            alert("Nomor WhatsApp wajib diisi dan maksimal 30 karakter.");
+            return;
+        }
+        if (!Number.isSafeInteger(nominal) || nominal < 1000 || nominal > 100000000000) {
+            alert("Nominal donasi harus berupa angka antara Rp1.000 dan Rp100.000.000.000.");
+            return;
+        }
+        if (peruntukan.length > 500 || !/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) {
+            alert("Peruntukan atau tanggal donasi tidak valid.");
+            return;
+        }
         if (!fileInput) {
             alert("Harap unggah bukti transfer.");
+            return;
+        }
+        if (!["image/png", "image/jpeg"].includes(fileInput.type)) {
+            alert("Bukti transfer harus berupa gambar PNG atau JPEG.");
             return;
         }
         btnSubmit.disabled = true;

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Artikel</title>
+    <link rel="stylesheet" href="assets/css/style-public.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <a href="index.html" class="logo" data-site-setting="nama_yayasan">Belum ada data</a>
+            <ul class="nav-links">
+                <li><a href="index.html">Beranda</a></li>
+                <li><a href="program.html">Program</a></li>
+                <li><a href="berita.html">Berita</a></li>
+                <li><a href="donasi.html" class="btn btn-accent">Donasi</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <main class="section">
+        <div class="container">
+            <p id="artikel-status" class="public-empty" role="status">Memuat artikel...</p>
+            <article id="detail-artikel" class="article-detail hidden">
+                <a id="artikel-kembali" class="article-back-link" href="program.html">Kembali</a>
+                <img id="artikel-sampul" class="article-cover hidden" alt="">
+                <p id="artikel-meta" class="blog-date"></p>
+                <h1 id="artikel-judul"></h1>
+                <p id="artikel-ringkasan" class="article-summary"></p>
+                <div id="artikel-isi" class="article-body"></div>
+            </article>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <h3 data-site-setting="nama_yayasan">Belum ada data</h3>
+            <p data-site-setting="alamat">Belum ada data</p>
+            <p data-site-setting="telepon">Belum ada data</p>
+            <p>&copy; <span id="tahun-sekarang"></span> <span data-site-setting="nama_yayasan">Belum ada data</span>.</p>
+        </div>
+    </footer>
+    <script src="js-public/main.js"></script>
+    <script type="module" src="js-public/article.js"></script>
+</body>
+</html>

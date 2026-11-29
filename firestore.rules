@@ -37,10 +37,10 @@ service cloud.firestore {
 
     function defaultPages(roleName) {
       let pages = {
-        'Super Admin': ['dashboard', 'sdm', 'anak', 'keuangan', 'tahfidz', 'asrama', 'presensi', 'email', 'profil-pegawai', 'mikro', 'portal-anak', 'pengaturan', 'konten-publik'],
-        'Tata Usaha': ['dashboard', 'sdm', 'anak', 'keuangan', 'presensi', 'email', 'profil-pegawai', 'mikro'],
+        'Super Admin': ['dashboard', 'sdm', 'anak', 'keuangan', 'tahfidz', 'asrama', 'inventaris', 'presensi', 'email', 'profil-pegawai', 'mikro', 'portal-anak', 'pengaturan', 'konten-publik'],
+        'Tata Usaha': ['dashboard', 'sdm', 'anak', 'keuangan', 'inventaris', 'presensi', 'email', 'profil-pegawai', 'mikro'],
         'Bendahara': ['dashboard', 'keuangan', 'presensi', 'email', 'profil-pegawai'],
-        'Pengasuh': ['dashboard', 'anak', 'asrama', 'presensi', 'email', 'profil-pegawai', 'mikro'],
+        'Pengasuh': ['dashboard', 'anak', 'asrama', 'inventaris', 'presensi', 'email', 'profil-pegawai', 'mikro'],
         'Musyrif': ['dashboard', 'tahfidz', 'presensi', 'email', 'profil-pegawai'],
         'Security': ['dashboard', 'presensi', 'email', 'profil-pegawai', 'mikro'],
         'Anak Asuh': ['dashboard', 'portal-anak', 'email', 'profil-pegawai'],
@@ -60,6 +60,7 @@ service cloud.firestore {
       return page in ['pengaturan', 'konten-publik']
         ? roleName == 'Super Admin'
         : roleName == 'Super Admin'
+        || page == 'inventaris' && roleName in ['Tata Usaha', 'Pengasuh']
         || roleName == 'Anak Asuh' && page in ['dashboard', 'portal-anak', 'email', 'profil-pegawai']
         || (permissions.keys().hasAny([roleName])
           ? page in permissions.get(roleName, [])
@@ -80,6 +81,58 @@ service cloud.firestore {
 
     function hasPage(page) {
       return employeeExists() && employeeHasPage(request.auth.uid, page);
+    }
+
+    function validInventaris(data) {
+      return data.keys().hasOnly([
+          'nama_barang', 'kategori', 'jumlah', 'lokasi', 'kondisi', 'catatan',
+          'created_at', 'updated_at', 'created_by', 'updated_by'
+        ])
+        && data.keys().hasAll([
+          'nama_barang', 'kategori', 'jumlah', 'lokasi', 'kondisi', 'catatan',
+          'created_at', 'updated_at', 'created_by', 'updated_by'
+        ])
+        && data.nama_barang is string && data.nama_barang.size() > 0 && data.nama_barang.size() <= 100
+        && data.kategori is string && data.kategori.size() > 0 && data.kategori.size() <= 60
+        && data.jumlah is int && data.jumlah >= 1 && data.jumlah <= 10000
+        && data.lokasi is string && data.lokasi.size() > 0 && data.lokasi.size() <= 100
+        && data.kondisi in ['Baik', 'Perlu Perbaikan', 'Rusak']
+        && data.catatan is string && data.catatan.size() <= 1000
+        && data.created_at is string && data.created_at.size() <= 40
+        && data.updated_at is string && data.updated_at.size() <= 40
+        && data.created_by is string && data.updated_by == request.auth.uid;
+    }
+
+    function validInventarisPublik(data) {
+      return data.keys().hasOnly(['nama_barang', 'jumlah', 'lokasi', 'kondisi'])
+        && data.keys().hasAll(['nama_barang', 'jumlah', 'lokasi', 'kondisi'])
+        && data.nama_barang is string && data.nama_barang.size() > 0 && data.nama_barang.size() <= 100
+        && data.jumlah is int && data.jumlah >= 1 && data.jumlah <= 10000
+        && data.lokasi is string && data.lokasi.size() > 0 && data.lokasi.size() <= 100
+        && data.kondisi in ['Baik', 'Perlu Perbaikan', 'Rusak'];
+    }
+
+    function validPublicStatistics(data) {
+      return data.keys().hasOnly([
+          'anakAsuh', 'asramaBinaan', 'donaturAktif', 'donaturAktifPeriodeHari', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'anakAsuh', 'asramaBinaan', 'donaturAktif', 'donaturAktifPeriodeHari', 'updatedAt'
+        ])
+        && data.anakAsuh is int && data.anakAsuh >= 0
+        && data.asramaBinaan is int && data.asramaBinaan >= 0
+        && data.donaturAktif is int && data.donaturAktif >= 0
+        && data.donaturAktifPeriodeHari == 90
+        && data.updatedAt == request.time;
+    }
+
+    function inventoryProjectionMatches(id) {
+      let internal = getAfter(/databases/$(database)/documents/inventaris/$(id)).data;
+      let publicData = getAfter(/databases/$(database)/documents/inventaris_publik/$(id)).data;
+      return internal.nama_barang == publicData.nama_barang
+        && internal.jumlah == publicData.jumlah
+        && internal.lokasi == publicData.lokasi
+        && internal.kondisi == publicData.kondisi;
     }
 
     function validMailDirectoryEntry(uid) {
@@ -210,7 +263,7 @@ service cloud.firestore {
       allow read: if employeeExists() && (uid == request.auth.uid || hasPage('sdm'));
       allow create: if isSuperAdmin()
         && request.resource.data.keys().hasOnly([
-          'nama', 'email', 'no_wa', 'role', 'roles', 'jenis_akun', 'anak_uid', 'must_change_password',
+          'nama', 'email', 'no_wa', 'role', 'roles', 'asrama', 'jenis_akun', 'anak_uid', 'must_change_password',
           'nik', 'tempat_lahir', 'tanggal_lahir',
           'jenis_kelamin', 'alamat', 'pendidikan', 'kontak_darurat', 'created_at',
           'created_by', 'updated_by', 'profile_photo_url', 'cover_photo_url'
@@ -226,7 +279,7 @@ service cloud.firestore {
         && request.resource.data.created_by == request.auth.uid;
       allow update: if isSuperAdmin()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'nama', 'email', 'no_wa', 'role', 'roles', 'nik', 'tempat_lahir', 'tanggal_lahir',
+            'nama', 'email', 'no_wa', 'role', 'roles', 'asrama', 'nik', 'tempat_lahir', 'tanggal_lahir',
             'jenis_kelamin', 'alamat', 'pendidikan', 'kontak_darurat', 'updated_by'
           ])
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['roles'])
@@ -506,6 +559,13 @@ service cloud.firestore {
       allow write: if isSuperAdmin();
     }
 
+    match /statistik_publik/website {
+      allow read: if true;
+      allow create, update: if isSuperAdmin()
+        && validPublicStatistics(request.resource.data);
+      allow delete: if false;
+    }
+
     match /pengaturan/{id} {
       allow read, write: if isSuperAdmin();
     }
@@ -520,19 +580,53 @@ service cloud.firestore {
       allow write: if isSuperAdmin();
     }
 
+    match /rekening_yayasan/{id} {
+      allow read: if true;
+      allow write: if isSuperAdmin();
+    }
+
+    match /unit_usaha/{id} {
+      allow read: if true;
+      allow write: if isSuperAdmin();
+    }
+
     match /program/{id} {
-      allow read: if resource.data.get('dipublikasikan', false) == true;
+      allow read: if isSuperAdmin() || resource.data.get('dipublikasikan', false) == true;
       allow write: if isSuperAdmin();
     }
 
     match /berita/{id} {
-      allow read: if resource.data.get('dipublikasikan', false) == true;
+      allow read: if isSuperAdmin() || resource.data.get('dipublikasikan', false) == true;
       allow write: if isSuperAdmin();
     }
 
     match /laporan_transparansi/{id} {
       allow read: if true;
       allow write: if isSuperAdmin();
+    }
+
+    match /inventaris/{id} {
+      allow read: if hasPage('inventaris');
+      allow create: if hasPage('inventaris')
+        && validInventaris(request.resource.data)
+        && request.resource.data.created_by == request.auth.uid
+        && inventoryProjectionMatches(id);
+      allow update: if hasPage('inventaris')
+        && validInventaris(request.resource.data)
+        && request.resource.data.created_by == resource.data.created_by
+        && request.resource.data.created_at == resource.data.created_at
+        && inventoryProjectionMatches(id);
+      allow delete: if hasPage('inventaris')
+        && !existsAfter(/databases/$(database)/documents/inventaris_publik/$(id));
+    }
+
+    match /inventaris_publik/{id} {
+      allow read: if true;
+      allow create, update: if hasPage('inventaris')
+        && validInventarisPublik(request.resource.data)
+        && inventoryProjectionMatches(id);
+      allow delete: if hasPage('inventaris')
+        && !existsAfter(/databases/$(database)/documents/inventaris/$(id));
     }
 
     match /cloudinary_media/{id} {

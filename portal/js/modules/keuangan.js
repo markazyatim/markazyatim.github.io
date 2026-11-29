@@ -3,9 +3,12 @@
 import { auth, db } from '../config/firebase.js';
 import { collection, addDoc, onSnapshot, query, orderBy, updateDoc, doc, serverTimestamp, limit } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 import { tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js';
-import { pasangImporEkspor } from '../utils/data-transfer.js';
+import { pasangImporEkspor } from '../utils/data-transfer.js?v=20261128-1';
+import { getSelectedChildRadio, loadChildPickerContext, renderChildRadioPicker } from '../utils/child-picker.js?v=20261129-1';
+import { filterChildrenForEmployee, isChildScopeRestricted } from '../utils/child-scope.mjs?v=20261129-1';
+import { updatePublicStatisticsFromDonations } from '../utils/public-statistics.js?v=20261129-1';
 
-export function initKeuangan() {
+export async function initKeuangan() {
     console.log("Modul Keuangan Dimuat");
 
     const viewKeuangan = document.getElementById("view-keuangan");
@@ -77,29 +80,6 @@ export function initKeuangan() {
         // Hapus teks default bawaan HTML, lalu masukkan UI baru
         viewKeuangan.innerHTML = `<h2>Keuangan & Arus Kas</h2>` + uiHTML;
     }
-    pasangImporEkspor({
-        root: viewKeuangan,
-        collectionName: "arus_kas",
-        fields: ["jenis", "nominal", "keterangan", "kategori", "tanggal"],
-        required: ["jenis", "nominal", "keterangan", "tanggal"],
-        fileName: "arus-kas"
-    });
-    pasangImporEkspor({
-        root: viewKeuangan,
-        collectionName: "donasi_masuk",
-        fields: ["nama_donatur", "no_wa", "nominal", "peruntukan", "url_bukti", "status", "tanggal"],
-        required: ["nama_donatur", "nominal", "peruntukan", "status", "tanggal"],
-        fileName: "konfirmasi-donasi"
-    });
-    pasangImporEkspor({
-        root: viewKeuangan,
-        collectionName: "tabungan_transaksi",
-        fields: ["anak_uid", "akun_uid", "nama_anak", "jenis", "nominal", "keterangan"],
-        required: ["anak_uid", "akun_uid", "nama_anak", "jenis", "nominal", "keterangan"],
-        numberFields: ["nominal"],
-        serverTimestampFields: ["created_at"],
-        fileName: "transaksi-tabungan-anak"
-    });
     const containerKeuangan = document.getElementById("container-keuangan");
     if (!document.getElementById("tabel-donasi")) {
         containerKeuangan.insertAdjacentHTML("beforeend", `
@@ -119,7 +99,7 @@ export function initKeuangan() {
             <section class="card finance-donations">
                 <h3>Transaksi tabungan anak</h3>
                 <form id="form-tabungan-anak" class="child-record-grid">
-                    <div class="form-group"><label for="tabungan-anak-select">Anak</label><select id="tabungan-anak-select" required><option value="">Memuat daftar anak...</option></select></div>
+                    <fieldset id="tabungan-anak-select" class="form-group child-radio-picker"></fieldset>
                     <div class="form-group"><label for="tabungan-jenis">Jenis transaksi</label><select id="tabungan-jenis" required><option value="masuk">Setoran</option><option value="keluar">Penarikan</option></select></div>
                     <div class="form-group"><label for="tabungan-nominal">Nominal (Rp)</label><input id="tabungan-nominal" type="number" min="1" max="100000000" required></div>
                     <div class="form-group"><label for="tabungan-keterangan">Keterangan</label><input id="tabungan-keterangan" maxlength="300" required></div>
@@ -128,6 +108,37 @@ export function initKeuangan() {
             </section>
         `);
     }
+    pasangImporEkspor({
+        root: viewKeuangan,
+        beforeSelector: "#container-keuangan",
+        collectionName: "arus_kas",
+        fields: ["jenis", "nominal", "keterangan", "kategori", "tanggal"],
+        required: ["jenis", "nominal", "keterangan", "tanggal"],
+        numberFields: ["nominal"],
+        dateFields: ["tanggal"],
+        fileName: "arus-kas",
+        label: "Arus kas operasional"
+    });
+    pasangImporEkspor({
+        root: viewKeuangan,
+        collectionName: "donasi_masuk",
+        fields: ["nama_donatur", "no_wa", "nominal", "peruntukan", "url_bukti", "status", "tanggal"],
+        required: ["nama_donatur", "nominal", "peruntukan", "status", "tanggal"],
+        numberFields: ["nominal"],
+        dateFields: ["tanggal"],
+        fileName: "konfirmasi-donasi",
+        label: "Konfirmasi donasi"
+    });
+    pasangImporEkspor({
+        root: viewKeuangan,
+        collectionName: "tabungan_transaksi",
+        fields: ["anak_uid", "akun_uid", "nama_anak", "jenis", "nominal", "keterangan"],
+        required: ["anak_uid", "akun_uid", "nama_anak", "jenis", "nominal", "keterangan"],
+        numberFields: ["nominal"],
+        serverTimestampFields: ["created_at"],
+        fileName: "transaksi-tabungan-anak",
+        label: "Transaksi tabungan anak"
+    });
 
     // 2. LOGIKA FORM KAS
     const btnTambah = document.getElementById("btn-tambah-kas");
@@ -137,33 +148,88 @@ export function initKeuangan() {
     const tabelKas = document.getElementById("tabel-kas");
     const savingForm = document.getElementById("form-tabungan-anak");
     const savingChildSelect = document.getElementById("tabungan-anak-select");
+    let childPickerContext = null;
+    let childContacts = [];
+    let assignedChildren = [];
+    let childAssignmentLoadError = "";
+    let childContactLoadError = "";
+    try {
+        childPickerContext = await loadChildPickerContext();
+    } catch (error) {
+        console.error("Gagal memuat profil penugasan untuk daftar akun anak:", error);
+        childAssignmentLoadError = "Gagal memuat profil penugasan. Muat ulang halaman atau hubungi Super Admin.";
+        tampilkanNotifikasi("Gagal memuat profil penugasan untuk daftar anak.", "error");
+    }
+
+    const renderSavingChildPicker = () => {
+        if (!childPickerContext) {
+            savingChildSelect.innerHTML = `<legend>Nama anak</legend><p class="child-radio-empty">${childAssignmentLoadError}</p>`;
+            return;
+        }
+        const childById = new Map(assignedChildren.map((child) => [child.id, child]));
+        const pickerRecords = childContacts.flatMap((contact) => {
+            const data = contact.data();
+            if (!data.anak_uid) return [];
+            const linkedChild = childById.get(data.anak_uid);
+            if (isChildScopeRestricted(childPickerContext) && !linkedChild) return [];
+            return [{
+                id: data.anak_uid || contact.id,
+                data: {
+                    ...(linkedChild?.data || {}),
+                    nama: data.nama || linkedChild?.data.nama || "Anak",
+                    accountUid: contact.id
+                }
+            }];
+        });
+        renderChildRadioPicker(savingChildSelect, pickerRecords, childPickerContext, {
+            groupName: "tabungan-anak-radio",
+            legend: "Nama anak",
+            valueForChild: (child) => child.data.accountUid,
+            childIdForChild: (child) => child.id,
+            emptyMessage: childAssignmentLoadError || childContactLoadError || undefined
+        });
+    };
 
     onSnapshot(query(collection(db, "anak_kontak"), orderBy("nama"), limit(500)), (snapshot) => {
-        savingChildSelect.replaceChildren(new Option("Pilih anak", ""));
-        snapshot.docs.forEach((child) => {
-            const data = child.data();
-            const option = new Option(data.nama || "Anak", child.id);
-            option.dataset.anakUid = data.anak_uid || "";
-            option.dataset.name = data.nama || "";
-            savingChildSelect.appendChild(option);
-        });
+        childContacts = snapshot.docs;
+        childContactLoadError = "";
+        renderSavingChildPicker();
     }, (error) => {
         console.error("Gagal memuat daftar akun anak untuk transaksi tabungan:", error);
-        savingChildSelect.innerHTML = `<option value="">Gagal memuat akun anak</option>`;
+        childContacts = [];
+        childContactLoadError = "Gagal memuat daftar akun anak.";
+        renderSavingChildPicker();
+        tampilkanNotifikasi("Gagal memuat daftar akun anak untuk transaksi tabungan.", "error");
     });
+    if (childPickerContext && isChildScopeRestricted(childPickerContext)) {
+        onSnapshot(collection(db, "anak"), (snapshot) => {
+            assignedChildren = filterChildrenForEmployee(
+                snapshot.docs.map((childDoc) => ({ id: childDoc.id, data: childDoc.data() })),
+                childPickerContext
+            );
+            childAssignmentLoadError = "";
+            renderSavingChildPicker();
+        }, (error) => {
+            console.error("Gagal memuat data penugasan anak untuk transaksi tabungan:", error);
+            assignedChildren = [];
+            childAssignmentLoadError = "Gagal memuat data penugasan anak.";
+            renderSavingChildPicker();
+            tampilkanNotifikasi("Gagal memuat data penugasan anak untuk transaksi tabungan.", "error");
+        });
+    }
     savingForm.addEventListener("submit", async (event) => {
         event.preventDefault();
-        const selected = savingChildSelect.selectedOptions[0];
-        if (!selected?.value || !selected.dataset.anakUid) {
+        const selected = getSelectedChildRadio(savingChildSelect);
+        if (!selected?.value || !selected.childId) {
             tampilkanNotifikasi("Pilih akun anak yang aktif.", "error");
             return;
         }
         setTombolLoading("btn-simpan-tabungan", true, "Menyimpan...");
         try {
             await addDoc(collection(db, "tabungan_transaksi"), {
-                anak_uid: selected.dataset.anakUid,
+                anak_uid: selected.childId,
                 akun_uid: selected.value,
-                nama_anak: selected.dataset.name,
+                nama_anak: selected.name,
                 jenis: document.getElementById("tabungan-jenis").value,
                 nominal: Number(document.getElementById("tabungan-nominal").value),
                 keterangan: document.getElementById("tabungan-keterangan").value.trim(),
@@ -253,7 +319,11 @@ export function initKeuangan() {
         tampilkanNotifikasi("Gagal memuat data kas. Periksa koneksi dan izin akses.", "error");
     });
 
-    onSnapshot(query(collection(db, "donasi_masuk"), orderBy("tanggal", "desc")), (snapshot) => {
+    onSnapshot(query(collection(db, "donasi_masuk"), orderBy("tanggal", "desc")), { includeMetadataChanges: true }, (snapshot) => {
+        updatePublicStatisticsFromDonations(snapshot).catch((error) => {
+            console.error("Gagal memperbarui statistik publik dari donasi:", error);
+            tampilkanNotifikasi("Statistik donatur publik gagal diperbarui.", "error");
+        });
         const donationTable = document.getElementById("tabel-donasi");
         donationTable.innerHTML = "";
         if (snapshot.empty) {
