@@ -3327,7 +3327,7 @@
       });
     }
 
-    window.onload = async function () {
+    async function initializeHomepage() {
       let dataLoadError = null;
       let partialDataError = false;
       try {
@@ -3359,5 +3359,11 @@
 
       window.addEventListener('scroll', handleScroll, { passive: true });
       handleScroll();
-    };
+    }
+
+    if (document.readyState === 'complete') {
+      initializeHomepage();
+    } else {
+      window.addEventListener('load', initializeHomepage, { once: true });
+    }
   
