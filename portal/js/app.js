@@ -16,6 +16,7 @@ import { initPresensi } from './modules/presensi.js';
 import { initPengaturan } from './modules/pengaturan.js?v=20261130-2';
 import { initProfilPegawai } from './modules/profil-pegawai.js';
 import { initEmailInternal } from './modules/email.js';
+import { initKegiatan } from './modules/kegiatan.js?v=20261219-7';
 import { tampilkanNotifikasi } from './utils/ui.js';
 
 // Variabel penanda agar modul tidak dipanggil/dimuat berkali-kali saat refresh menu
@@ -105,6 +106,12 @@ document.addEventListener("DOMContentLoaded", () => {
             // c. Hidupkan semua modul operasional (CRUD) HANYA jika belum pernah dihidupkan
             if (!isModulesInitialized) {
                 initDashboard();
+                if (hasPageAccess("kegiatan")) {
+                    initKegiatan().catch((error) => {
+                        console.error(error);
+                        tampilkanNotifikasi("Gagal memuat modul kegiatan.", "error");
+                    });
+                }
                 if (hasPageAccess("sdm")) {
                     initSDM().catch((error) => {
                         console.error(error);

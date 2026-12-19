@@ -2,14 +2,14 @@
 
 // Matriks Hak Akses Menu berdasarkan Role (Jabatan)
 export const DAFTAR_IZIN_MENU = {
-    "Super Admin": ["dashboard", "sdm", "anak", "keuangan", "tahfidz", "asrama", "inventaris", "presensi", "email", "profil-pegawai", "mikro", "portal-anak", "pengaturan", "konten-publik"],
-    "Tata Usaha": ["dashboard", "sdm", "anak", "keuangan", "inventaris", "presensi", "email", "profil-pegawai", "mikro"],
-    "Bendahara": ["dashboard", "keuangan", "presensi", "email", "profil-pegawai"],
-    "Pengasuh": ["dashboard", "anak", "asrama", "inventaris", "presensi", "email", "profil-pegawai", "mikro"],
-    "Musyrif": ["dashboard", "tahfidz", "presensi", "email", "profil-pegawai"],
-    "Security": ["dashboard", "presensi", "email", "profil-pegawai", "mikro"],
+    "Super Admin": ["dashboard", "sdm", "anak", "keuangan", "tahfidz", "asrama", "inventaris", "presensi", "email", "profil-pegawai", "mikro", "portal-anak", "kegiatan", "pengaturan", "konten-publik"],
+    "Tata Usaha": ["dashboard", "sdm", "anak", "keuangan", "inventaris", "presensi", "email", "profil-pegawai", "mikro", "kegiatan"],
+    "Bendahara": ["dashboard", "keuangan", "presensi", "email", "profil-pegawai", "kegiatan"],
+    "Pengasuh": ["dashboard", "anak", "asrama", "inventaris", "presensi", "email", "profil-pegawai", "mikro", "kegiatan"],
+    "Musyrif": ["dashboard", "tahfidz", "presensi", "email", "profil-pegawai", "kegiatan"],
+    "Security": ["dashboard", "presensi", "email", "profil-pegawai", "mikro", "kegiatan"],
     "Anak Asuh": ["dashboard", "portal-anak", "email", "profil-pegawai"],
-    "Ketua Yayasan": ["dashboard"]
+    "Ketua Yayasan": ["dashboard", "kegiatan"]
 };
 
 let izinRoleTersimpan = {};
@@ -41,6 +41,7 @@ export function terapkanHakAkses(roleUser) {
             ? izinRoleTersimpan[role]
             : DAFTAR_IZIN_MENU[role] || ["dashboard"]),
             ...(roles.some((role) => ["Tata Usaha", "Pengasuh"].includes(role)) ? ["inventaris"] : []),
+            ...(roles.length && !roles.includes("Anak Asuh") ? ["kegiatan"] : []),
             ...(roles.includes("Anak Asuh") ? ["dashboard", "portal-anak", "email", "profil-pegawai"] : [])
         ])]
             .filter((page) => page !== "pengaturan" && page !== "konten-publik");

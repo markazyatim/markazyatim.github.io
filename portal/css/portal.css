@@ -442,3 +442,129 @@ body { min-height: 100vh; background: var(--bg-main); }
     .content-record { align-items: flex-start; flex-wrap: wrap; }
     .content-record-actions { width: 100%; }
 }
+
+/* =========================================
+   MODUL KEGIATAN & LIBUR ASRAMA PUTRI (PORTAL ADMIN)
+   ========================================= */
+.kegiatan-shell { display: grid; gap: 18px; }
+.kegiatan-hero {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px;
+    padding: 22px 24px; border-radius: 16px; color: #f8fafc;
+    background: linear-gradient(135deg, #06211b 0%, #0f4438 60%, #145444 100%);
+    border: 1px solid rgba(212, 175, 55, 0.35);
+    box-shadow: 0 14px 32px rgba(6, 33, 27, 0.18);
+}
+.kegiatan-eyebrow {
+    display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+    color: #f3d27a; margin-bottom: 6px;
+}
+.kegiatan-hero h2 { font-size: 22px; color: #fff; margin-bottom: 4px; }
+.kegiatan-hero p { font-size: 13px; color: #cde5dd; }
+.kegiatan-gold-btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 10px;
+    background: linear-gradient(135deg, #e5c158, #f3d27a); color: #051814;
+    font-size: 13px; font-weight: 700; text-decoration: none; box-shadow: 0 6px 16px rgba(212, 175, 55, 0.25);
+}
+.kegiatan-gold-btn:hover { filter: brightness(1.05); }
+.kegiatan-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.kegiatan-kpi-card {
+    background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 16px;
+    display: grid; gap: 4px; box-shadow: var(--shadow);
+}
+.kegiatan-kpi-card small { font-size: 12px; color: var(--text-light); font-weight: 600; }
+.kegiatan-kpi-card strong { font-size: 20px; color: var(--text-dark); }
+.kegiatan-kpi-card span { font-size: 12px; color: var(--text-light); }
+.kegiatan-kpi-status.is-ready { color: #047857; }
+.kegiatan-kpi-status.is-pending { color: #b45309; }
+.kegiatan-kpi-status.is-cancelled { color: #b91c1c; }
+
+.kegiatan-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.kegiatan-tab-btn {
+    min-height: 40px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--border);
+    background: #fff; color: var(--text-dark); font-size: 13px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 7px; transition: 0.2s;
+}
+.kegiatan-tab-btn:hover { background: #edf6f3; border-color: #9ecfc1; }
+.kegiatan-tab-btn.is-active {
+    background: linear-gradient(135deg, #0b3b30, #145c4b); color: #f8fafc;
+    border-color: rgba(212, 175, 55, 0.55); box-shadow: 0 6px 14px rgba(11, 59, 48, 0.18);
+}
+
+.kegiatan-card { border: 1px solid var(--border); border-radius: 14px; }
+.kegiatan-card h3 { font-size: 16px; color: #0b3b30; margin-bottom: 4px; }
+.kegiatan-card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.kegiatan-inline-controls { display: flex; flex-wrap: wrap; gap: 10px; }
+.kegiatan-inline-controls label { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: var(--text-dark); }
+.kegiatan-input {
+    width: 100%; min-width: 130px; min-height: 38px; padding: 7px 10px; border: 1px solid #cbd5e1;
+    border-radius: 8px; background: #fff; color: var(--text-dark); font-size: 13px;
+}
+.kegiatan-input:focus { outline: 2px solid rgba(8, 127, 91, 0.18); border-color: var(--primary); }
+.kegiatan-wave-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.kegiatan-wave-box {
+    border: 1px solid var(--border); border-radius: 12px; padding: 14px; background: #fafdfb;
+    display: grid; gap: 8px; align-content: start;
+}
+.kegiatan-wave-top { display: flex; justify-content: space-between; align-items: center; }
+.kegiatan-badge-gold {
+    display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    background: #fef3c7; color: #92400e; border: 1px solid #f59e0b;
+}
+.kegiatan-wave-date { font-weight: 700; font-size: 14px; color: #0b3b30; }
+.kegiatan-wave-meta { font-size: 12px; color: var(--text-light); }
+.kegiatan-chip-group { display: grid; gap: 5px; }
+.kegiatan-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.kegiatan-chip { padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+.kegiatan-chip.is-libur { background: #fef3c7; color: #92400e; }
+.kegiatan-chip.is-stay { background: #dcfce7; color: #166534; }
+.kegiatan-reminder-line { font-size: 12px; color: #0b3b30; font-weight: 600; padding-top: 6px; border-top: 1px dashed var(--border); }
+.kegiatan-highlight-box {
+    margin-top: 14px; padding: 12px 14px; border-radius: 10px; font-size: 13px; line-height: 1.5;
+    background: #fefce8; border: 1px solid #fde68a; color: #713f12;
+}
+.kegiatan-sop-list { display: grid; gap: 8px; margin-top: 12px; }
+.kegiatan-sop-item { border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; background: #fafdfb; }
+.kegiatan-sop-item summary { cursor: pointer; font-weight: 600; font-size: 14px; color: #0b3b30; list-style: none; display: flex; align-items: center; gap: 8px; }
+.kegiatan-sop-item p { margin-top: 8px; font-size: 13px; line-height: 1.55; color: var(--text-dark); }
+.kegiatan-sop-num {
+    display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center;
+    border-radius: 6px; background: #0b3b30; color: #f3d27a; font-size: 11px; font-weight: 700; flex-shrink: 0;
+}
+.kegiatan-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.kegiatan-two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.kegiatan-list { padding-left: 18px; display: grid; gap: 8px; margin-top: 10px; font-size: 13px; line-height: 1.55; }
+.kegiatan-row-accent td { background: #f0fdf4; }
+.kegiatan-row-total td { background: #fefce8; color: #713f12; font-size: 15px; }
+.kegiatan-decision-bar {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border); background: #f0fdf4;
+}
+.kegiatan-decision-bar.is-pending { background: #fffbeb; border-color: #fde68a; }
+.kegiatan-decision-bar.is-cancelled { background: #fef2f2; border-color: #fecaca; }
+.kegiatan-pill { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+.kegiatan-pill.is-ready { background: #dcfce7; color: #166534; }
+.kegiatan-pill.is-pending { background: #fef3c7; color: #92400e; }
+.kegiatan-pill.is-cancelled { background: #fee2e2; color: #991b1b; }
+.kegiatan-checklist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.kegiatan-check-item {
+    display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--border);
+    border-radius: 10px; background: #fafdfb; font-size: 13px; cursor: pointer;
+}
+.kegiatan-check-item input { width: 18px; height: 18px; margin-top: 2px; accent-color: #087f5b; flex-shrink: 0; }
+.kegiatan-form { display: grid; gap: 10px; align-content: start; }
+.kegiatan-form .form-group { margin-bottom: 0; }
+.kegiatan-btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+
+@media (max-width: 1024px) {
+    .kegiatan-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .kegiatan-wave-grid { grid-template-columns: 1fr; }
+    .kegiatan-two-col { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+    .kegiatan-kpi-grid { grid-template-columns: 1fr; }
+    .kegiatan-checklist { grid-template-columns: 1fr; }
+    .kegiatan-hero { padding: 16px; }
+    .kegiatan-gold-btn { width: 100%; justify-content: center; }
+    .kegiatan-tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+    .kegiatan-tab-btn { flex: 0 0 auto; }
+}

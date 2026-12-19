@@ -1228,7 +1228,10 @@
        ============================================================ */
     function initThreeWorld() {
       const canvas = document.getElementById('scene-canvas');
-      if (!canvas || typeof THREE === 'undefined') return;
+      if (!canvas || typeof THREE === 'undefined') {
+        showTourLoadMessage('Tur 3D tidak tersedia di perangkat ini.', 'error');
+        return;
+      }
 
       try {
         scene = new THREE.Scene();
@@ -1245,7 +1248,7 @@
 
         renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
         renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
         renderer.outputEncoding = THREE.sRGBEncoding;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
         renderer.toneMappingExposure = 1.06;
@@ -1279,19 +1282,52 @@
         setupInteractions();
         window.addEventListener('resize', onResize);
 
-        const bar = document.getElementById('loader-bar');
-        if (bar) bar.style.width = '100%';
-        setTimeout(() => {
-          const curtain = document.getElementById('loading-curtain');
-          if (curtain) curtain.classList.add('fade-out');
-        }, 380);
-
         animate();
+        showTourLoadMessage('Tur 3D siap digunakan.', 'ready');
+        const poster = document.getElementById('scene-poster');
+        if (poster) {
+          poster.alt = '';
+          poster.setAttribute('aria-hidden', 'true');
+        }
+        document.documentElement.classList.add('webgl-ready');
       } catch (err) {
         console.error('Three.js init error:', err);
-        const curtain = document.getElementById('loading-curtain');
-        if (curtain) curtain.classList.add('fade-out');
+        showTourLoadMessage('Tur 3D tidak dapat dirender. Poster tetap ditampilkan.', 'error');
       }
+    }
+
+    function showTourLoadMessage(message, state) {
+      const status = document.getElementById('loading-curtain');
+      const text = document.getElementById('tour-status-text');
+      if (status) status.dataset.state = state;
+      if (text) text.textContent = message;
+    }
+
+    function scheduleThreeWorldInitialization() {
+      let started = false;
+      const start = () => {
+        if (started) return;
+        started = true;
+        window.removeEventListener('scroll', start);
+        window.removeEventListener('pointerdown', start);
+        window.removeEventListener('keydown', start);
+        const initialize = () => initThreeWorld();
+        if ('requestIdleCallback' in window) {
+          window.requestIdleCallback(initialize, { timeout: 1200 });
+        } else {
+          window.setTimeout(initialize, 50);
+        }
+      };
+
+      if (window.scrollY > 0) {
+        start();
+        return;
+      }
+
+      window.addEventListener('scroll', start, { once: true, passive: true });
+      window.addEventListener('pointerdown', start, { once: true, passive: true });
+      window.addEventListener('keydown', start, { once: true });
+      window.setTimeout(start, 1400);
     }
 
     function buildSunnyYardAndSky() {
@@ -2907,6 +2943,10 @@
       const dock = document.getElementById('hero-bottom-dock');
       if (dock) dock.classList.toggle('hidden-dock', activeChapter !== 0);
 
+      // Show Libur Asrama Putri Summary Dock ONLY in Bab 04 (Kegiatan)
+      const kegiatanDock = document.getElementById('kegiatan-libur-dock');
+      if (kegiatanDock) kegiatanDock.classList.toggle('hidden-dock', activeChapter !== 3);
+
       // Update Nav Active Pills
       document.querySelectorAll('.nav-link-btn').forEach((b) => {
         b.classList.toggle('active', parseInt(b.getAttribute('data-nav'), 10) === activeChapter);
@@ -3149,13 +3189,28 @@
     // Bab 04: Lightbox Detail Kegiatan & Jadwal
     function openKegiatanModal(idx) {
       const item = KEGIATAN_ITEMS[idx];
+      const liburAsramaCard = `
+        <div class="mt-4 rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-950 via-emerald-900 to-slate-900 p-4 text-white shadow-md">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+            <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-400/20 text-amber-200 border border-amber-300/40">Agenda Khusus Asrama Putri</span>
+            <span class="text-[11px] font-semibold text-emerald-200">19 Des 2026 – 10 Jan 2027</span>
+          </div>
+          <h4 class="font-display font-bold text-base text-amber-200">Libur Asrama Putri Abu Darda</h4>
+          <p class="text-xs text-slate-200 mt-1 leading-relaxed">Jadwal tetap 3 gelombang × 7 hari untuk 11 anak putri (2 SD, 4 SMP, 5 SMA), SOP &amp; Tata Tertib Manhaj Salaf, batas serah-terima Sabtu 08.00 – Jumat 16.00 WIB, serta Rihlah Besar (9 Jan 2027).</p>
+          <a href="./libur-asrama.html" class="mt-3 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold text-slate-950 bg-gradient-to-r from-amber-300 via-yellow-300 to-emerald-300 hover:brightness-105 shadow">
+            <span>Buka Halaman Libur Asrama</span>
+            <span aria-hidden="true">→</span>
+          </a>
+        </div>
+      `;
       if (!item || item.noData) {
-        showDetailModal('Program', 'Informasi program', `<p>${DATA_UNAVAILABLE}</p>`);
+        showDetailModal('Kegiatan & Program', 'Informasi Kegiatan Yayasan', `<p>${DATA_UNAVAILABLE}</p>${liburAsramaCard}`);
         return;
       }
       const body = `
         ${item.imageUrl ? `<img src="${escapeHTML(item.imageUrl)}" alt="${escapeHTML(item.title)}" class="w-full rounded-xl border border-slate-200" loading="lazy">` : ''}
         <p>${escapeHTML(item.desc)}</p>
+        ${liburAsramaCard}
       `;
       showDetailModal(`Program • ${item.tag}`, item.title, body, (cv) => {
         cv.width = 1024; cv.height = 768;
@@ -3342,14 +3397,13 @@
       }
       buildRailDots();
       initMailboxModal();
-      initThreeWorld();
+      scheduleThreeWorldInitialization();
       if (dataLoadError) {
         showToast('Gagal memuat data', 'Konten publik belum dapat dimuat dari Firebase. Periksa koneksi atau konfigurasi layanan.');
       } else if (partialDataError) {
         showToast('Sebagian data belum tersedia', 'Beberapa bagian konten gagal dimuat dari Firebase. Bagian lain tetap dapat digunakan.');
       }
 
-      document.getElementById('mobile-menu-btn').addEventListener('click', () => toggleMobileDrawer());
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           closeDetailModal();
@@ -3361,9 +3415,6 @@
       handleScroll();
     }
 
-    if (document.readyState === 'complete') {
-      initializeHomepage();
-    } else {
-      window.addEventListener('load', initializeHomepage, { once: true });
-    }
+    if (document.readyState === 'complete') initializeHomepage();
+    else window.addEventListener('load', initializeHomepage, { once: true });
   

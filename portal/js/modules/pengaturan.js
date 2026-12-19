@@ -18,6 +18,7 @@ const HALAMAN_LABEL = {
     "profil-pegawai": "Profil saya",
     mikro: "Operasional harian",
     "portal-anak": "Portal anak asuh",
+    kegiatan: "Kegiatan",
     "konten-publik": "Konten Publik"
 };
 

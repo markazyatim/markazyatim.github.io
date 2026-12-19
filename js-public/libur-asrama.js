@@ -11,6 +11,8 @@ import {
     setDoc,
     updateDoc
 } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
+import { createNotionScheduleController } from "./libur-calendar.js?v=20261219-4";
+import { renderFormalSopHtml, renderOutingSopBlocksHtml, renderPlanBVisualHtml, handleToggleAllDetails, printOfficialSop } from "./libur-sop.js?v=20261219-7";
 
 const DATA_REF = doc(db, "libur_asrama", "2026_2027_putri");
 const WEBSITE_REF = doc(db, "pengaturan", "website");
@@ -89,8 +91,8 @@ const OUTING_WAVES = [
         stay: "8 anak",
         events: [
             ["Minggu, 27 Des", "06.30–10.00", "Taman Hutan Kota & Masjid Agung H. Achmad Bakrie."],
-            ["Selasa, 29 Des", "08.30–11.30", "Kolam khusus muslimah/akhwat."],
-            ["Kamis, 31 Des", "09.00–12.00", "Perpustakaan Daerah & Museum Asahan."]
+            ["Selasa, 29 Des", "09.00–12.00", "Rihlah Literasi — Perpustakaan Daerah & Museum Asahan, Jl. HOS Cokroaminoto. (Tukar Hari)"],
+            ["Kamis, 31 Des", "08.30–11.30", "Olahraga Sunnah — kolam khusus muslimah/akhwat tertutup; cek H-2."]
         ]
     },
     {
@@ -133,6 +135,7 @@ let unsubscribeOperations = null;
 let unsubscribeWebsite = null;
 let authRevision = 0;
 let toastTimer;
+let scheduleController = null;
 
 const element = (id) => document.getElementById(id);
 const waveGrid = element("wave-grid");
@@ -296,6 +299,7 @@ async function handleAuthChange(user) {
     operationData = structuredCloneSafe(INITIAL_DATA);
     updateSessionBadge();
     renderLockedPanels();
+    if (scheduleController) scheduleController.update({ includeInternal: false });
     if (!user) return;
 
     try {
@@ -304,6 +308,7 @@ async function handleAuthChange(user) {
         staffUser = user;
         staffProfile = profile;
         updateSessionBadge();
+        if (scheduleController) scheduleController.update({ includeInternal: true });
         if (loginDialog.open) loginDialog.close();
         await ensureOperationsDocument();
         if (revision !== authRevision) return;
@@ -417,8 +422,9 @@ function renderOutingPanel() {
         </article>`).join("");
 
     return `
-        <header class="panel-title"><div><p class="eyebrow">AKTIVITAS ANAK YANG STAY · DATA OPERASIONAL INTERNAL</p><h2>Outing, rundown &amp; plan B</h2><p>Armada milik panti: Betor dan sepeda motor; biaya armada hanya BBM dan parkir.</p></div></header>
+        <header class="panel-title"><div><p class="eyebrow">AKTIVITAS ANAK YANG STAY · DATA OPERASIONAL INTERNAL</p><h2>Outing, SOP (PIC &amp; Langkah), rundown &amp; plan B</h2><p>Armada milik panti: Betor dan sepeda motor; biaya armada hanya BBM dan parkir.</p></div></header>
         <div class="panel-grid">
+            ${renderOutingSopBlocksHtml("dark")}
             ${schedules}
             <article class="glass-card span-all">
                 <h3>Rihlah Besar · Sabtu, 9 Januari 2027 · 08.00–14.00 WIB</h3>
@@ -451,16 +457,7 @@ function renderOutingPanel() {
                     <li>Jika kondisi perjalanan tidak aman, pengasuh mengaktifkan Plan B dan memberi kabar kepada wali.</li>
                 </ul>
             </article>
-            <article class="glass-card">
-                <h3>Matriks Plan B · 5 kendala</h3>
-                <div class="table-wrap"><table class="data-table"><thead><tr><th>Kendala</th><th>Tindakan aman</th></tr></thead><tbody>
-                    <tr><td>Hujan lebat / petir</td><td>Tunda keberangkatan; lanjutkan kegiatan edukasi dan kebersamaan di asrama setelah penilaian pengasuh.</td></tr>
-                    <tr><td>Kolam khusus muslimah tutup / jam berubah</td><td>Konfirmasi H-2; bila sesi ditiadakan, alihkan ke kegiatan Plan B di asrama.</td></tr>
-                    <tr><td>Kepadatan lalu lintas Kisaran</td><td>Pengasuh menilai keamanan, menghindari manuver berisiko, dan menunda atau mengubah urutan kegiatan.</td></tr>
-                    <tr><td>Gangguan Betor / motor</td><td>Hentikan perjalanan di tempat aman, lakukan pengecekan/tambal ban, dan gunakan kendaraan yang laik jalan.</td></tr>
-                    <tr><td>Anak sakit / kondisi tidak memungkinkan</td><td>Anak didampingi petugas; hubungi pasangan pengasuh dan wali, lalu sesuaikan kegiatan tanpa memaksakan perjalanan.</td></tr>
-                </tbody></table></div>
-            </article>
+            ${renderPlanBVisualHtml("dark")}
             <article class="glass-card">
                 <h3>Panduan perjalanan Kisaran</h3>
                 <ul>
@@ -936,15 +933,12 @@ function updateCountdown() {
  * Apply the SOP text filter without hiding the public content from the initial page.
  * @param {string} value
  */
-function filterSop(value) {
-    const query = value.trim().toLocaleLowerCase("id");
-    let visible = 0;
-    document.querySelectorAll(".sop-item").forEach((item, index) => {
-        const match = !query || `${item.textContent} ${SOP_KEYWORDS[index] || ""}`.toLocaleLowerCase("id").includes(query);
-        item.hidden = !match;
-        if (match) visible += 1;
-    });
-    element("sop-empty").hidden = visible > 0;
+function filterSop(value = "") {
+    const list = element("sop-list");
+    if (!list) return;
+    const { html, visibleCount } = renderFormalSopHtml("dark", value);
+    list.innerHTML = html;
+    element("sop-empty").hidden = visibleCount > 0;
 }
 
 /**
@@ -963,7 +957,10 @@ function bindEvents() {
         buttons[nextIndex].focus();
         event.preventDefault();
     });
-    element("wave-filter").addEventListener("change", (event) => renderWaves(event.target.value));
+    element("wave-filter").addEventListener("change", (event) => {
+        renderWaves(event.target.value);
+        if (scheduleController) scheduleController.update({ waveFilter: event.target.value });
+    });
     element("sop-search").addEventListener("input", (event) => filterSop(event.target.value));
     element("auth-button").addEventListener("click", async () => {
         if (!staffUser) {
@@ -1010,6 +1007,15 @@ function bindEvents() {
         const loginButton = event.target.closest("[data-open-login]");
         if (loginButton) {
             openLoginDialog();
+            return;
+        }
+        if (event.target.closest("[data-print-sop]")) {
+            printOfficialSop(currentContacts());
+            return;
+        }
+        const toggleDetailsBtn = event.target.closest("[data-toggle-all-details]");
+        if (toggleDetailsBtn) {
+            handleToggleAllDetails(toggleDetailsBtn, document);
             return;
         }
         if (event.target.id === "print-letter") {
@@ -1127,6 +1133,20 @@ window.addEventListener("afterprint", () => document.body.classList.remove("prin
  */
 function initialize() {
     renderWaves();
+    filterSop("");
+    const mount = element("notion-schedule-mount");
+    if (mount) {
+        scheduleController = createNotionScheduleController(mount, {
+            initialView: "calendar",
+            theme: "dark",
+            includeInternal: false,
+            waveFilter: element("wave-filter")?.value || "all",
+            onViewChange: (view) => {
+                if (waveGrid) waveGrid.hidden = view !== "cards";
+            },
+            onNotify: (msg) => showToast(msg)
+        });
+    }
     renderLockedPanels();
     bindEvents();
     watchWebsiteSettings();
