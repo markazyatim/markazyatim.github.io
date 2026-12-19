@@ -738,6 +738,10 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    match /libur_asrama/{docId} {
+      allow read, write: if employeeExists() && !isChildAccount(request.auth.uid);
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

@@ -26,9 +26,6 @@
     };
   </script>
 
-  <!-- Three.js r128 CDN -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-
   <style>
     html {
       scroll-behavior: auto;
@@ -59,11 +56,84 @@
       width: 100vw;
       height: 100vh;
       overflow: hidden;
+      background: linear-gradient(180deg, #a9def7 0%, #dff3fb 54%, #6dab4e 100%);
     }
-    #scene-canvas {
+    #scene-poster-frame {
+      position: absolute;
+      inset: 0;
+      display: block;
+      opacity: 1;
+      transition: opacity 0.55s ease;
+    }
+    #scene-poster {
       display: block;
       width: 100%;
       height: 100%;
+      object-fit: cover;
+    }
+    #scene-canvas {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      transition: opacity 0.55s ease;
+    }
+    .webgl-ready #scene-poster-frame {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .webgl-ready #scene-canvas {
+      opacity: 1;
+    }
+
+    #loading-curtain {
+      position: fixed;
+      left: 50%;
+      bottom: 6rem;
+      z-index: 45;
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      max-width: calc(100vw - 2rem);
+      padding: 0.65rem 1rem;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 9999px;
+      background: rgba(15, 23, 42, 0.88);
+      color: #f8fafc;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.24);
+      font: 600 0.75rem/1.35 system-ui, sans-serif;
+      transform: translateX(-50%);
+      transition: opacity 0.35s ease, visibility 0.35s ease, background 0.2s ease;
+      pointer-events: none;
+    }
+    #loading-curtain[data-state="error"] {
+      border-color: rgba(254, 202, 202, 0.7);
+      background: rgba(127, 29, 29, 0.94);
+    }
+    #loading-curtain .loader-indicator {
+      width: 0.55rem;
+      height: 0.55rem;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      background: #a3e635;
+      box-shadow: 0 0 0 4px rgba(163, 230, 53, 0.14);
+    }
+    #loading-curtain[data-state="error"] .loader-indicator {
+      background: #fecaca;
+      box-shadow: 0 0 0 4px rgba(254, 202, 202, 0.14);
+    }
+    .webgl-ready #loading-curtain {
+      opacity: 0;
+      visibility: hidden;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #scene-poster-frame,
+      #scene-canvas,
+      #loading-curtain {
+        transition: none;
+      }
     }
 
     /* Tall Scroll Track Driving 10 Continuous Chapters (0..9) */
@@ -222,16 +292,6 @@
       pointer-events: none;
     }
 
-    /* Loading Curtain */
-    #loading-curtain {
-      transition: opacity 0.65s ease, visibility 0.65s ease;
-    }
-    #loading-curtain.fade-out {
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
-    }
-
     /* SVG Checkmark Draw */
     .check-circle {
       stroke-dasharray: 283;
@@ -253,18 +313,9 @@
   <!-- =========================================================
        LOADING CURTAIN
        ========================================================= -->
-  <div id="loading-curtain" class="fixed inset-0 z-[120] bg-gradient-to-b from-sky-200 via-emerald-50 to-amber-50 flex flex-col items-center justify-center px-6 text-center">
-    <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-600 to-lime-500 flex items-center justify-center shadow-xl mb-4 border-2 border-yellow-300">
-      <svg class="w-9 h-9 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M3 11.5L12 4l9 7.5M5 10v9a1 1 0 001 1h12a1 1 0 001-1v-9"/>
-        <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 20v-5.5h5V20"/>
-      </svg>
-    </div>
-    <h1 class="font-display font-extrabold text-xl sm:text-2xl text-slate-900" data-home-setting="nama_yayasan">Memuat informasi yayasan...</h1>
-    <p class="text-xs sm:text-sm text-emerald-800 font-medium mt-1">Memuat Rumah Anak Yatim 3D Interaktif...</p>
-    <div class="w-48 h-1.5 rounded-full bg-slate-900/10 mt-4 overflow-hidden">
-      <div id="loader-bar" class="h-full w-1/3 rounded-full bg-gradient-to-r from-emerald-600 via-lime-500 to-amber-400 transition-all duration-500"></div>
-    </div>
+  <div id="loading-curtain" role="status" aria-live="polite" data-state="loading">
+    <span class="loader-indicator" aria-hidden="true"></span>
+    <span id="tour-status-text">Tur 3D disiapkan setelah halaman tampil.</span>
   </div>
 
   <!-- Toast Container -->
@@ -280,7 +331,11 @@
        FIXED 3D WORLD CANVAS
        ========================================================= -->
   <div id="webgl-stage">
-    <canvas id="scene-canvas"></canvas>
+    <picture id="scene-poster-frame">
+      <source media="(max-width: 640px)" srcset="assets/images/home-tour-poster-mobile.svg" />
+      <img id="scene-poster" src="assets/images/home-tour-poster.svg" alt="Selamat datang di Yayasan Markaz Yatim Duafa Qurani." fetchpriority="high" />
+    </picture>
+    <canvas id="scene-canvas" aria-hidden="true"></canvas>
   </div>
 
   <!-- =========================================================
@@ -328,6 +383,7 @@
             <a href="./profil.html" class="rounded-lg px-3 py-2 hover:bg-white/10">Profil &amp; Legalitas</a>
             <a href="./program.html" class="rounded-lg px-3 py-2 hover:bg-white/10">Program</a>
             <a href="./berita.html" class="rounded-lg px-3 py-2 hover:bg-white/10">Transparansi &amp; Berita</a>
+            <a href="./libur-asrama.html" class="rounded-lg px-3 py-2 hover:bg-white/10">Libur Asrama</a>
           </div>
         </details>
         <a href="./portal/" aria-label="Login Admin" title="Login Admin" class="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-100 bg-white/10 border border-white/15 hover:bg-white/20">
@@ -365,6 +421,7 @@
           <a href="./profil.html" class="rounded-xl bg-white/10 px-2 py-2 text-center hover:bg-white/20">Profil &amp; Legalitas</a>
           <a href="./program.html" class="rounded-xl bg-white/10 px-2 py-2 text-center hover:bg-white/20">Program</a>
           <a href="./berita.html" class="rounded-xl bg-white/10 px-2 py-2 text-center hover:bg-white/20">Transparansi</a>
+          <a href="./libur-asrama.html" class="rounded-xl bg-white/10 px-2 py-2 text-center hover:bg-white/20">Libur Asrama</a>
         </div>
       </div>
       <a href="./portal/" class="mt-2 flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/15 bg-white/10 text-xs font-bold text-white hover:bg-white/20">
@@ -501,7 +558,91 @@
        MAIN JAVASCRIPT: PHOTO-FAITHFUL 3D HOUSE + DIEGETIC WORLD
        ========================================================= -->
   <script type="module" src="js-public/homepage-data.js?v=20261130-2"></script>
-    <script src="js-public/kurta-character.js?v=20261130-1"></script>
-      <script src="js-public/home-tour.js?v=20261130-2"></script>
+  <script>
+    (() => {
+      const status = document.getElementById('loading-curtain');
+      const statusText = document.getElementById('tour-status-text');
+      const pendingActions = [];
+      let tourLoadPromise = null;
+      let tourLoaded = false;
+      const loadedScripts = new Set();
+      const scriptSources = [
+        'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+        'js-public/kurta-character.js?v=20261130-1',
+        'js-public/home-tour.js?v=20261130-3'
+      ];
+
+      function setStatus(message, state) {
+        statusText.textContent = message;
+        status.dataset.state = state;
+      }
+
+      function loadScript(source) {
+        if (loadedScripts.has(source)) return Promise.resolve();
+        return new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = source;
+          script.async = true;
+          script.onload = () => {
+            loadedScripts.add(source);
+            resolve();
+          };
+          script.onerror = () => reject(new Error(`Gagal memuat skrip tur: ${source}`));
+          document.head.appendChild(script);
+        });
+      }
+
+      function ensureTourLoaded() {
+        if (tourLoadPromise) return tourLoadPromise;
+
+        setStatus('Menyiapkan pengalaman 3D…', 'loading');
+        tourLoadPromise = scriptSources.reduce(
+          (chain, source) => chain.then(() => loadScript(source)),
+          Promise.resolve()
+        ).then(() => {
+          tourLoaded = true;
+          const actions = pendingActions.splice(0);
+          actions.forEach(([name, args]) => {
+            if (typeof window[name] === 'function') window[name](...args);
+          });
+        }).catch((error) => {
+          tourLoadPromise = null;
+          pendingActions.length = 0;
+          console.error('Gagal memuat tur 3D:', error);
+          setStatus('Tur 3D belum dapat dimuat. Coba muat ulang halaman.', 'error');
+          throw error;
+        });
+
+        return tourLoadPromise;
+      }
+
+      function requestTourLoad() {
+        ensureTourLoaded().catch(() => {});
+      }
+
+      function runTourAction(name, args) {
+        if (tourLoaded && typeof window[name] === 'function') {
+          return window[name](...args);
+        }
+        pendingActions.push([name, args]);
+        requestTourLoad();
+      }
+
+      window.scrollToScene = (...args) => runTourAction('scrollToScene', args);
+      window.stepScene = (...args) => runTourAction('stepScene', args);
+      window.openDonationModal = (...args) => runTourAction('openDonationModal', args);
+      window.toggleMobileDrawer = (forceState) => {
+        const drawer = document.getElementById('mobile-drawer');
+        if (typeof forceState === 'boolean') drawer.classList.toggle('hidden', !forceState);
+        else drawer.classList.toggle('hidden');
+      };
+      document.getElementById('mobile-menu-btn').addEventListener('click', () => window.toggleMobileDrawer());
+
+      window.addEventListener('scroll', requestTourLoad, { once: true, passive: true });
+      window.addEventListener('pointerdown', requestTourLoad, { once: true, passive: true });
+      window.addEventListener('keydown', requestTourLoad, { once: true });
+      window.setTimeout(requestTourLoad, 1400);
+    })();
+  </script>
 </body>
 </html>

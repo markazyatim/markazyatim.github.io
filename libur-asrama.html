@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#051814">
+    <meta name="description" content="Jadwal libur, tata tertib, dan informasi libur asrama putri Rumah Anak Yatim Putri Abu Darda.">
+    <title>Libur Asrama Putri | Markaz Yatim Duafa Qurani</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/libur-asrama.css">
+</head>
+<body>
+    <header class="site-header">
+        <div class="shell header-inner">
+            <a class="brand-mark" href="index.html" aria-label="Kembali ke Beranda">
+                <span class="brand-emblem" aria-hidden="true">✦</span>
+                <span><small>Rumah Anak Yatim Putri Abu Darda</small><strong data-site="nama_yayasan">Yayasan Markaz Yatim Duafa Qurani</strong></span>
+            </a>
+            <div class="header-actions">
+                <a class="button button-quiet" href="index.html">← Beranda</a>
+                <span class="session-badge" id="session-badge" data-mode="public"><i></i><span id="session-label">Pengunjung Umum</span></span>
+                <button class="button button-gold" id="auth-button" type="button">Login Pegawai</button>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <section class="hero shell">
+            <div class="hero-copy">
+                <p class="eyebrow"><span></span> TAHUN AJARAN 2026 / 2027 · PUTRI</p>
+                <h1>Libur Asrama <em>Putri</em></h1>
+                <p class="hero-lead">Waktu pulang yang teratur, amanah yang dijaga, dan kebersamaan yang menguatkan.</p>
+                <div class="hero-facts">
+                    <span><b>19 Des 2026 — 10 Jan 2027</b><small>Periode libur</small></span>
+                    <span><b>Senin, 11 Januari 2027</b><small>Masuk sekolah</small></span>
+                    <span><b>08.00 — 16.00 WIB</b><small>Serah-terima Sabtu / Jumat</small></span>
+                </div>
+            </div>
+            <aside class="hero-seal" aria-label="Informasi pengasuh">
+                <span class="seal-star">✦</span>
+                <span class="seal-caption">PASANGAN PENGASUH PUTRI</span>
+                <strong>Sulistiawan<br>&amp; Yeni Ramadhani</strong>
+                <small>Manhaj Salaf · Ahlus Sunnah wal Jama'ah</small>
+            </aside>
+        </section>
+
+        <nav class="tabs shell" aria-label="Navigasi informasi libur asrama" role="tablist">
+            <button class="tab-button is-active" id="tab-jadwal" type="button" role="tab" aria-selected="true" aria-controls="panel-jadwal" data-tab="jadwal"><span>01</span> Jadwal Gelombang</button>
+            <button class="tab-button" id="tab-sop" type="button" role="tab" aria-selected="false" aria-controls="panel-sop" data-tab="sop"><span>02</span> SOP &amp; Tata Tertib</button>
+            <button class="tab-button is-locked" id="tab-outing" type="button" role="tab" aria-selected="false" aria-controls="panel-outing" data-tab="outing" aria-label="Program outing, khusus pegawai"><span>03</span> Outing &amp; Plan B <b>🔒</b></button>
+            <button class="tab-button is-locked" id="tab-kontrol" type="button" role="tab" aria-selected="false" aria-controls="panel-kontrol" data-tab="kontrol" aria-label="Kontrol anak, khusus pegawai"><span>04</span> Kontrol 11 Anak <b>🔒</b></button>
+            <button class="tab-button is-locked" id="tab-rab" type="button" role="tab" aria-selected="false" aria-controls="panel-rab" data-tab="rab" aria-label="RAB dan perlengkapan, khusus pegawai"><span>05</span> RAB &amp; Ceklis <b>🔒</b></button>
+            <button class="tab-button is-locked" id="tab-surat" type="button" role="tab" aria-selected="false" aria-controls="panel-surat" data-tab="surat" aria-label="Surat izin, khusus pegawai"><span>06</span> Surat &amp; WA <b>🔒</b></button>
+        </nav>
+
+        <section class="shell tab-panel" id="panel-jadwal" role="tabpanel" aria-labelledby="tab-jadwal">
+            <div class="section-heading">
+                <div><p class="eyebrow">JADWAL RESMI · TANPA TUKAR JADWAL</p><h2>Tiga gelombang, satu kepastian.</h2></div>
+                <label class="select-wrap" for="wave-filter">Pilih gelombang
+                    <select id="wave-filter" aria-label="Pilih gelombang jadwal">
+                        <option value="all">Semua gelombang</option>
+                        <option value="1">Gelombang 1</option>
+                        <option value="2">Gelombang 2</option>
+                        <option value="3">Gelombang 3</option>
+                    </select>
+                </label>
+            </div>
+            <p class="section-intro">Jadwal libur dibagi bergiliran agar asrama tetap terjaga. Setiap anak mengikuti gelombang yang telah ditetapkan.</p>
+            <div class="wave-grid" id="wave-grid"></div>
+            <div class="countdown-strip">
+                <span class="countdown-icon" aria-hidden="true">◷</span>
+                <div><strong id="next-reminder-title">Pengingat H-1</strong><p id="next-reminder-copy">Jadwal pengingat akan ditampilkan di sini.</p></div>
+                <span class="countdown-value" id="next-reminder-countdown"></span>
+            </div>
+            <div class="reunion-card">
+                <div><p class="eyebrow">KUMPUL LENGKAP · 9–10 JANUARI 2027</p><h3>Rihlah Besar &amp; persiapan sekolah</h3></div>
+                <p><b>Sabtu, 9 Januari:</b> Belanja Cerdas &amp; Masak Besar / Walimah Syukur di asrama. Rihlah dilaksanakan jika seluruh 11 anak kembali tepat waktu.</p>
+                <p><b>Minggu, 10 Januari:</b> Persiapan masuk sekolah. Kegiatan belajar dimulai Senin, 11 Januari 2027.</p>
+            </div>
+        </section>
+
+        <section class="shell tab-panel" id="panel-sop" role="tabpanel" aria-labelledby="tab-sop" hidden>
+            <div class="section-heading"><div><p class="eyebrow">AMANAH, ADAB &amp; KESELAMATAN</p><h2>SOP &amp; tata tertib</h2></div></div>
+            <label class="search-wrap"><span aria-hidden="true">⌕</span><input id="sop-search" type="search" placeholder="Cari ketentuan, misalnya mahram atau jam kembali" aria-label="Cari SOP dan tata tertib"></label>
+            <div class="sop-list" id="sop-list">
+                <details class="sop-item" open><summary><span>01</span> Jadwal libur bersifat tetap</summary><p>Tidak ada aturan tukar jadwal; setiap anak wajib mengikuti pembagian resmi dalam gelombang yang telah ditetapkan.</p></details>
+                <details class="sop-item"><summary><span>02</span> Wali / mahram penjemput</summary><p>Anak dijemput dan diantar oleh orang tua kandung, wali resmi, atau mahram sah. Anak SMP/SMA (baligh) dilarang pulang sendiri, naik ojek atau angkutan umum sendirian tanpa mahram, maupun dijemput laki-laki non-mahram.</p></details>
+                <details class="sop-item"><summary><span>03</span> Jam serah-terima</summary><p>Penjemputan dimulai Sabtu pukul <b>08.00 WIB</b>. Anak kembali ke asrama pada Jumat paling lambat pukul <b>16.00 WIB</b>.</p></details>
+                <details class="sop-item"><summary><span>04</span> Tanggung jawab pengantaran kembali</summary><p>Pengantaran kembali sepenuhnya menjadi tanggung jawab wali. Panti tidak menyediakan layanan penjemputan langsung ke rumah wali.</p></details>
+                <details class="sop-item"><summary><span>05</span> Surat izin &amp; kartu pegangan wali</summary><p>Wali menandatangani formulir dua bagian: arsip panti disimpan pengasuh dan kartu pegangan dibawa pulang oleh wali.</p></details>
+                <details class="sop-item"><summary><span>06</span> Amanah ibadah &amp; adab syar'i</summary><p>Menjaga shalat lima waktu, dzikir pagi-petang, dan muroja'ah Al-Qur'an harian; mengenakan hijab syar'i yang longgar dan menutup aurat sempurna; menjauhi ikhtilat, khalwat, musik, serta tontonan yang melalaikan; tidak mengikuti perayaan Natal maupun Tahun Baru Masehi (tasyabbuh).</p></details>
+                <details class="sop-item"><summary><span>07</span> Barang bawaan</summary><p>Bawa pakaian syar'i pribadi, perlengkapan ibadah, dan mushaf saku. Seragam, buku, dan sepatu sekolah tetap disimpan di asrama.</p></details>
+                <details class="sop-item"><summary><span>08</span> Syarat kolektif Rihlah Besar</summary><p>Rihlah Besar 9 Januari hanya dilaksanakan jika seluruh 11 anak kembali tepat waktu. Satu anak terlambat tanpa uzur syar'i membatalkan rihlah untuk seluruh anak.</p></details>
+                <details class="sop-item"><summary><span>09</span> Sanksi keterlambatan tanpa uzur syar'i</summary><p>Anak yang terlambat tanpa uzur syar'i dikenai pemotongan jatah libur semester berikutnya sebesar <b>2× jumlah hari keterlambatan</b> dan penundaan izin keluar akhir pekan selama satu bulan. Anak yang patuh tidak dikenai pemotongan.</p></details>
+                <details class="sop-item"><summary><span>10</span> Uzur syar'i &amp; konfirmasi H-1</summary><p>Sakit atau musibah dilaporkan kepada pasangan pengasuh paling lambat Jumat pukul <b>13.00 WIB</b>. Wali dimohon membalas pengingat WhatsApp pada Kamis pukul <b>16.00 WIB</b>.</p></details>
+                <details class="sop-item"><summary><span>11</span> Penjagaan asrama &amp; pembagian peran</summary><p>Petugas atau musyrifah lain tetap berjaga ketika anak-anak mengikuti rihlah; asrama tidak pernah kosong. Ibu Yeni Ramadhani mendampingi kegiatan akhwat, termasuk ruang khusus muslimah. Bapak Sulistiawan mengoordinasikan keamanan perjalanan, armada, administrasi, dan komunikasi dengan wali laki-laki atau mahram.</p></details>
+            </div>
+            <p class="empty-search" id="sop-empty" hidden>Tidak ada ketentuan yang cocok dengan pencarian.</p>
+        </section>
+
+        <section class="shell tab-panel internal-panel" id="panel-outing" role="tabpanel" aria-labelledby="tab-outing" hidden></section>
+        <section class="shell tab-panel internal-panel" id="panel-kontrol" role="tabpanel" aria-labelledby="tab-kontrol" hidden></section>
+        <section class="shell tab-panel internal-panel" id="panel-rab" role="tabpanel" aria-labelledby="tab-rab" hidden></section>
+        <section class="shell tab-panel internal-panel" id="panel-surat" role="tabpanel" aria-labelledby="tab-surat" hidden></section>
+
+        <footer class="shell site-footer">
+            <span class="footer-star" aria-hidden="true">✦</span>
+            <div><strong data-site="nama_yayasan">Yayasan Markaz Yatim Duafa Qurani</strong><p><span data-site="alamat">Alamat yayasan dimuat dari pengaturan website.</span><br><span data-site="telepon">Kontak yayasan dimuat dari pengaturan website.</span></p></div>
+            <small>Rumah Anak Yatim Putri Abu Darda · Libur Asrama 2026/2027</small>
+        </footer>
+    </main>
+
+    <dialog class="login-dialog" id="login-dialog" aria-labelledby="login-title">
+        <form id="login-form" method="dialog" class="login-card">
+            <button class="dialog-close" type="button" id="login-close" aria-label="Tutup">×</button>
+            <p class="eyebrow">AREA TERBATAS · PEGAWAI TERDAFTAR</p>
+            <h2 id="login-title">Masuk sebagai pegawai</h2>
+            <p class="login-copy">Akses internal hanya tersedia untuk akun pegawai aktif yang terdaftar dan bukan akun Anak Asuh.</p>
+            <label for="login-email">Email pegawai<input id="login-email" name="email" type="email" autocomplete="username" required></label>
+            <label for="login-password">Password<input id="login-password" name="password" type="password" autocomplete="current-password" required></label>
+            <p class="form-message" id="login-message" role="alert" hidden></p>
+            <button class="button button-gold button-wide" id="login-submit" type="submit">Verifikasi &amp; Masuk</button>
+        </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <div class="print-sheet" id="print-sheet" aria-hidden="true"></div>
+    <script type="module" src="js-public/libur-asrama.js"></script>
+</body>
+</html>
