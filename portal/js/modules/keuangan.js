@@ -3,7 +3,7 @@
 import { auth, db } from '../config/firebase.js';
 import { collection, addDoc, onSnapshot, query, orderBy, updateDoc, doc, serverTimestamp, limit } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 import { tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js';
-import { pasangImporEkspor } from '../utils/data-transfer.js?v=20261128-1';
+import { pasangImporEkspor } from '../utils/data-transfer.js?v=20261221-4';
 import { getSelectedChildRadio, loadChildPickerContext, renderChildRadioPicker } from '../utils/child-picker.js?v=20261129-1';
 import { filterChildrenForEmployee, isChildScopeRestricted } from '../utils/child-scope.mjs?v=20261129-1';
 import { updatePublicStatisticsFromDonations } from '../utils/public-statistics.js?v=20261129-1';
@@ -66,6 +66,24 @@ export async function initKeuangan() {
                 </div>
 
                 <div class="card">
+                    <div class="table-filter-bar">
+                        <input type="search" id="kas-filter-search" placeholder="Cari keterangan atau kategori kas..." aria-label="Cari arus kas">
+                        <select id="kas-filter-jenis" aria-label="Filter jenis kas">
+                            <option value="">Semua Jenis</option>
+                            <option value="Masuk">Pemasukan</option>
+                            <option value="Keluar">Pengeluaran</option>
+                        </select>
+                        <select id="kas-filter-kategori" aria-label="Filter kategori saldo">
+                            <option value="">Semua Kategori</option>
+                            <option value="Umum">Umum</option>
+                            <option value="Zakat">Zakat</option>
+                            <option value="Wakaf">Wakaf</option>
+                            <option value="Infaq Operasional">Infaq Operasional</option>
+                            <option value="Dapur">Dana Dapur</option>
+                            <option value="Listrik">Dana Listrik</option>
+                        </select>
+                        <span id="kas-filter-count" class="table-filter-count"></span>
+                    </div>
                     <table class="table">
                         <thead>
                             <tr>
@@ -91,6 +109,10 @@ export async function initKeuangan() {
         containerKeuangan.insertAdjacentHTML("beforeend", `
             <section class="card finance-donations">
                 <h3>Verifikasi Donasi Publik</h3>
+                <label class="finance-auto-cash">
+                    <input type="checkbox" id="donasi-auto-kas" checked>
+                    <span>Catat otomatis sebagai Pemasukan di Arus Kas saat donasi disetujui</span>
+                </label>
                 <div class="table-scroll">
                     <table class="table">
                         <thead><tr><th>Donatur</th><th>Nominal & Peruntukan</th><th>Bukti</th><th>Status</th><th>Aksi</th></tr></thead>
@@ -283,7 +305,7 @@ export async function initKeuangan() {
         }
     };
 
-    // 3. TAMPILKAN DATA KAS REALTIME (Diurutkan dari yang terbaru)
+    // 3. TAMPILKAN DATA KAS REALTIME (Diurutkan dari yang terbaru + Filter Cepat)
     const fmtIdr = (val) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(Number(val) || 0);
     const updateKasSummary = (masuk, keluar) => {
         const saldo = masuk - keluar;
@@ -297,33 +319,44 @@ export async function initKeuangan() {
         if (saldoCard) saldoCard.classList.toggle("is-neg", saldo < 0);
     };
 
-    const qKas = query(collection(db, "arus_kas"), orderBy("tanggal", "desc"));
-    onSnapshot(qKas, (snapshot) => {
+    let allCashRecords = [];
+    const linkedDonationIds = new Set();
+    const kasSearch = document.getElementById("kas-filter-search");
+    const kasJenis = document.getElementById("kas-filter-jenis");
+    const kasKategori = document.getElementById("kas-filter-kategori");
+    const kasCount = document.getElementById("kas-filter-count");
+
+    const renderCashTable = () => {
+        const keyword = (kasSearch?.value || "").trim().toLowerCase();
+        const jenisVal = kasJenis?.value || "";
+        const kategoriVal = kasKategori?.value || "";
+        const filtered = allCashRecords.filter((data) => {
+            if (jenisVal && data.jenis !== jenisVal) return false;
+            if (kategoriVal && (data.kategori || "Umum") !== kategoriVal) return false;
+            if (keyword) {
+                const hay = `${data.keterangan || ""} ${data.kategori || ""} ${data.jenis || ""}`.toLowerCase();
+                if (!hay.includes(keyword)) return false;
+            }
+            return true;
+        });
+        if (kasCount) {
+            kasCount.textContent = allCashRecords.length
+                ? `Menampilkan ${filtered.length} dari ${allCashRecords.length} transaksi`
+                : "";
+        }
         tabelKas.innerHTML = "";
-        
-        if (snapshot.empty) {
-            updateKasSummary(0, 0);
-            tabelKas.innerHTML = `<tr><td colspan="4" class="text-center text-muted">Belum ada data</td></tr>`;
+        if (!filtered.length) {
+            tabelKas.innerHTML = `<tr><td colspan="4" class="text-center text-muted">${allCashRecords.length ? "Tidak ada transaksi yang cocok dengan filter." : "Belum ada data"}</td></tr>`;
             return;
         }
-
-        let totalMasuk = 0;
-        let totalKeluar = 0;
-
-        snapshot.forEach((docSnap) => {
-            const data = docSnap.data();
+        const fragment = document.createDocumentFragment();
+        filtered.forEach((data) => {
             const date = new Date(data.tanggal);
             const tgl = Number.isNaN(date.getTime()) ? "Tanggal tidak valid" : date.toLocaleDateString("id-ID");
             const nominalNum = Number(data.nominal) || 0;
-            
-            // Format Rupiah
             const nominalRp = fmtIdr(nominalNum);
-            
-            let badgeWarna = data.jenis === "Masuk" ? "background: #d1fae5; color: #065f46;" : "background: #fee2e2; color: #991b1b;";
-            let simbol = data.jenis === "Masuk" ? "+" : "-";
-
-            if (data.jenis === "Masuk") totalMasuk += nominalNum;
-            else totalKeluar += nominalNum;
+            const badgeWarna = data.jenis === "Masuk" ? "background: #d1fae5; color: #065f46;" : "background: #fee2e2; color: #991b1b;";
+            const simbol = data.jenis === "Masuk" ? "+" : "-";
 
             const tr = document.createElement("tr");
             tr.innerHTML = `
@@ -332,14 +365,45 @@ export async function initKeuangan() {
                 <td>${escapeHtml(data.keterangan)}${data.kategori ? `<br><small>${escapeHtml(data.kategori)}</small>` : ""}</td>
                 <td style="text-align: right; font-weight: bold;">${simbol} ${nominalRp}</td>
             `;
-            tabelKas.appendChild(tr);
+            fragment.appendChild(tr);
+        });
+        tabelKas.appendChild(fragment);
+    };
+
+    [kasSearch, kasJenis, kasKategori].forEach((el) => el?.addEventListener("input", renderCashTable));
+    [kasJenis, kasKategori].forEach((el) => el?.addEventListener("change", renderCashTable));
+
+    const qKas = query(collection(db, "arus_kas"), orderBy("tanggal", "desc"));
+    onSnapshot(qKas, (snapshot) => {
+        allCashRecords = [];
+        linkedDonationIds.clear();
+        let totalMasuk = 0;
+        let totalKeluar = 0;
+
+        snapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            allCashRecords.push({ id: docSnap.id, ...data });
+            if (data.donasi_id) linkedDonationIds.add(data.donasi_id);
+            const nominalNum = Number(data.nominal) || 0;
+            if (data.jenis === "Masuk") totalMasuk += nominalNum;
+            else totalKeluar += nominalNum;
         });
         updateKasSummary(totalMasuk, totalKeluar);
+        renderCashTable();
     }, (error) => {
         console.error(error);
         tabelKas.innerHTML = `<tr><td colspan="4" class="text-center text-danger">Gagal memuat data kas.</td></tr>`;
         tampilkanNotifikasi("Gagal memuat data kas. Periksa koneksi dan izin akses.", "error");
     });
+
+    const mapDonationCategory = (peruntukan) => {
+        const text = String(peruntukan || "").toLowerCase();
+        if (text.includes("zakat")) return "Zakat";
+        if (text.includes("wakaf")) return "Wakaf";
+        if (text.includes("dapur") || text.includes("pangan") || text.includes("makan")) return "Dapur";
+        if (text.includes("listrik")) return "Listrik";
+        return "Infaq Operasional";
+    };
 
     onSnapshot(query(collection(db, "donasi_masuk"), orderBy("tanggal", "desc")), { includeMetadataChanges: true }, (snapshot) => {
         updatePublicStatisticsFromDonations(snapshot).catch((error) => {
@@ -352,8 +416,10 @@ export async function initKeuangan() {
             donationTable.innerHTML = `<tr><td colspan="5" class="text-center text-muted">Belum ada data</td></tr>`;
             return;
         }
+        const donationById = new Map();
         snapshot.forEach((donation) => {
             const data = donation.data();
+            donationById.set(donation.id, data);
             const row = document.createElement("tr");
             const nominal = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(Number(data.nominal) || 0);
             row.innerHTML = `
@@ -369,15 +435,41 @@ export async function initKeuangan() {
         });
         donationTable.querySelectorAll(".btn-status-donasi").forEach((button) => {
             button.addEventListener("click", async () => {
-                if (!confirm(`Ubah status konfirmasi menjadi ${button.dataset.status}?`)) return;
+                const nextStatus = button.dataset.status;
+                const autoKas = Boolean(document.getElementById("donasi-auto-kas")?.checked);
+                const confirmText = nextStatus === "Disetujui" && autoKas
+                    ? "Setujui donasi ini dan catat otomatis sebagai Pemasukan di Arus Kas?"
+                    : `Ubah status konfirmasi menjadi ${nextStatus}?`;
+                if (!confirm(confirmText)) return;
                 button.disabled = true;
                 try {
-                    await updateDoc(doc(db, "donasi_masuk", button.dataset.id), {
-                        status: button.dataset.status,
+                    const donationId = button.dataset.id;
+                    const donationData = donationById.get(donationId);
+                    await updateDoc(doc(db, "donasi_masuk", donationId), {
+                        status: nextStatus,
                         diverifikasi_pada: new Date().toISOString(),
                         updated_by: auth.currentUser.uid
                     });
-                    tampilkanNotifikasi("Status donasi berhasil diperbarui.", "success");
+                    if (nextStatus === "Disetujui" && autoKas && donationData && !linkedDonationIds.has(donationId)) {
+                        const nominalNum = Number(donationData.nominal) || 0;
+                        if (nominalNum > 0) {
+                            await addDoc(collection(db, "arus_kas"), {
+                                jenis: "Masuk",
+                                nominal: nominalNum,
+                                keterangan: `Donasi publik: ${donationData.nama_donatur || "Hamba Allah"}${donationData.peruntukan ? ` (${donationData.peruntukan})` : ""}`,
+                                kategori: mapDonationCategory(donationData.peruntukan),
+                                donasi_id: donationId,
+                                created_by: auth.currentUser.uid,
+                                tanggal: new Date().toISOString()
+                            });
+                        }
+                    }
+                    tampilkanNotifikasi(
+                        nextStatus === "Disetujui" && autoKas
+                            ? "Donasi disetujui dan otomatis dicatat ke Arus Kas."
+                            : "Status donasi berhasil diperbarui.",
+                        "success"
+                    );
                 } catch (error) {
                     console.error(error);
                     tampilkanNotifikasi("Gagal memperbarui status donasi.", "error");

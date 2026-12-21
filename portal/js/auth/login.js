@@ -5,7 +5,20 @@ import { signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStat
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 
 import { tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js';
-import { aturIzinRole, terapkanHakAkses } from './rbac.js';
+import { aturIzinRole, terapkanHakAkses } from './rbac.js?v=20261221-4';
+
+function updateHeaderAvatar(photoUrl, name = "Pegawai") {
+    const headerAvatar = document.getElementById("header-avatar");
+    if (!headerAvatar) return;
+    if (/^https:\/\//i.test(String(photoUrl || ""))) {
+        const img = document.createElement("img");
+        img.src = photoUrl;
+        img.alt = `Foto ${name}`;
+        headerAvatar.replaceChildren(img);
+    } else {
+        headerAvatar.innerHTML = '<i class="fas fa-user"></i>';
+    }
+}
 
 /**
  * Fungsi untuk melakukan Login
@@ -25,23 +38,25 @@ export async function prosesLogin(email, password) {
             tampilkanNotifikasi("Belum ada data pegawai untuk akun ini. Hubungi Super Admin.", "error");
             return false;
         }
-        if (pegawaiSnap.data().jenis_akun === "anak") {
+        const pegawaiData = pegawaiSnap.data();
+        if (pegawaiData.jenis_akun === "anak") {
             window.location.replace("../portal-anak/");
             return false;
         }
         const roleSettings = await getDoc(doc(db, "pengaturan", "otoritas"));
         aturIzinRole(roleSettings.exists() ? roleSettings.data().roles : {});
 
-        const employeeRoles = Array.isArray(pegawaiSnap.data().roles)
-            ? pegawaiSnap.data().roles
-            : [pegawaiSnap.data().role];
-        const nama = pegawaiSnap.data().nama;
+        const employeeRoles = Array.isArray(pegawaiData.roles)
+            ? pegawaiData.roles
+            : [pegawaiData.role];
+        const nama = pegawaiData.nama;
 
         terapkanHakAkses(employeeRoles);
 
-        // 4. Ubah teks di Header dan Sidebar
+        // 4. Ubah teks & foto profil di Header dan Sidebar
         document.getElementById("user-name-display").textContent = nama;
         document.getElementById("user-role-badge").textContent = employeeRoles.join(" · ");
+        updateHeaderAvatar(pegawaiData.profile_photo_url, nama);
 
         tampilkanNotifikasi(`Selamat datang, ${nama}!`, 'success');
         return true; // Berhasil
@@ -97,21 +112,23 @@ export function pantauSesiLogin(callbackSukses, callbackGagal) {
                 callbackGagal();
                 return;
             }
-            if (pegawaiSnap.data().jenis_akun === "anak") {
+            const pegawaiData = pegawaiSnap.data();
+            if (pegawaiData.jenis_akun === "anak") {
                 window.location.replace("../portal-anak/");
                 return;
             }
             const roleSettings = await getDoc(doc(db, "pengaturan", "otoritas"));
             aturIzinRole(roleSettings.exists() ? roleSettings.data().roles : {});
             
-            const employeeRoles = Array.isArray(pegawaiSnap.data().roles)
-                ? pegawaiSnap.data().roles
-                : [pegawaiSnap.data().role];
-            const nama = pegawaiSnap.data().nama;
+            const employeeRoles = Array.isArray(pegawaiData.roles)
+                ? pegawaiData.roles
+                : [pegawaiData.role];
+            const nama = pegawaiData.nama;
 
             terapkanHakAkses(employeeRoles);
             document.getElementById("user-name-display").textContent = nama;
             document.getElementById("user-role-badge").textContent = employeeRoles.join(" · ");
+            updateHeaderAvatar(pegawaiData.profile_photo_url, nama);
         } catch (error) {
             console.error("Gagal memeriksa sesi pegawai:", error);
             tampilkanNotifikasi("Gagal memeriksa sesi. Periksa koneksi dan aturan akses Firebase, lalu coba masuk kembali.", "error");

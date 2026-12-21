@@ -12,8 +12,8 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-auth.js";
 import { collection, onSnapshot, deleteDoc, doc, getDoc, serverTimestamp, setDoc } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 import { escapeHtml, tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js';
-import { pasangImporEkspor } from '../utils/data-transfer.js?v=20261128-1';
-import { daftarJabatanPortal } from '../auth/rbac.js';
+import { pasangImporEkspor } from '../utils/data-transfer.js?v=20261221-4';
+import { daftarJabatanPortal } from '../auth/rbac.js?v=20261221-4';
 import { roleCanUseInternalMail } from '../utils/mail-directory.js';
 
 let unsubscribeEmployeeSnapshot;
@@ -95,6 +95,15 @@ export async function initSDM() {
     }
     if (!document.getElementById("employee-asrama-options")) {
         viewSdm.insertAdjacentHTML("beforeend", `<datalist id="employee-asrama-options"></datalist>`);
+    }
+    if (!document.getElementById("sdm-filter-bar")) {
+        tabelPegawai.closest(".card")?.insertAdjacentHTML("afterbegin", `
+            <div id="sdm-filter-bar" class="table-filter-bar">
+                <input type="search" id="sdm-filter-search" placeholder="Cari nama, email, nomor WA, atau asrama..." aria-label="Cari pegawai">
+                <select id="sdm-filter-role" aria-label="Filter jabatan"><option value="">Semua Jabatan</option></select>
+                <span id="sdm-filter-count" class="table-filter-count"></span>
+            </div>
+        `);
     }
     const roleOptions = document.getElementById("input-roles-pegawai");
     const employeeRoleList = () => daftarJabatanPortal().filter((role) => role !== "Anak Asuh");
@@ -269,59 +278,46 @@ export async function initSDM() {
             tampilkanNotifikasi("Gagal memuat daftar asrama dari Buku Induk Anak.", "error");
         });
     }
-    const accessSettingsPromise = getDoc(doc(db, "pengaturan", "otoritas"))
-        .then((snapshot) => snapshot.exists() ? snapshot.data().roles || {} : {});
-    unsubscribeEmployeeSnapshot = onSnapshot(pegawaiRef, (snapshot) => {
-        accessSettingsPromise.then((configuredRoles) => {
-            snapshot.docChanges().forEach((change) => {
-                const directoryRef = doc(db, "pegawai_email", change.doc.id);
-                if (change.type === "removed") {
-                    deleteDoc(directoryRef).catch((error) => {
-                        console.error("Gagal menghapus entri direktori pegawai:", error);
-                        tampilkanNotifikasi("Gagal memperbarui direktori email pegawai.", "error");
-                    });
-                    return;
-                }
+    const sdmSearch = document.getElementById("sdm-filter-search");
+    const sdmRoleFilter = document.getElementById("sdm-filter-role");
+    const sdmCountLabel = document.getElementById("sdm-filter-count");
+    let visibleEmployees = [];
 
-                const employee = change.doc.data();
-                const employeeRoles = Array.isArray(employee.roles) ? employee.roles : [employee.role].filter(Boolean);
-                if (canManageEmployees && employee.jenis_akun !== "anak"
-                    && employeeRoles.some((role) => roleCanUseInternalMail(role, configuredRoles))
-                    && employee.nama && employee.email) {
-                    setDoc(directoryRef, {
-                        nama: employee.nama,
-                        email: employee.email,
-                        role: employee.role,
-                        roles: employeeRoles,
-                        updated_at: serverTimestamp()
-                    }).catch((error) => {
-                        console.error("Gagal menyinkronkan pegawai ke direktori email:", error);
-                        tampilkanNotifikasi("Gagal memperbarui daftar penerima email.", "error");
-                    });
-                } else if (canManageEmployees) {
-                    deleteDoc(directoryRef).catch((error) => {
-                        console.error("Gagal menyinkronkan hak akses direktori email:", error);
-                    });
-                }
-            });
-        }).catch((error) => {
-            console.error("Gagal memuat hak akses untuk direktori email:", error);
-            tampilkanNotifikasi("Gagal memuat pengaturan hak akses direktori email.", "error");
+    const populateRoleFilter = () => {
+        if (!sdmRoleFilter) return;
+        const prev = sdmRoleFilter.value;
+        const list = employeeRoleList().filter((r) => r !== "Super Admin");
+        sdmRoleFilter.innerHTML = `<option value="">Semua Jabatan</option>${list.map((r) => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join("")}`;
+        if (prev && list.includes(prev)) sdmRoleFilter.value = prev;
+    };
+    populateRoleFilter();
+    window.addEventListener("role-permissions-updated", populateRoleFilter);
+
+    const renderEmployeesTable = () => {
+        const keyword = (sdmSearch?.value || "").trim().toLowerCase();
+        const roleFilterVal = sdmRoleFilter?.value || "";
+        const filtered = visibleEmployees.filter(({ data, employeeRoles }) => {
+            if (roleFilterVal && !employeeRoles.includes(roleFilterVal)) return false;
+            if (keyword) {
+                const hay = [data.nama, data.email, data.no_wa, data.asrama, employeeRoles.join(" ")].join(" ").toLowerCase();
+                if (!hay.includes(keyword)) return false;
+            }
+            return true;
         });
-        tabelPegawai.innerHTML = ""; // Bersihkan tabel lama
 
-        if (snapshot.empty) {
-            tabelPegawai.innerHTML = `<tr><td colspan="3" class="text-center text-muted">Belum ada data</td></tr>`;
+        if (sdmCountLabel) {
+            sdmCountLabel.textContent = visibleEmployees.length
+                ? `Menampilkan ${filtered.length} dari ${visibleEmployees.length} pegawai`
+                : "";
+        }
+
+        tabelPegawai.innerHTML = "";
+        if (!filtered.length) {
+            tabelPegawai.innerHTML = `<tr><td colspan="3" class="text-center text-muted">${visibleEmployees.length ? "Tidak ada pegawai yang cocok dengan filter." : "Belum ada pegawai. Akun Super Admin dan akun anak tidak ditampilkan dalam daftar ini."}</td></tr>`;
             return;
         }
 
-        let visibleEmployeeCount = 0;
-        snapshot.forEach((docSnap) => {
-            const data = docSnap.data();
-            const id = docSnap.id;
-            const employeeRoles = Array.isArray(data.roles) ? data.roles : [data.role].filter(Boolean);
-            if (employeeRoles.includes("Super Admin") || data.jenis_akun === "anak") return;
-            visibleEmployeeCount += 1;
+        filtered.forEach(({ id, data, employeeRoles }) => {
             const details = [
                 ["Email", data.email], ["Nomor WhatsApp", data.no_wa], ["NIK", data.nik],
                 ["Asrama Pengasuh", data.asrama],
@@ -335,12 +331,11 @@ export async function initSDM() {
                     <span>${escapeHtml(role)}</span>
                 </label>`).join("");
             
-            // Buat baris (tr) baru
             const tr = document.createElement("tr");
             tr.innerHTML = `
                 <td>
                     <strong>${escapeHtml(data.nama)}</strong><br>
-                    <span style="font-size: 12px; color: gray;">${escapeHtml(data.email)} | ${escapeHtml(data.no_wa)}</span>
+                    <span style="font-size: 12px; color: gray;">${escapeHtml(data.email)} | ${escapeHtml(data.no_wa || "-")}</span>
                 </td>
                 <td>
                     <span style="background: #e5e7eb; padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold;">
@@ -352,7 +347,26 @@ export async function initSDM() {
                         <summary>Lihat data lengkap</summary>
                         <div class="employee-row-detail-grid">${details}<p><strong>Jenis akun:</strong> ${escapeHtml(data.jenis_akun || "Pegawai")}</p></div>
                     </details>
-                    ${canManageEmployees ? `<details class="employee-role-editor">
+                    ${canManageEmployees ? `<details class="employee-row-details employee-inline-edit">
+                        <summary>Edit biodata</summary>
+                        <form data-employee-profile="${escapeHtml(id)}">
+                            <label>Nama lengkap<input name="nama" value="${escapeHtml(data.nama || "")}" minlength="2" required></label>
+                            <label>Nomor WA<input name="no_wa" value="${escapeHtml(data.no_wa || "")}"></label>
+                            <label>NIK<input name="nik" value="${escapeHtml(data.nik || "")}"></label>
+                            <label>Jenis kelamin
+                                <select name="jenis_kelamin">
+                                    <option value="" ${!data.jenis_kelamin ? "selected" : ""}>Belum dipilih</option>
+                                    <option value="Laki-laki" ${data.jenis_kelamin === "Laki-laki" ? "selected" : ""}>Laki-laki</option>
+                                    <option value="Perempuan" ${data.jenis_kelamin === "Perempuan" ? "selected" : ""}>Perempuan</option>
+                                </select>
+                            </label>
+                            <label>Pendidikan terakhir<input name="pendidikan" value="${escapeHtml(data.pendidikan || "")}"></label>
+                            <label>Alamat<input name="alamat" value="${escapeHtml(data.alamat || "")}"></label>
+                            <label>Kontak darurat<input name="kontak_darurat" value="${escapeHtml(data.kontak_darurat || "")}"></label>
+                            <button type="submit" class="btn-primary">Simpan Biodata</button>
+                        </form>
+                    </details>
+                    <details class="employee-role-editor">
                         <summary>Ubah jabatan</summary>
                         <form data-employee-roles="${escapeHtml(id)}">
                             <div class="employee-role-edit-options">${roleCheckboxes}</div>
@@ -368,9 +382,39 @@ export async function initSDM() {
             `;
             tabelPegawai.appendChild(tr);
         });
-        if (!visibleEmployeeCount) {
-            tabelPegawai.innerHTML = `<tr><td colspan="3" class="text-center text-muted">Belum ada pegawai. Akun Super Admin dan akun anak tidak ditampilkan dalam daftar ini.</td></tr>`;
-        }
+
+        viewSdm.querySelectorAll("[data-employee-profile]").forEach((form) => {
+            form.onsubmit = async (event) => {
+                event.preventDefault();
+                const empId = form.dataset.employeeProfile;
+                const fd = new FormData(form);
+                const nama = String(fd.get("nama") || "").trim();
+                if (nama.length < 2) {
+                    tampilkanNotifikasi("Nama lengkap minimal 2 karakter.", "error");
+                    return;
+                }
+                const button = form.querySelector("button[type='submit']");
+                button.disabled = true;
+                try {
+                    await setDoc(doc(db, "pegawai", empId), {
+                        nama,
+                        no_wa: String(fd.get("no_wa") || "").trim(),
+                        nik: String(fd.get("nik") || "").trim(),
+                        jenis_kelamin: String(fd.get("jenis_kelamin") || "").trim(),
+                        pendidikan: String(fd.get("pendidikan") || "").trim(),
+                        alamat: String(fd.get("alamat") || "").trim(),
+                        kontak_darurat: String(fd.get("kontak_darurat") || "").trim(),
+                        updated_by: auth.currentUser.uid
+                    }, { merge: true });
+                    tampilkanNotifikasi("Biodata pegawai berhasil diperbarui.", "success");
+                } catch (error) {
+                    console.error(error);
+                    tampilkanNotifikasi("Gagal memperbarui biodata pegawai. Periksa hak akses.", "error");
+                } finally {
+                    button.disabled = false;
+                }
+            };
+        });
 
         viewSdm.querySelectorAll("[data-employee-roles]").forEach((form) => {
             const dormField = form.querySelector("[data-employee-dorm-field]");
@@ -427,10 +471,10 @@ export async function initSDM() {
         viewSdm.querySelectorAll(".btn-hapus").forEach(btn => {
             btn.onclick = async (e) => {
                 const idHapus = e.currentTarget.getAttribute("data-id");
-                if (confirm("Yakin ingin menghapus pegawai ini?")) {
+                if (confirm("Hapus profil pegawai ini dari portal?\n\nCatatan: Akses portal langsung dicabut, namun akun email di Firebase Authentication tetap tersimpan di Firebase Console bila perlu dihapus permanen.")) {
                     try {
                         await deleteDoc(doc(db, "pegawai", idHapus));
-                        tampilkanNotifikasi("Pegawai dihapus.", "success");
+                        tampilkanNotifikasi("Pegawai dihapus dari portal.", "success");
                     } catch (error) {
                         console.error("Gagal menghapus data pegawai:", error);
                         tampilkanNotifikasi("Gagal menghapus pegawai. Periksa hak akses dan status akun.", "error");
@@ -438,6 +482,60 @@ export async function initSDM() {
                 }
             };
         });
+    };
+
+    sdmSearch?.addEventListener("input", renderEmployeesTable);
+    sdmRoleFilter?.addEventListener("change", renderEmployeesTable);
+
+    const accessSettingsPromise = getDoc(doc(db, "pengaturan", "otoritas"))
+        .then((snapshot) => snapshot.exists() ? snapshot.data().roles || {} : {});
+    unsubscribeEmployeeSnapshot = onSnapshot(pegawaiRef, (snapshot) => {
+        accessSettingsPromise.then((configuredRoles) => {
+            snapshot.docChanges().forEach((change) => {
+                const directoryRef = doc(db, "pegawai_email", change.doc.id);
+                if (change.type === "removed") {
+                    deleteDoc(directoryRef).catch((error) => {
+                        console.error("Gagal menghapus entri direktori pegawai:", error);
+                        tampilkanNotifikasi("Gagal memperbarui direktori email pegawai.", "error");
+                    });
+                    return;
+                }
+
+                const employee = change.doc.data();
+                const employeeRoles = Array.isArray(employee.roles) ? employee.roles : [employee.role].filter(Boolean);
+                if (canManageEmployees && employee.jenis_akun !== "anak"
+                    && employeeRoles.some((role) => roleCanUseInternalMail(role, configuredRoles))
+                    && employee.nama && employee.email) {
+                    setDoc(directoryRef, {
+                        nama: employee.nama,
+                        email: employee.email,
+                        role: employee.role,
+                        roles: employeeRoles,
+                        updated_at: serverTimestamp()
+                    }).catch((error) => {
+                        console.error("Gagal menyinkronkan pegawai ke direktori email:", error);
+                        tampilkanNotifikasi("Gagal memperbarui daftar penerima email.", "error");
+                    });
+                } else if (canManageEmployees) {
+                    deleteDoc(directoryRef).catch((error) => {
+                        console.error("Gagal menyinkronkan hak akses direktori email:", error);
+                    });
+                }
+            });
+        }).catch((error) => {
+            console.error("Gagal memuat hak akses untuk direktori email:", error);
+            tampilkanNotifikasi("Gagal memuat pengaturan hak akses direktori email.", "error");
+        });
+
+        visibleEmployees = [];
+        snapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            const employeeRoles = Array.isArray(data.roles) ? data.roles : [data.role].filter(Boolean);
+            if (employeeRoles.includes("Super Admin") || data.jenis_akun === "anak") return;
+            visibleEmployees.push({ id: docSnap.id, data, employeeRoles });
+        });
+        visibleEmployees.sort((a, b) => String(a.data.nama || "").localeCompare(String(b.data.nama || ""), "id"));
+        renderEmployeesTable();
     }, (error) => {
         console.error(error);
         tabelPegawai.innerHTML = `<tr><td colspan="3" class="text-center text-danger">Gagal memuat data pegawai.</td></tr>`;

@@ -1,19 +1,19 @@
 // portal/js/app.js
 
-import { prosesLogin, prosesLogoutFirebase, pantauSesiLogin, kirimLinkResetPassword } from './auth/login.js';
+import { prosesLogin, prosesLogoutFirebase, pantauSesiLogin, kirimLinkResetPassword } from './auth/login.js?v=20261221-4';
 
 // Impor fungsi inisialisasi dari masing-masing modul
-import { initDashboard } from './modules/dashboard.js?v=20261221-1';
-import { initSDM } from './modules/sdm.js?v=20261221-1';
-import { initAnak } from './modules/anak.js?v=20261221-1';
-import { initKeuangan } from './modules/keuangan.js?v=20261221-1';
-import { initTahfidz } from './modules/tahfidz.js?v=20261221-2';
-import { initAsrama } from './modules/asrama.js?v=20261221-2';
-import { initInventaris } from './modules/inventaris.js?v=20261221-2';
+import { initDashboard } from './modules/dashboard.js?v=20261221-4';
+import { initSDM } from './modules/sdm.js?v=20261221-4';
+import { initAnak } from './modules/anak.js?v=20261221-4';
+import { initKeuangan } from './modules/keuangan.js?v=20261221-4';
+import { initTahfidz } from './modules/tahfidz.js?v=20261221-4';
+import { initAsrama } from './modules/asrama.js?v=20261221-4';
+import { initInventaris } from './modules/inventaris.js?v=20261221-4';
 import { initMikro } from './modules/mikro.js?v=20261221-3';
 import { initPortalAnak } from './modules/portal-anak.js?v=20261221-3';
-import { initPresensi } from './modules/presensi.js?v=20261221-2';
-import { initPengaturan } from './modules/pengaturan.js?v=20261221-1';
+import { initPresensi } from './modules/presensi.js?v=20261221-4';
+import { initPengaturan } from './modules/pengaturan.js?v=20261221-4';
 import { initProfilPegawai } from './modules/profil-pegawai.js?v=20261221-3';
 import { initEmailInternal } from './modules/email.js?v=20261221-2';
 import { initKegiatan } from './modules/kegiatan.js?v=20261221-1';
@@ -76,13 +76,27 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnLogin = formLogin.querySelector("button[type='submit']");
     if(btnLogin) btnLogin.id = "btn-login";
     btnToggleSidebar.addEventListener("click", () => {
-        const isOpen = layarAplikasi.classList.toggle("sidebar-open");
-        btnToggleSidebar.setAttribute("aria-expanded", String(isOpen));
+        if (window.innerWidth <= 900) {
+            const isOpen = layarAplikasi.classList.toggle("sidebar-open");
+            btnToggleSidebar.setAttribute("aria-expanded", String(isOpen));
+        } else {
+            const isCollapsed = layarAplikasi.classList.toggle("sidebar-collapsed");
+            btnToggleSidebar.setAttribute("aria-expanded", String(!isCollapsed));
+        }
+    });
+    layarAplikasi.addEventListener("click", (event) => {
+        if (window.innerWidth <= 900
+            && layarAplikasi.classList.contains("sidebar-open")
+            && !event.target.closest(".sidebar")
+            && !event.target.closest("#btn-toggle-sidebar")) {
+            layarAplikasi.classList.remove("sidebar-open");
+            btnToggleSidebar.setAttribute("aria-expanded", "false");
+        }
     });
     document.querySelectorAll(".nav-link").forEach((link) => {
         link.addEventListener("click", () => {
             layarAplikasi.classList.remove("sidebar-open");
-            btnToggleSidebar.setAttribute("aria-expanded", "false");
+            if (window.innerWidth <= 900) btnToggleSidebar.setAttribute("aria-expanded", "false");
         });
     });
 
@@ -256,6 +270,11 @@ document.addEventListener("DOMContentLoaded", () => {
         const activeLink = document.querySelector(`.nav-link[href="${hash}"]`);
         if (activeLink) {
             activeLink.classList.add("active");
+        }
+
+        // d. Segarkan Dasbor otomatis setiap kali pengguna kembali ke #dashboard setelah inisialisasi
+        if (isModulesInitialized && (viewName === "dashboard" || !targetView)) {
+            initDashboard();
         }
     }
 

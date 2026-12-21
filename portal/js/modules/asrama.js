@@ -3,7 +3,7 @@
 import { auth, db } from '../config/firebase.js';
 import { collection, addDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 import { escapeHtml, tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js';
-import { pasangImporEkspor } from '../utils/data-transfer.js?v=20261128-1';
+import { pasangImporEkspor } from '../utils/data-transfer.js?v=20261221-4';
 import { getSelectedChildRadio, loadChildPickerContext, renderChildRadioPicker } from '../utils/child-picker.js?v=20261129-1';
 
 let unsubscribeAsramaChildren;
@@ -43,6 +43,16 @@ export async function initAsrama() {
 
             <h3 style="margin-top: 30px; margin-bottom: 15px;">Buku Penghubung Asrama</h3>
             <div class="card">
+                <div class="table-filter-bar">
+                    <input type="search" id="asrama-filter-search" placeholder="Cari nama santri atau deskripsi kejadian..." aria-label="Cari jurnal asrama">
+                    <select id="asrama-filter-jenis" aria-label="Filter jenis catatan">
+                        <option value="">Semua Jenis</option>
+                        <option value="Kebaikan">Kebaikan / Prestasi</option>
+                        <option value="Pelanggaran">Pelanggaran Adab</option>
+                        <option value="Kesehatan">Kesehatan / Medis</option>
+                    </select>
+                    <span id="asrama-filter-count" class="table-filter-count"></span>
+                </div>
                 <table class="table">
                     <thead><tr><th>Nama & Tanggal</th><th>Jenis</th><th>Deskripsi</th></tr></thead>
                     <tbody id="tabel-jurnal"></tbody>
@@ -113,37 +123,60 @@ export async function initAsrama() {
         }
     };
 
-    // 3. TAMPILKAN TABEL JURNAL
+    // 3. TAMPILKAN TABEL JURNAL + FILTER CEPAT
     const tabelJurnal = document.getElementById("tabel-jurnal");
-    const qJurnal = query(collection(db, "jurnal_asrama"), orderBy("tanggal", "desc"));
-    
-    unsubscribeAsramaJurnal = onSnapshot(qJurnal, (snapshot) => {
-        if (snapshot.empty) {
-            tabelJurnal.innerHTML = `<tr><td colspan="3" class="text-center text-muted">Belum ada data</td></tr>`;
+    const searchInput = document.getElementById("asrama-filter-search");
+    const jenisFilter = document.getElementById("asrama-filter-jenis");
+    const countLabel = document.getElementById("asrama-filter-count");
+    let allJurnalRecords = [];
+
+    const renderJurnalTable = () => {
+        const keyword = (searchInput?.value || "").trim().toLowerCase();
+        const jenisVal = jenisFilter?.value || "";
+        const filtered = allJurnalRecords.filter((data) => {
+            if (jenisVal && data.jenis !== jenisVal) return false;
+            if (keyword) {
+                const hay = `${data.nama_santri || ""} ${data.jenis || ""} ${data.deskripsi || ""}`.toLowerCase();
+                if (!hay.includes(keyword)) return false;
+            }
+            return true;
+        });
+        if (countLabel) {
+            countLabel.textContent = allJurnalRecords.length
+                ? `Menampilkan ${filtered.length} dari ${allJurnalRecords.length} catatan`
+                : "";
+        }
+        if (!filtered.length) {
+            tabelJurnal.innerHTML = `<tr><td colspan="3" class="text-center text-muted">${allJurnalRecords.length ? "Tidak ada catatan yang cocok dengan filter." : "Belum ada data"}</td></tr>`;
             return;
         }
-
-        const rows = [];
-        snapshot.forEach((docSnap) => {
-            const data = docSnap.data();
+        const rows = filtered.map((data) => {
             const dt = new Date(data.tanggal);
             const tgl = Number.isNaN(dt.getTime()) ? "-" : dt.toLocaleDateString("id-ID");
-            
             let badge = "";
             if (data.jenis === "Kebaikan") badge = `<span style="color:green; font-weight:bold;">[+] Prestasi</span>`;
             else if (data.jenis === "Pelanggaran") badge = `<span style="color:red; font-weight:bold;">[-] Pelanggaran</span>`;
             else if (data.jenis === "Kesehatan") badge = `<span style="color:orange; font-weight:bold;">[!] Medis</span>`;
             else badge = `<span style="font-weight:bold;">${escapeHtml(data.jenis || "-")}</span>`;
 
-            rows.push(`
+            return `
                 <tr>
                     <td><strong>${escapeHtml(data.nama_santri || "-")}</strong><br><small style="color:gray">${escapeHtml(tgl)}</small></td>
                     <td>${badge}</td>
                     <td>${escapeHtml(data.deskripsi || "-")}</td>
                 </tr>
-            `);
+            `;
         });
         tabelJurnal.innerHTML = rows.join("");
+    };
+
+    searchInput?.addEventListener("input", renderJurnalTable);
+    jenisFilter?.addEventListener("change", renderJurnalTable);
+
+    const qJurnal = query(collection(db, "jurnal_asrama"), orderBy("tanggal", "desc"));
+    unsubscribeAsramaJurnal = onSnapshot(qJurnal, (snapshot) => {
+        allJurnalRecords = snapshot.docs.map((docSnap) => docSnap.data());
+        renderJurnalTable();
     }, (error) => {
         console.error(error);
         tabelJurnal.innerHTML = `<tr><td colspan="3" class="text-center text-danger">Gagal memuat jurnal asrama.</td></tr>`;

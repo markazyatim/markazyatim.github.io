@@ -8,6 +8,7 @@ import {
     writeBatch
 } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 import { escapeHtml, tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js';
+import { pasangEksporSaja } from '../utils/data-transfer.js?v=20261221-4';
 
 const INVENTORY_COLLECTION = "inventaris";
 const PUBLIC_INVENTORY_COLLECTION = "inventaris_publik";
@@ -58,9 +59,19 @@ export async function initInventaris() {
                     </div>
                 </form>
             </div>
-            <div class="card mt-20">
+            <div class="card mt-20" id="inventaris-list-card">
                 <h3>Daftar Barang</h3>
-                <table class="table mt-20">
+                <div class="table-filter-bar mt-20">
+                    <input type="search" id="inventaris-filter-search" placeholder="Cari nama barang, kategori, lokasi, atau catatan..." aria-label="Cari inventaris">
+                    <select id="inventaris-filter-kondisi" aria-label="Filter kondisi barang">
+                        <option value="">Semua Kondisi</option>
+                        <option value="Baik">Baik</option>
+                        <option value="Perlu Perbaikan">Perlu Perbaikan</option>
+                        <option value="Rusak">Rusak</option>
+                    </select>
+                    <span id="inventaris-filter-count" class="table-filter-count"></span>
+                </div>
+                <table class="table">
                     <thead>
                         <tr><th>Nama</th><th>Kategori</th><th>Jumlah</th><th>Lokasi</th><th>Kondisi</th><th>Catatan internal</th><th>Aksi</th></tr>
                     </thead>
@@ -73,8 +84,29 @@ export async function initInventaris() {
     const form = document.getElementById("form-inventaris");
     const tableBody = document.getElementById("tabel-inventaris");
     const records = new Map();
+    let allItems = [];
     const resetButton = document.getElementById("btn-reset-inventaris");
     const submitButton = document.getElementById("btn-simpan-inventaris");
+    const searchInput = document.getElementById("inventaris-filter-search");
+    const kondisiFilter = document.getElementById("inventaris-filter-kondisi");
+    const countLabel = document.getElementById("inventaris-filter-count");
+
+    pasangEksporSaja({
+        root: document.getElementById("inventaris-list-card") || tableBody.closest(".card"),
+        beforeSelector: ".table-filter-bar",
+        getRecords: async () => allItems.map(({ data }) => data),
+        fields: ["nama_barang", "kategori", "jumlah", "lokasi", "kondisi", "catatan"],
+        fieldLabels: {
+            nama_barang: "Nama Barang",
+            kategori: "Kategori",
+            jumlah: "Jumlah",
+            lokasi: "Lokasi / Asrama",
+            kondisi: "Kondisi",
+            catatan: "Catatan Internal"
+        },
+        fileName: "inventaris-asrama",
+        label: "Inventaris Asrama"
+    });
 
     function resetForm() {
         form.reset();
@@ -82,9 +114,26 @@ export async function initInventaris() {
         submitButton.textContent = "Simpan Inventaris";
     }
 
-    function renderRows(items) {
+    function renderRows() {
+        const keyword = (searchInput?.value || "").trim().toLowerCase();
+        const kondisiVal = kondisiFilter?.value || "";
+        const items = allItems.filter(({ data }) => {
+            if (kondisiVal && data.kondisi !== kondisiVal) return false;
+            if (keyword) {
+                const hay = `${data.nama_barang || ""} ${data.kategori || ""} ${data.lokasi || ""} ${data.catatan || ""}`.toLowerCase();
+                if (!hay.includes(keyword)) return false;
+            }
+            return true;
+        });
+
+        if (countLabel) {
+            countLabel.textContent = allItems.length
+                ? `Menampilkan ${items.length} dari ${allItems.length} barang`
+                : "";
+        }
+
         if (items.length === 0) {
-            tableBody.innerHTML = `<tr><td colspan="7" class="text-center text-muted">Belum ada data inventaris.</td></tr>`;
+            tableBody.innerHTML = `<tr><td colspan="7" class="text-center text-muted">${allItems.length ? "Tidak ada barang yang cocok dengan filter." : "Belum ada data inventaris."}</td></tr>`;
             return;
         }
 
@@ -109,6 +158,9 @@ export async function initInventaris() {
                 </tr>`;
         }).join("");
     }
+
+    searchInput?.addEventListener("input", renderRows);
+    kondisiFilter?.addEventListener("change", renderRows);
 
     resetButton.onclick = resetForm;
     form.onsubmit = async (event) => {
@@ -218,12 +270,12 @@ export async function initInventaris() {
 
     unsubscribeInventorySnapshot = onSnapshot(query(collection(db, INVENTORY_COLLECTION), orderBy("nama_barang")), (snapshot) => {
         records.clear();
-        const items = snapshot.docs.map((documentSnapshot) => {
+        allItems = snapshot.docs.map((documentSnapshot) => {
             const item = { id: documentSnapshot.id, data: documentSnapshot.data() };
             records.set(item.id, item);
             return item;
         });
-        renderRows(items);
+        renderRows();
     }, (error) => {
         console.error("Gagal memuat inventaris:", error);
         tableBody.innerHTML = `<tr><td colspan="7" class="text-center text-danger">Gagal memuat data inventaris.</td></tr>`;

@@ -10,7 +10,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-auth.js";
 import { deleteApp } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-app.js";
 import { tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js';
-import { pasangImporEkspor } from '../utils/data-transfer.js?v=20261128-1';
+import { pasangImporEkspor } from '../utils/data-transfer.js?v=20261221-4';
 import { uploadImageToCloudinary } from '../config/cloud.js';
 import { getSelectedChildRadio, renderChildRadioPicker } from '../utils/child-picker.js?v=20261129-1';
 import { updatePublicStatisticsFromChildren } from '../utils/public-statistics.js?v=20261129-1';
@@ -73,13 +73,14 @@ export async function initAnak() {
     if (!document.getElementById("form-tambah-anak-container")) {
         const formHTML = `
             <div id="form-tambah-anak-container" class="card mt-20 hidden" style="border: 1px solid var(--secondary);">
-                <h3 style="margin-bottom: 15px; color: var(--secondary);">Registrasi Anak Asuh Baru</h3>
+                <h3 id="form-anak-heading" style="margin-bottom: 15px; color: var(--secondary);">Registrasi Anak Asuh Baru</h3>
                 <form id="form-tambah-anak">
+                    <input type="hidden" id="edit-anak-id" value="">
                     <div class="child-record-grid">
                         <div class="form-group"><label for="input-nama-anak">Nama Anak</label><input id="input-nama-anak" name="nama" required></div>
                         <div class="form-group"><label for="input-nama-panggilan-anak">Nama Panggilan</label><input id="input-nama-panggilan-anak" name="nama_panggilan" required></div>
                         <div class="form-group"><label for="input-username-anak">Username Portal</label><input id="input-username-anak" name="username" readonly required><small>Username otomatis mengikuti nama panggilan. Login portal tetap menggunakan email.</small></div>
-                        <div class="form-group"><label for="input-email-anak">Email untuk login portal anak</label><input id="input-email-anak" name="email" type="email" autocomplete="email" required><small>Password awal menggunakan tanggal lahir format ddmmyy dan akan diminta untuk diganti saat login pertama.</small></div>
+                        <div class="form-group"><label for="input-email-anak">Email untuk login portal anak</label><input id="input-email-anak" name="email" type="email" autocomplete="email" required><small id="input-email-anak-hint">Password awal menggunakan tanggal lahir format ddmmyy dan akan diminta untuk diganti saat login pertama.</small></div>
                         <div class="form-group"><label for="input-nik-anak">NIK</label><input id="input-nik-anak" name="nik" inputmode="numeric"></div>
                         <div class="form-group"><label for="input-kk-anak">KK</label><input id="input-kk-anak" name="kk" inputmode="numeric"></div>
                         <div class="form-group"><label for="input-tempat-lahir-anak">Tempat Lahir</label><input id="input-tempat-lahir-anak" name="tempat_lahir"></div>
@@ -94,7 +95,7 @@ export async function initAnak() {
                         <div class="form-group"><label for="input-tanggal-masuk-anak">Tanggal Masuk</label><input id="input-tanggal-masuk-anak" name="tanggal_masuk" type="date"></div>
                         <div class="form-group"><label for="input-anak-ke-anak">Anak ke</label><input id="input-anak-ke-anak" name="anak_ke" type="number" min="1"></div>
                         <div class="form-group"><label for="input-jumlah-saudara-anak">Jlh Saudara</label><input id="input-jumlah-saudara-anak" name="jumlah_saudara" type="number" min="0"></div>
-                        <div class="form-group"><label for="input-status-anak">Status</label><select id="input-status-anak" name="status" required><option value="">Pilih status</option><option value="Yatim">Yatim</option><option value="Piatu">Piatu</option><option value="Yatim Piatu">Yatim Piatu</option><option value="Dhuafa">Dhuafa</option></select></div>
+                        <div class="form-group"><label for="input-status-anak">Status</label><select id="input-status-anak" name="status" required><option value="">Pilih status</option><option value="Yatim">Yatim</option><option value="Piatu">Piatu</option><option value="Yatim Piatu">Yatim Piatu</option><option value="Dhuafa">Dhuafa</option><option value="Alumni / Tidak Aktif">Alumni / Tidak Aktif</option></select></div>
                         <div class="form-group"><label for="input-asrama-anak">Asrama</label><input id="input-asrama-anak" name="asrama" required></div>
                         <div class="form-group"><label for="input-musyrif-anak">Musyrif</label><input id="input-musyrif-anak" name="musyrif" required></div>
                         <div class="form-group"><label for="input-riwayat-medis-anak">Riwayat Medis</label><textarea id="input-riwayat-medis-anak" name="riwayat_medis" rows="2"></textarea></div>
@@ -108,6 +109,24 @@ export async function initAnak() {
             </div>
         `;
         viewAnak.querySelector('.flex-between').insertAdjacentHTML('afterend', formHTML);
+    }
+    if (!document.getElementById("anak-filter-bar")) {
+        const tableCard = tabelAnak.closest(".card");
+        tableCard?.insertAdjacentHTML("afterbegin", `
+            <div id="anak-filter-bar" class="table-filter-bar">
+                <input type="search" id="anak-filter-search" placeholder="Cari nama, NIK, asrama, musyrif, atau orang tua..." aria-label="Cari buku induk anak">
+                <select id="anak-filter-asrama" aria-label="Filter asrama"><option value="">Semua Asrama</option></select>
+                <select id="anak-filter-status" aria-label="Filter status">
+                    <option value="">Semua Status</option>
+                    <option value="Yatim">Yatim</option>
+                    <option value="Piatu">Piatu</option>
+                    <option value="Yatim Piatu">Yatim Piatu</option>
+                    <option value="Dhuafa">Dhuafa</option>
+                    <option value="Alumni / Tidak Aktif">Alumni / Tidak Aktif</option>
+                </select>
+                <span id="anak-filter-count" class="table-filter-count"></span>
+            </div>
+        `);
     }
 
     async function syncChildContactDirectory(childDocs) {
@@ -162,41 +181,125 @@ export async function initAnak() {
 
     const btnTambah = viewAnak.querySelector('.flex-between .btn-primary');
     const formContainer = document.getElementById("form-tambah-anak-container");
+    const formHeading = document.getElementById("form-anak-heading");
+    const editIdInput = document.getElementById("edit-anak-id");
     const btnBatal = document.getElementById("btn-batal-anak");
+    const btnSimpanAnak = document.getElementById("btn-simpan-anak");
     const formAnak = document.getElementById("form-tambah-anak");
+    const emailInput = document.getElementById("input-email-anak");
+    const emailHint = document.getElementById("input-email-anak-hint");
     const achievementForm = document.getElementById("form-prestasi-anak");
     const achievementChildSelect = document.getElementById("prestasi-anak-select");
     const nicknameInput = document.getElementById("input-nama-panggilan-anak");
     const usernameInput = document.getElementById("input-username-anak");
+    let latestChildDocs = [];
+
     nicknameInput.oninput = () => { usernameInput.value = nicknameInput.value.trim(); };
 
-    btnTambah.onclick = () => formContainer.classList.remove("hidden");
+    const resetChildFormMode = () => {
+        formAnak.reset();
+        editIdInput.value = "";
+        formHeading.textContent = "Registrasi Anak Asuh Baru";
+        btnSimpanAnak.textContent = "Simpan Data";
+        emailInput.readOnly = false;
+        emailInput.required = true;
+        nicknameInput.required = true;
+        usernameInput.required = true;
+        if (emailHint) {
+            emailHint.textContent = "Password awal menggunakan tanggal lahir format ddmmyy dan akan diminta untuk diganti saat login pertama.";
+        }
+    };
+
+    const openEditChildForm = (childId, data) => {
+        resetChildFormMode();
+        editIdInput.value = childId;
+        formHeading.textContent = `Edit Data Anak — ${data.nama || ""}`;
+        btnSimpanAnak.textContent = "Simpan Perubahan";
+        CHILD_FIELDS.forEach((field) => {
+            const input = formAnak.elements.namedItem(field);
+            if (!input) return;
+            if (field === "musyrif") {
+                input.value = data.musyrif || data.halaqoh || "";
+            } else {
+                input.value = data[field] ?? "";
+            }
+        });
+        if (!usernameInput.value && nicknameInput.value) {
+            usernameInput.value = nicknameInput.value.trim();
+        }
+        emailInput.required = false;
+        nicknameInput.required = false;
+        usernameInput.required = false;
+        if (data.akun_uid) {
+            emailInput.readOnly = true;
+            if (emailHint) {
+                emailHint.textContent = "Email login terkunci karena akun Portal Anak sudah aktif.";
+            }
+        } else if (emailHint) {
+            emailHint.textContent = "Opsional saat mengubah biodata. Gunakan tombol Buat akun portal jika ingin membuat akun login.";
+        }
+        formContainer.classList.remove("hidden");
+        formContainer.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        document.getElementById("input-nama-anak")?.focus();
+    };
+
+    btnTambah.onclick = () => {
+        resetChildFormMode();
+        formContainer.classList.remove("hidden");
+        formContainer.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    };
     btnBatal.onclick = () => {
         formContainer.classList.add("hidden");
-        formAnak.reset();
+        resetChildFormMode();
     };
 
     formAnak.onsubmit = async (e) => {
         e.preventDefault();
-        setTombolLoading("btn-simpan-anak", true, "Simpan Data");
+        const editingId = editIdInput.value.trim();
+        const defaultBtnLabel = editingId ? "Simpan Perubahan" : "Simpan Data";
+        setTombolLoading("btn-simpan-anak", true, defaultBtnLabel);
 
         try {
             const fotoFile = document.getElementById("input-foto-anak").files[0];
             const foto = fotoFile ? await uploadImageToCloudinary(fotoFile, "foto-anak") : null;
             const formValues = Object.fromEntries(new FormData(formAnak).entries());
-            const childRecord = Object.fromEntries(CHILD_FIELDS.map((field) => [field, formValues[field] || ""]));
-            childRecord.username = childRecord.nama_panggilan.trim();
-            childRecord.nama_panggilan = childRecord.nama_panggilan.trim();
+            const childRecord = Object.fromEntries(CHILD_FIELDS.map((field) => [field, String(formValues[field] ?? "").trim()]));
+            childRecord.username = childRecord.nama_panggilan || childRecord.username;
             if (childRecord.anak_ke) childRecord.anak_ke = Number(childRecord.anak_ke);
             if (childRecord.jumlah_saudara) childRecord.jumlah_saudara = Number(childRecord.jumlah_saudara);
             if (!auth.currentUser) throw new Error("Sesi login berakhir. Silakan masuk kembali.");
 
-            if (canProvisionChildAccounts) {
+            if (editingId) {
+                const existingDoc = latestChildDocs.find((item) => item.id === editingId)?.data();
+                const updatePayload = {
+                    ...childRecord,
+                    halaqoh: childRecord.musyrif,
+                    updated_by: auth.currentUser.uid,
+                    updated_at: new Date().toISOString()
+                };
+                if (existingDoc?.akun_uid) {
+                    updatePayload.email = existingDoc.email || childRecord.email;
+                }
+                if (foto) {
+                    updatePayload.foto_url = foto.url;
+                    updatePayload.foto_media_id = foto.id;
+                    updatePayload.foto_public_id = foto.public_id;
+                }
+                await updateDoc(doc(db, "anak", editingId), updatePayload);
+                if (existingDoc?.akun_uid && canProvisionChildAccounts && childRecord.nama && childRecord.nama !== existingDoc.nama) {
+                    await updateDoc(doc(db, "pegawai", existingDoc.akun_uid), {
+                        nama: childRecord.nama,
+                        updated_by: auth.currentUser.uid
+                    }).catch((syncErr) => console.error("Gagal menyinkronkan nama akun portal anak:", syncErr));
+                }
+                tampilkanNotifikasi("Data anak berhasil diperbarui.", "success");
+            } else if (canProvisionChildAccounts) {
                 await buatAkunPortalAnak(childRecord, {
                     createdBy: auth.currentUser.uid,
                     foto,
                     createRecord: true
                 });
+                tampilkanNotifikasi("Data anak dan akun portal berhasil dibuat. Password awal mengikuti tanggal lahir (ddmmyy); minta anak menggantinya saat login pertama.", "success");
             } else {
                 await addDoc(collection(db, "anak"), {
                     ...childRecord,
@@ -207,18 +310,16 @@ export async function initAnak() {
                     created_by: auth.currentUser.uid,
                     created_at: serverTimestamp()
                 });
+                tampilkanNotifikasi("Data anak berhasil ditambahkan. Super Admin dapat membuat akun Portal Anak dari detail data ini.", "success");
             }
 
-            tampilkanNotifikasi(canProvisionChildAccounts
-                ? "Data anak dan akun portal berhasil dibuat. Password awal mengikuti tanggal lahir (ddmmyy); minta anak menggantinya saat login pertama."
-                : "Data anak berhasil ditambahkan. Super Admin dapat membuat akun Portal Anak dari detail data ini.", "success");
-            formAnak.reset();
+            resetChildFormMode();
             formContainer.classList.add("hidden");
         } catch (error) {
             console.error(error);
             tampilkanNotifikasi(error.message || "Gagal menyimpan data anak.", "error");
         } finally {
-            setTombolLoading("btn-simpan-anak", false, "Simpan Data");
+            setTombolLoading("btn-simpan-anak", false, editIdInput.value ? "Simpan Perubahan" : "Simpan Data");
         }
     };
     achievementForm.onsubmit = async (event) => {
@@ -250,31 +351,44 @@ export async function initAnak() {
         }
     };
 
-    // TAMPILKAN DATA ANAK SECARA REALTIME
-    const anakRef = collection(db, "anak");
-    unsubscribeChildrenSnapshot = onSnapshot(anakRef, { includeMetadataChanges: true }, (snapshot) => {
-        updatePublicStatisticsFromChildren(snapshot).catch((error) => {
-            console.error("Gagal memperbarui statistik publik dari Buku Induk:", error);
-            tampilkanNotifikasi("Statistik publik gagal diperbarui dari Buku Induk.", "error");
-        });
-        tabelAnak.innerHTML = ""; 
-        const children = snapshot.docs.map((childDoc) => ({ id: childDoc.id, data: childDoc.data() }));
-        renderChildRadioPicker(achievementChildSelect, children, childPickerContext, {
-            groupName: "prestasi-anak-radio",
-            legend: "Nama anak"
+    // TAMPILKAN DATA ANAK SECARA REALTIME + PENCARIAN & FILTER
+    const searchInput = document.getElementById("anak-filter-search");
+    const dormFilter = document.getElementById("anak-filter-asrama");
+    const statusFilter = document.getElementById("anak-filter-status");
+    const countLabel = document.getElementById("anak-filter-count");
+
+    const renderChildrenTable = () => {
+        const keyword = (searchInput?.value || "").trim().toLowerCase();
+        const selectedDorm = (dormFilter?.value || "").trim().toLowerCase();
+        const selectedStatus = statusFilter?.value || "";
+
+        const filteredDocs = latestChildDocs.filter((docSnap) => {
+            const data = docSnap.data();
+            if (selectedDorm && String(data.asrama || "").trim().toLowerCase() !== selectedDorm) return false;
+            if (selectedStatus && data.status !== selectedStatus) return false;
+            if (keyword) {
+                const hay = [
+                    data.nama, data.nama_panggilan, data.nik, data.asrama,
+                    data.musyrif, data.halaqoh, data.ayah, data.ibu, data.status
+                ].join(" ").toLowerCase();
+                if (!hay.includes(keyword)) return false;
+            }
+            return true;
         });
 
-        if (snapshot.empty) {
-            tabelAnak.innerHTML = `<tr><td colspan="20" class="text-center text-muted">Belum ada data</td></tr>`;
+        if (countLabel) {
+            countLabel.textContent = latestChildDocs.length
+                ? `Menampilkan ${filteredDocs.length} dari ${latestChildDocs.length} anak`
+                : "";
+        }
+
+        tabelAnak.innerHTML = "";
+        if (!filteredDocs.length) {
+            tabelAnak.innerHTML = `<tr><td colspan="20" class="text-center text-muted">${latestChildDocs.length ? "Tidak ada data anak yang cocok dengan filter." : "Belum ada data"}</td></tr>`;
             return;
         }
 
-        syncChildContactDirectory(snapshot.docs).catch((error) => {
-            console.error("Gagal menyinkronkan direktori kontak anak:", error);
-            tampilkanNotifikasi("Gagal memperbarui direktori kontak anak.", "error");
-        });
-
-        snapshot.forEach((docSnap) => {
+        filteredDocs.forEach((docSnap) => {
             const data = docSnap.data();
             const id = docSnap.id;
             
@@ -315,10 +429,21 @@ export async function initAnak() {
                                 <button type="submit" class="btn-primary">Buat akun</button>
                             </form>
                         </details>` : `<small class="text-muted">Akun portal belum dibuat</small>`}
-                    <button class="btn-icon text-danger btn-hapus-anak" data-id="${escapeHtml(id)}" title="Hapus"><i class="fas fa-trash"></i></button>
+                    <div class="action-btn-group">
+                        <button type="button" class="inventory-action-button btn-edit-anak" data-id="${escapeHtml(id)}" title="Edit biodata"><i class="fas fa-pen"></i> Edit</button>
+                        <button type="button" class="btn-icon text-danger btn-hapus-anak" data-id="${escapeHtml(id)}" title="Hapus"><i class="fas fa-trash"></i></button>
+                    </div>
                 </td>
             `;
             tabelAnak.appendChild(tr);
+        });
+
+        viewAnak.querySelectorAll(".btn-edit-anak").forEach((btn) => {
+            btn.onclick = (e) => {
+                const childId = e.currentTarget.getAttribute("data-id");
+                const childSnap = latestChildDocs.find((item) => item.id === childId);
+                if (childSnap) openEditChildForm(childId, childSnap.data());
+            };
         });
 
         viewAnak.querySelectorAll(".btn-hapus-anak").forEach(btn => {
@@ -326,9 +451,9 @@ export async function initAnak() {
                 const idHapus = e.currentTarget.getAttribute("data-id");
                 if (confirm("Hapus data anak ini secara permanen?")) {
                     try {
-                        const childData = snapshot.docs.find((item) => item.id === idHapus)?.data();
+                        const childData = latestChildDocs.find((item) => item.id === idHapus)?.data();
                         if (childData?.akun_uid) {
-                            tampilkanNotifikasi("Data ini sudah memiliki akun portal. Ubah status anak menjadi tidak aktif agar riwayat akun dan transaksi tetap aman.", "error");
+                            tampilkanNotifikasi("Data ini sudah memiliki akun portal. Klik Edit lalu ubah status menjadi Alumni / Tidak Aktif agar riwayat akun dan transaksi tetap aman.", "error");
                             return;
                         }
                         await deleteDoc(doc(db, "anak", idHapus));
@@ -344,7 +469,7 @@ export async function initAnak() {
             form.onsubmit = async (event) => {
                 event.preventDefault();
                 const childId = form.dataset.childAccount;
-                const childSnapshot = snapshot.docs.find((item) => item.id === childId);
+                const childSnapshot = latestChildDocs.find((item) => item.id === childId);
                 const existingChild = childSnapshot?.data();
                 if (!existingChild || existingChild.akun_uid) return;
                 const button = form.querySelector("button[type='submit']");
@@ -370,6 +495,49 @@ export async function initAnak() {
                 }
             };
         });
+    };
+
+    searchInput?.addEventListener("input", renderChildrenTable);
+    dormFilter?.addEventListener("change", renderChildrenTable);
+    statusFilter?.addEventListener("change", renderChildrenTable);
+
+    const anakRef = collection(db, "anak");
+    unsubscribeChildrenSnapshot = onSnapshot(anakRef, { includeMetadataChanges: true }, (snapshot) => {
+        updatePublicStatisticsFromChildren(snapshot).catch((error) => {
+            console.error("Gagal memperbarui statistik publik dari Buku Induk:", error);
+            tampilkanNotifikasi("Statistik publik gagal diperbarui dari Buku Induk.", "error");
+        });
+        latestChildDocs = snapshot.docs;
+        const children = snapshot.docs.map((childDoc) => ({ id: childDoc.id, data: childDoc.data() }));
+        renderChildRadioPicker(achievementChildSelect, children, childPickerContext, {
+            groupName: "prestasi-anak-radio",
+            legend: "Nama anak"
+        });
+
+        if (dormFilter) {
+            const prevDorm = dormFilter.value;
+            const dormMap = new Map();
+            children.forEach(({ data }) => {
+                const clean = String(data.asrama || "").trim();
+                const key = clean.toLowerCase();
+                if (key && !dormMap.has(key)) dormMap.set(key, clean);
+            });
+            const dormOptions = [...dormMap.values()].sort((a, b) => a.localeCompare(b, "id"));
+            dormFilter.innerHTML = `<option value="">Semua Asrama</option>${dormOptions.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join("")}`;
+            if (prevDorm && [...dormMap.keys()].includes(prevDorm.toLowerCase())) dormFilter.value = prevDorm;
+        }
+
+        if (snapshot.empty) {
+            renderChildrenTable();
+            return;
+        }
+
+        syncChildContactDirectory(snapshot.docs).catch((error) => {
+            console.error("Gagal menyinkronkan direktori kontak anak:", error);
+            tampilkanNotifikasi("Gagal memperbarui direktori kontak anak.", "error");
+        });
+
+        renderChildrenTable();
     }, (error) => {
         console.error(error);
         tabelAnak.innerHTML = `<tr><td colspan="20" class="text-center text-danger">Gagal memuat data anak.</td></tr>`;

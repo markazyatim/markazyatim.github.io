@@ -60,8 +60,7 @@ service cloud.firestore {
       return page in ['pengaturan', 'konten-publik']
         ? roleName == 'Super Admin'
         : roleName == 'Super Admin'
-        || page == 'inventaris' && roleName in ['Tata Usaha', 'Pengasuh']
-        || page == 'kegiatan' && roleName != 'Anak Asuh'
+        || page == 'dashboard'
         || roleName == 'Anak Asuh' && page in ['dashboard', 'portal-anak', 'email', 'profil-pegawai']
         || (permissions.keys().hasAny([roleName])
           ? page in permissions.get(roleName, [])
@@ -312,7 +311,9 @@ service cloud.firestore {
         && (!request.resource.data.keys().hasAny(['akun_uid'])
           || request.resource.data.akun_uid is string);
       allow delete: if hasPage('anak');
-      allow update: if isSuperAdmin();
+      allow update: if isSuperAdmin()
+        || (hasPage('anak')
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['akun_uid', 'created_by', 'created_at']));
     }
 
     match /presensi_pegawai/{id} {

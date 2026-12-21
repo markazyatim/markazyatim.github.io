@@ -12,6 +12,7 @@ import {
 import { uploadImageToCloudinary } from "../config/cloud.js";
 import { ambilLokasiGPS } from "../utils/hardware.js";
 import { setTombolLoading, tampilkanNotifikasi } from "../utils/ui.js";
+import { pasangEksporSaja } from "../utils/data-transfer.js?v=20261221-4";
 
 const KUNCI_KONFIGURASI = "presensi";
 const KOLEKSI_PRESENSI = "presensi_pegawai";
@@ -74,10 +75,16 @@ export async function initPresensi() {
                 <p class="text-muted" style="font-size:12px;">Pengaturan kamera dan radius lokasi dapat diubah oleh Super Admin pada menu <strong>Pengaturan</strong>.</p>
             </section>
         </div>
-        <section class="card presensi-history">
+        <section class="card presensi-history" id="presensi-history-card">
             <div class="presensi-section-title">
                 <div><p class="presensi-eyebrow">${isAdmin ? "REKAP PEGAWAI" : "RIWAYAT SAYA"}</p><h3>Riwayat presensi</h3></div>
                 <span id="presensi-total" class="presensi-count">Memuat...</span>
+            </div>
+            <div class="table-filter-bar">
+                ${isAdmin ? `<input type="search" id="presensi-filter-search" placeholder="Cari nama pegawai atau jabatan..." aria-label="Cari riwayat presensi">` : ""}
+                <input type="date" id="presensi-filter-date" aria-label="Filter tanggal presensi">
+                <button type="button" id="presensi-filter-clear" class="btn-secondary" style="min-height:38px;padding:6px 11px;">Reset Filter</button>
+                <span id="presensi-filter-count" class="table-filter-count"></span>
             </div>
             <div class="table-scroll">
                 <table class="table">
@@ -129,34 +136,57 @@ export async function initPresensi() {
                 : '<i class="fas fa-location-dot"></i> Presensi Sekarang';
     }
 
-    const userAttendanceQuery = isAdmin
-        ? query(collection(db, KOLEKSI_PRESENSI), orderBy("tanggal", "desc"))
-        : query(collection(db, KOLEKSI_PRESENSI), where("pegawai_uid", "==", user.uid));
-    unsubscribePresensiList = onSnapshot(userAttendanceQuery, (snapshot) => {
+    let allAttendanceRecords = [];
+    const searchInput = document.getElementById("presensi-filter-search");
+    const dateFilter = document.getElementById("presensi-filter-date");
+    const clearFilterBtn = document.getElementById("presensi-filter-clear");
+    const filterCountLabel = document.getElementById("presensi-filter-count");
+
+    pasangEksporSaja({
+        root: document.getElementById("presensi-history-card"),
+        beforeSelector: ".table-filter-bar",
+        getRecords: async () => allAttendanceRecords,
+        fields: isAdmin
+            ? ["tanggal", "waktu", "nama_pegawai", "role", "status_lokasi", "jarak_meter", "url_foto"]
+            : ["tanggal", "waktu", "status_lokasi", "jarak_meter", "url_foto"],
+        fieldLabels: {
+            tanggal: "Tanggal",
+            waktu: "Waktu",
+            nama_pegawai: "Nama Pegawai",
+            role: "Jabatan",
+            status_lokasi: "Status Lokasi",
+            jarak_meter: "Jarak (meter)",
+            url_foto: "URL Foto"
+        },
+        fileName: isAdmin ? "rekap-presensi-pegawai" : "riwayat-presensi-saya",
+        label: isAdmin ? "Rekap Presensi Pegawai" : "Riwayat Presensi Saya"
+    });
+
+    const renderAttendanceTable = () => {
         const table = document.getElementById("tabel-presensi");
-        document.getElementById("presensi-total").textContent = `${snapshot.size} catatan`;
-        const entries = snapshot.docs.slice().sort((first, second) => {
-            const firstData = first.data();
-            const secondData = second.data();
-            return `${secondData.tanggal || ""} ${secondData.waktu || ""}`.localeCompare(`${firstData.tanggal || ""} ${firstData.waktu || ""}`);
+        if (!table) return;
+        const keyword = (searchInput?.value || "").trim().toLowerCase();
+        const dateVal = dateFilter?.value || "";
+        const filtered = allAttendanceRecords.filter((data) => {
+            if (dateVal && data.tanggal !== dateVal) return false;
+            if (keyword) {
+                const hay = `${data.nama_pegawai || ""} ${data.role || ""} ${data.status_lokasi || ""}`.toLowerCase();
+                if (!hay.includes(keyword)) return false;
+            }
+            return true;
         });
-        const hariIni = getTodayYmd();
-        const dailyRecord = entries.find((entry) => {
-            const d = entry.data();
-            return d.tanggal === hariIni && d.pegawai_uid === user.uid;
-        });
-        sudahPresensi = Boolean(dailyRecord);
-        status.textContent = sudahPresensi
-            ? `Presensi Anda hari ini tercatat pukul ${dailyRecord.data().waktu}.`
-            : "Anda belum mencatat presensi hari ini.";
-        updatePresensiButton();
-        if (snapshot.empty) {
-            table.innerHTML = `<tr><td colspan="${isAdmin ? 4 : 3}" class="text-center text-muted">Belum ada data</td></tr>`;
+        if (filterCountLabel) {
+            filterCountLabel.textContent = allAttendanceRecords.length
+                ? `Menampilkan ${filtered.length} dari ${allAttendanceRecords.length} catatan`
+                : "";
+        }
+        if (!filtered.length) {
+            table.innerHTML = `<tr><td colspan="${isAdmin ? 4 : 3}" class="text-center text-muted">${allAttendanceRecords.length ? "Tidak ada catatan yang cocok dengan filter." : "Belum ada data"}</td></tr>`;
             return;
         }
         table.innerHTML = "";
-        entries.forEach((entry) => {
-            const data = entry.data();
+        const fragment = document.createDocumentFragment();
+        filtered.forEach((data) => {
             const row = document.createElement("tr");
             const safePhotoUrl = /^https:\/\//i.test(String(data.url_foto || "")) ? data.url_foto : "";
             row.innerHTML = `
@@ -165,8 +195,37 @@ export async function initPresensi() {
                 <td>${escapeHtml(data.status_lokasi || "Lokasi tidak diwajibkan")}${Number.isFinite(data.jarak_meter) ? `<br><small>${Math.round(data.jarak_meter)} meter dari kantor</small>` : ""}</td>
                 <td>${safePhotoUrl ? `<a href="${escapeHtml(safePhotoUrl)}" target="_blank" rel="noopener noreferrer">Lihat foto</a>` : "Tidak diwajibkan"}</td>
             `;
-            table.appendChild(row);
+            fragment.appendChild(row);
         });
+        table.appendChild(fragment);
+    };
+
+    searchInput?.addEventListener("input", renderAttendanceTable);
+    dateFilter?.addEventListener("change", renderAttendanceTable);
+    clearFilterBtn?.addEventListener("click", () => {
+        if (searchInput) searchInput.value = "";
+        if (dateFilter) dateFilter.value = "";
+        renderAttendanceTable();
+    });
+
+    const userAttendanceQuery = isAdmin
+        ? query(collection(db, KOLEKSI_PRESENSI), orderBy("tanggal", "desc"))
+        : query(collection(db, KOLEKSI_PRESENSI), where("pegawai_uid", "==", user.uid));
+    unsubscribePresensiList = onSnapshot(userAttendanceQuery, (snapshot) => {
+        document.getElementById("presensi-total").textContent = `${snapshot.size} catatan`;
+        allAttendanceRecords = snapshot.docs
+            .map((entry) => entry.data())
+            .sort((firstData, secondData) =>
+                `${secondData.tanggal || ""} ${secondData.waktu || ""}`.localeCompare(`${firstData.tanggal || ""} ${firstData.waktu || ""}`));
+        const hariIni = getTodayYmd();
+        const dailyRecord = allAttendanceRecords.find((d) =>
+            d.tanggal === hariIni && d.pegawai_uid === user.uid);
+        sudahPresensi = Boolean(dailyRecord);
+        status.textContent = sudahPresensi
+            ? `Presensi Anda hari ini tercatat pukul ${dailyRecord.waktu}.`
+            : "Anda belum mencatat presensi hari ini.";
+        updatePresensiButton();
+        renderAttendanceTable();
     }, (error) => {
         console.error(error);
         tampilkanNotifikasi("Gagal memuat riwayat presensi. Periksa koneksi dan izin akses.", "error");

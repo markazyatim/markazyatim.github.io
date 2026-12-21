@@ -3,6 +3,7 @@
 import { db, auth } from '../config/firebase.js';
 import { collection, addDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 import { escapeHtml, tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js';
+import { pasangEksporSaja } from '../utils/data-transfer.js?v=20261221-4';
 import { getSelectedChildRadio, loadChildPickerContext, renderChildRadioPicker } from '../utils/child-picker.js?v=20261129-1';
 
 let unsubscribeTahfidzChildren;
@@ -62,7 +63,23 @@ export async function initTahfidz() {
             </div>
             
             <h3 style="margin-top: 30px; margin-bottom: 15px;">Riwayat Setoran Tahfidz</h3>
-            <div class="card">
+            <div class="card" id="tahfidz-table-card">
+                <div class="table-filter-bar">
+                    <input type="search" id="tahfidz-filter-search" placeholder="Cari nama santri, surah, atau catatan..." aria-label="Cari setoran tahfidz">
+                    <select id="tahfidz-filter-jenis" aria-label="Filter jenis setoran">
+                        <option value="">Semua Jenis</option>
+                        <option value="Ziyadah">Ziyadah</option>
+                        <option value="Muroja'ah">Muroja'ah</option>
+                    </select>
+                    <select id="tahfidz-filter-nilai" aria-label="Filter nilai kelancaran">
+                        <option value="">Semua Nilai</option>
+                        <option value="Mumtaz">Mumtaz</option>
+                        <option value="Jayyid Jiddan">Jayyid Jiddan</option>
+                        <option value="Jayyid">Jayyid</option>
+                        <option value="Maqbul">Maqbul</option>
+                    </select>
+                    <span id="tahfidz-filter-count" class="table-filter-count"></span>
+                </div>
                 <table class="table">
                     <thead><tr><th>Nama & Tanggal</th><th>Surah</th><th>Nilai</th><th>Catatan</th></tr></thead>
                     <tbody id="tabel-setoran"></tbody>
@@ -130,33 +147,77 @@ export async function initTahfidz() {
         }
     };
 
-    // 3. TAMPILKAN TABEL SETORAN (Urut Terbaru)
+    // 3. TAMPILKAN TABEL SETORAN (Urut Terbaru + Filter + Ekspor)
     const tabelSetoran = document.getElementById("tabel-setoran");
-    const qSetoran = query(collection(db, "tahfidz"), orderBy("tanggal", "desc"));
-    
-    unsubscribeTahfidzSetoran = onSnapshot(qSetoran, (snapshot) => {
-        if (snapshot.empty) {
-            tabelSetoran.innerHTML = `<tr><td colspan="4" class="text-center text-muted">Belum ada data</td></tr>`;
+    const searchInput = document.getElementById("tahfidz-filter-search");
+    const jenisFilter = document.getElementById("tahfidz-filter-jenis");
+    const nilaiFilter = document.getElementById("tahfidz-filter-nilai");
+    const countLabel = document.getElementById("tahfidz-filter-count");
+    let allSetoran = [];
+
+    pasangEksporSaja({
+        root: document.getElementById("tahfidz-table-card") || tabelSetoran.closest(".card"),
+        beforeSelector: ".table-filter-bar",
+        getRecords: async () => allSetoran,
+        fields: ["tanggal", "nama_santri", "jenis", "surah", "nilai", "catatan"],
+        fieldLabels: {
+            tanggal: "Tanggal",
+            nama_santri: "Nama Santri",
+            jenis: "Jenis Setoran",
+            surah: "Surah & Ayat",
+            nilai: "Nilai",
+            catatan: "Catatan Guru"
+        },
+        fileName: "riwayat-setoran-tahfidz",
+        label: "Riwayat Setoran Tahfidz"
+    });
+
+    const renderSetoranTable = () => {
+        const keyword = (searchInput?.value || "").trim().toLowerCase();
+        const jenisVal = jenisFilter?.value || "";
+        const nilaiVal = nilaiFilter?.value || "";
+        const filtered = allSetoran.filter((data) => {
+            if (jenisVal && data.jenis !== jenisVal) return false;
+            if (nilaiVal && data.nilai !== nilaiVal) return false;
+            if (keyword) {
+                const hay = `${data.nama_santri || ""} ${data.surah || ""} ${data.catatan || ""} ${data.nilai || ""}`.toLowerCase();
+                if (!hay.includes(keyword)) return false;
+            }
+            return true;
+        });
+        if (countLabel) {
+            countLabel.textContent = allSetoran.length
+                ? `Menampilkan ${filtered.length} dari ${allSetoran.length} setoran`
+                : "";
+        }
+        if (!filtered.length) {
+            tabelSetoran.innerHTML = `<tr><td colspan="4" class="text-center text-muted">${allSetoran.length ? "Tidak ada setoran yang cocok dengan filter." : "Belum ada data"}</td></tr>`;
             return;
         }
-
-        const rows = [];
-        snapshot.forEach((docSnap) => {
-            const data = docSnap.data();
+        const rows = filtered.map((data) => {
             const dt = new Date(data.tanggal);
             const tgl = Number.isNaN(dt.getTime()) ? "-" : dt.toLocaleDateString("id-ID");
             const warnaNilai = data.nilai === "Maqbul" ? "red" : "green";
-            
-            rows.push(`
+            return `
                 <tr>
                     <td><strong>${escapeHtml(data.nama_santri || "-")}</strong><br><small style="color:gray">${escapeHtml(data.jenis || "-")} · ${escapeHtml(tgl)}</small></td>
                     <td>${escapeHtml(data.surah || "-")}</td>
                     <td style="color:${warnaNilai}; font-weight:bold;">${escapeHtml(data.nilai || "-")}</td>
                     <td><small>${escapeHtml(data.catatan || "-")}</small></td>
                 </tr>
-            `);
+            `;
         });
         tabelSetoran.innerHTML = rows.join("");
+    };
+
+    searchInput?.addEventListener("input", renderSetoranTable);
+    jenisFilter?.addEventListener("change", renderSetoranTable);
+    nilaiFilter?.addEventListener("change", renderSetoranTable);
+
+    const qSetoran = query(collection(db, "tahfidz"), orderBy("tanggal", "desc"));
+    unsubscribeTahfidzSetoran = onSnapshot(qSetoran, (snapshot) => {
+        allSetoran = snapshot.docs.map((docSnap) => docSnap.data());
+        renderSetoranTable();
     }, (error) => {
         console.error(error);
         tabelSetoran.innerHTML = `<tr><td colspan="4" class="text-center text-danger">Gagal memuat riwayat setoran.</td></tr>`;

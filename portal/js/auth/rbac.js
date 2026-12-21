@@ -36,15 +36,14 @@ export function terapkanHakAkses(roleUser) {
     const isSuperAdmin = roles.includes("Super Admin");
     const menuDiizinkan = isSuperAdmin
         ? [...daftarHalamanPortal(), "pengaturan", "konten-publik"]
-        : [...new Set([
-            ...roles.flatMap((role) => Array.isArray(izinRoleTersimpan[role])
-            ? izinRoleTersimpan[role]
-            : DAFTAR_IZIN_MENU[role] || ["dashboard"]),
-            ...(roles.some((role) => ["Tata Usaha", "Pengasuh"].includes(role)) ? ["inventaris"] : []),
-            ...(roles.length && !roles.includes("Anak Asuh") ? ["kegiatan"] : []),
-            ...(roles.includes("Anak Asuh") ? ["dashboard", "portal-anak", "email", "profil-pegawai"] : [])
-        ])]
-            .filter((page) => page !== "pengaturan" && page !== "konten-publik");
+        : roles.includes("Anak Asuh")
+            ? ["dashboard", "portal-anak", "email", "profil-pegawai"]
+            : [...new Set([
+                "dashboard",
+                ...roles.flatMap((role) => Array.isArray(izinRoleTersimpan[role])
+                    ? izinRoleTersimpan[role]
+                    : DAFTAR_IZIN_MENU[role] || ["dashboard"])
+            ])].filter((page) => page !== "pengaturan" && page !== "konten-publik");
 
     // 2. Ambil semua link menu di Sidebar
     const semuaMenu = document.querySelectorAll(".nav-menu li");
@@ -64,4 +63,10 @@ export function terapkanHakAkses(roleUser) {
             liElement.style.display = "block";
         }
     });
+
+    // 4. Sinkronkan tombol Kotak Masuk di header dengan izin menu email
+    const headerInboxBtn = document.getElementById("header-inbox-button");
+    if (headerInboxBtn) {
+        headerInboxBtn.classList.toggle("hidden", !menuDiizinkan.includes("email"));
+    }
 }

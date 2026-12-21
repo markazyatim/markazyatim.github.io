@@ -279,6 +279,14 @@ async function importCollectionFile(config, file) {
             if (missingFields.length) {
                 throw new Error(`Kolom wajib kosong pada baris ${index + 1}: ${missingFields.join(", ")}.`);
             }
+            if (config.omitEmptyOptionalFields) {
+                const requiredSet = new Set(config.required || []);
+                Object.keys(sanitized).forEach((key) => {
+                    if (!requiredSet.has(key) && sanitized[key] === "") {
+                        delete sanitized[key];
+                    }
+                });
+            }
             config.validateRecord?.(sanitized, index);
             return sanitized;
         });
@@ -465,6 +473,71 @@ export function pasangImporEksporDokumen({
         } catch (error) {
             console.error(error);
             tampilkanNotifikasi(error.message || "Gagal mengimpor pengaturan.", "error");
+        }
+    });
+}
+
+
+export function pasangEksporSaja({
+    root,
+    beforeSelector,
+    getRecords,
+    fields,
+    fieldLabels,
+    fileName,
+    label = fileName
+}) {
+    if (!root || root.querySelector(`[data-export-only="${fileName}"]`)) return;
+    const toolbar = document.createElement("div");
+    toolbar.dataset.exportOnly = fileName;
+    toolbar.className = "data-transfer-toolbar";
+    toolbar.innerHTML = `
+        <strong class="data-transfer-title">Ekspor — ${label}</strong>
+        <button type="button" class="btn-primary" data-export-json>Ekspor JSON</button>
+        <button type="button" class="btn-primary" data-export-xlsx>Ekspor Excel</button>
+    `;
+    const insertBefore = beforeSelector ? root.querySelector(beforeSelector) : root.children[1] || null;
+    const parent = insertBefore?.parentElement || root;
+    parent.insertBefore(toolbar, insertBefore);
+
+    const buildRows = (records, spreadsheet) => records.map((record) => Object.fromEntries(
+        fields.map((field) => [
+            fieldLabels?.[field] || field,
+            formatExportValue(record[field], spreadsheet)
+        ])
+    ));
+
+    toolbar.querySelector("[data-export-json]").addEventListener("click", async (event) => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+            const records = await getRecords();
+            downloadCollectionFile(fileName, JSON.stringify(buildRows(records, false), null, 2), "application/json", "json");
+            tampilkanNotifikasi(`${records.length} data berhasil diekspor.`, "success");
+        } catch (error) {
+            console.error(error);
+            tampilkanNotifikasi(error.message || "Gagal mengekspor data.", "error");
+        } finally {
+            button.disabled = false;
+        }
+    });
+
+    toolbar.querySelector("[data-export-xlsx]").addEventListener("click", async (event) => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+            if (!window.XLSX) throw new Error("Pustaka Excel gagal dimuat. Muat ulang halaman lalu coba kembali.");
+            const records = await getRecords();
+            const sheet = window.XLSX.utils.json_to_sheet(buildRows(records, true));
+            const workbook = window.XLSX.utils.book_new();
+            window.XLSX.utils.book_append_sheet(workbook, sheet, "Data");
+            window.XLSX.writeFile(workbook, `${fileName}.xlsx`);
+            tampilkanNotifikasi(`${records.length} data berhasil diekspor ke Excel.`, "success");
+        } catch (error) {
+            console.error(error);
+            tampilkanNotifikasi(error.message || "Gagal mengekspor Excel.", "error");
+        } finally {
+            button.disabled = false;
         }
     });
 }
