@@ -11,7 +11,7 @@ import {
     signOut
 } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-auth.js";
 import { collection, onSnapshot, deleteDoc, doc, getDoc, serverTimestamp, setDoc } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
-import { escapeHtml, tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js';
+import { escapeHtml, tampilkanNotifikasi, setTombolLoading, setupSlideDrawer } from '../utils/ui.js?v=20261221-5';
 import { pasangImporEkspor } from '../utils/data-transfer.js?v=20261221-5';
 import { daftarJabatanPortal } from '../auth/rbac.js?v=20261221-5';
 import { roleCanUseInternalMail } from '../utils/mail-directory.js';
@@ -37,20 +37,31 @@ export async function initSDM() {
             || currentEmployee.data().roles?.includes("Super Admin"));
     const tabelPegawai = document.getElementById("tabel-pegawai");
     const viewSdm = document.getElementById("view-sdm");
+    if (!document.getElementById("sdm-filter-bar")) {
+        tabelPegawai.closest(".card")?.insertAdjacentHTML("afterbegin", `
+            <div id="sdm-filter-bar" class="table-filter-bar">
+                <input type="search" id="sdm-filter-search" placeholder="Cari nama, email, nomor WA, atau asrama..." aria-label="Cari pegawai">
+                <select id="sdm-filter-role" aria-label="Filter jabatan"><option value="">Semua Jabatan</option></select>
+                <span id="sdm-filter-count" class="table-filter-count"></span>
+            </div>
+        `);
+    }
     pasangImporEkspor({
         root: tabelPegawai.closest(".card"),
-        beforeSelector: ".table",
+        beforeSelector: "#sdm-filter-bar",
         collectionName: "pegawai",
         fields: ["nama", "email", "no_wa", "role", "roles", "asrama", "nik", "tempat_lahir", "tanggal_lahir", "jenis_kelamin", "alamat", "pendidikan", "kontak_darurat", "created_at"],
         required: ["nama", "email", "role"],
         arrayFields: ["roles"],
         defaultFields: { jenis_akun: "impor" },
-        fileName: "data-pegawai"
+        fileName: "data-pegawai",
+        label: "Data pegawai"
     });
     if (!viewSdm.querySelector("[data-employee-import-note]")) {
         const importNote = document.createElement("p");
         importNote.dataset.employeeImportNote = "";
-        importNote.className = "text-muted";
+        importNote.className = "page-sub";
+        importNote.style.margin = "-6px 0 12px";
         importNote.textContent = "Impor hanya menambahkan data pegawai. Gunakan Tambah Pegawai untuk membuat akun login dan data pegawai sekaligus.";
         viewSdm.querySelector("[data-transfer-group]")?.after(importNote);
     }
@@ -59,21 +70,26 @@ export async function initSDM() {
     // Kita buat form ini tersembunyi, dan akan muncul saat tombol "Tambah Pegawai" diklik
     if (!document.getElementById("form-tambah-pegawai-container")) {
         const formHTML = `
-            <div id="form-tambah-pegawai-container" class="card mt-20 hidden" style="border: 1px solid var(--primary);">
-                <h3 style="margin-bottom: 15px; color: var(--primary);">Form Pegawai Baru</h3>
-                <p class="text-muted">Password awal akun adalah nama lengkap pegawai (minimal 6 karakter). Minta pegawai menggantinya melalui halaman Profil Saya setelah masuk.</p>
-                <form id="form-tambah-pegawai">
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
-                        <div class="form-group">
-                            <label for="input-nama-pegawai">Nama Lengkap</label>
-                            <input type="text" id="input-nama-pegawai" minlength="6" required>
+            <div id="form-tambah-pegawai-container" class="hidden" role="dialog" aria-modal="true" aria-labelledby="form-pegawai-heading">
+                <div class="drawer-header">
+                    <h3 id="form-pegawai-heading">Tambah Pegawai Baru</h3>
+                    <button type="button" id="btn-close-pegawai-drawer" class="btn-icon" aria-label="Tutup panel"><i class="fas fa-xmark"></i></button>
+                </div>
+                <div class="drawer-body">
+                    <p class="page-sub" style="margin-bottom:16px;">Password awal akun adalah nama lengkap pegawai (minimal 6 karakter). Minta pegawai menggantinya melalui halaman Profil Saya setelah masuk.</p>
+                    <form id="form-tambah-pegawai">
+                        <div class="form-grid-2">
+                            <div class="form-group">
+                                <label for="input-nama-pegawai">Nama Lengkap</label>
+                                <input type="text" id="input-nama-pegawai" minlength="6" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="input-email-pegawai">Email (Untuk Login)</label>
+                                <input type="email" id="input-email-pegawai" required>
+                            </div>
                         </div>
                         <div class="form-group">
-                            <label for="input-email-pegawai">Email (Untuk Login)</label>
-                            <input type="email" id="input-email-pegawai" required>
-                        </div>
-                        <div class="form-group">
-                            <label for="input-wa-pegawai">Nomor WA</label>
+                            <label for="input-wa-pegawai">Nomor WhatsApp</label>
                             <input type="text" id="input-wa-pegawai" required>
                         </div>
                         <fieldset class="form-group employee-role-options">
@@ -85,28 +101,18 @@ export async function initSDM() {
                             <input id="input-asrama-pengasuh" name="asrama" list="employee-asrama-options" maxlength="100">
                             <small>Gunakan nama asrama yang sama dengan Buku Induk Anak.</small>
                         </div>
-                    </div>
-                    <div style="margin-top: 15px; text-align: right;">
-                        <button type="button" id="btn-batal-pegawai" class="btn-icon" style="margin-right: 15px; font-size: 14px;">Batal</button>
-                        <button type="submit" id="btn-simpan-pegawai" class="btn-primary">Simpan Data Pegawai</button>
-                    </div>
-                </form>
+                    </form>
+                </div>
+                <div class="drawer-footer">
+                    <button type="button" id="btn-batal-pegawai" class="btn-secondary">Batal</button>
+                    <button type="submit" form="form-tambah-pegawai" id="btn-simpan-pegawai" class="btn-primary">Simpan Data Pegawai</button>
+                </div>
             </div>
         `;
-        // Sisipkan form setelah judul (sebelum tabel)
         viewSdm.querySelector('.flex-between').insertAdjacentHTML('afterend', formHTML);
     }
     if (!document.getElementById("employee-asrama-options")) {
         viewSdm.insertAdjacentHTML("beforeend", `<datalist id="employee-asrama-options"></datalist>`);
-    }
-    if (!document.getElementById("sdm-filter-bar")) {
-        tabelPegawai.closest(".card")?.insertAdjacentHTML("afterbegin", `
-            <div id="sdm-filter-bar" class="table-filter-bar">
-                <input type="search" id="sdm-filter-search" placeholder="Cari nama, email, nomor WA, atau asrama..." aria-label="Cari pegawai">
-                <select id="sdm-filter-role" aria-label="Filter jabatan"><option value="">Semua Jabatan</option></select>
-                <span id="sdm-filter-count" class="table-filter-count"></span>
-            </div>
-        `);
     }
     const roleOptions = document.getElementById("input-roles-pegawai");
     const employeeRoleList = () => daftarJabatanPortal().filter((role) => role !== "Anak Asuh");
@@ -153,10 +159,11 @@ export async function initSDM() {
     rolePermissionsListener = populateRoles;
     window.addEventListener("role-permissions-updated", rolePermissionsListener);
 
-    // 2. LOGIKA BUKA/TUTUP FORM
+    // 2. LOGIKA BUKA/TUTUP DRAWER FORM
     const btnTambah = viewSdm.querySelector(".flex-between .btn-primary");
     const formContainer = document.getElementById("form-tambah-pegawai-container");
     const btnBatal = document.getElementById("btn-batal-pegawai");
+    const btnCloseDrawer = document.getElementById("btn-close-pegawai-drawer");
     const formPegawai = document.getElementById("form-tambah-pegawai");
 
     btnTambah.hidden = !canManageEmployees;
@@ -174,13 +181,23 @@ export async function initSDM() {
         });
         updateNewDormRequirement();
     };
+    const sdmDrawer = setupSlideDrawer(formContainer, { onClose: resetNewEmployeeForm });
     btnTambah.onclick = () => {
-        if (canManageEmployees) formContainer.classList.remove("hidden");
+        if (!canManageEmployees) return;
+        resetNewEmployeeForm();
+        sdmDrawer.open();
+        setTimeout(() => document.getElementById("input-nama-pegawai")?.focus(), 120);
     };
     btnBatal.onclick = () => {
-        formContainer.classList.add("hidden");
+        sdmDrawer.close();
         resetNewEmployeeForm();
     };
+    if (btnCloseDrawer) {
+        btnCloseDrawer.onclick = () => {
+            sdmDrawer.close();
+            resetNewEmployeeForm();
+        };
+    }
 
     // 3. LOGIKA SIMPAN DATA KE FIREBASE
     formPegawai.onsubmit = async (e) => {
@@ -247,8 +264,8 @@ export async function initSDM() {
             }
 
             tampilkanNotifikasi("Akun dan data pegawai berhasil ditambahkan. Password awal adalah nama lengkap pegawai.", "success");
+            sdmDrawer.close();
             resetNewEmployeeForm();
-            formContainer.classList.add("hidden");
 
         } catch (error) {
             console.error(error);
@@ -339,11 +356,11 @@ export async function initSDM() {
             tr.innerHTML = `
                 <td>
                     <strong>${escapeHtml(data.nama)}</strong><br>
-                    <span style="font-size: 12px; color: gray;">${escapeHtml(data.email)} | ${escapeHtml(data.no_wa || "-")}</span>
+                    <span class="cell-meta">${escapeHtml(data.email)} · ${escapeHtml(data.no_wa || "-")}</span>
                     ${data.jenis_akun === "impor" ? `<br><span class="badge-soft-warn">Data impor (belum punya akun login)</span>` : ""}
                 </td>
                 <td>
-                    <span style="background: #e5e7eb; padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold;">
+                    <span class="ui-badge ui-badge-emerald">
                         ${employeeRoles.map(escapeHtml).join(" · ")}
                     </span>
                 </td>

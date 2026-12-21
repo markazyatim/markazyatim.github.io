@@ -9,7 +9,7 @@ import {
     setPersistence, signOut
 } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-auth.js";
 import { deleteApp } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-app.js";
-import { tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js';
+import { escapeHtml, tampilkanNotifikasi, setTombolLoading, setupSlideDrawer, wireSubTabs } from '../utils/ui.js?v=20261221-5';
 import { pasangImporEkspor } from '../utils/data-transfer.js?v=20261221-5';
 import { uploadImageToCloudinary } from '../config/cloud.js';
 import { getSelectedChildRadio, renderChildRadioPicker } from '../utils/child-picker.js?v=20261221-5';
@@ -42,6 +42,7 @@ const FIELD_LABELS = {
 const CHILD_FIELDS = Object.keys(FIELD_LABELS);
 let unsubscribeChildrenSnapshot;
 let unsubscribePrestasiSnapshot;
+let activeAnakTab = "data-anak";
 
 function ensureSelectValue(selectEl, value) {
     if (!selectEl) return;
@@ -78,8 +79,73 @@ export async function initAnak() {
 
     const tabelAnak = document.getElementById("tabel-anak");
     const viewAnak = document.getElementById("view-anak");
+
+    // 1. SUB-TABS & WRAPPER PANEL (Data Anak vs Prestasi Anak)
+    if (!document.getElementById("anak-subtabs")) {
+        const headerEl = viewAnak.querySelector(".flex-between");
+        const tableCard = tabelAnak.closest(".card");
+        const tabsBar = document.createElement("div");
+        tabsBar.id = "anak-subtabs";
+        tabsBar.className = "subtabs";
+        tabsBar.setAttribute("role", "tablist");
+        tabsBar.innerHTML = `
+            <button type="button" class="subtab-btn is-active" data-subtab-target="data-anak" role="tab"><i class="fas fa-child-reaching"></i> Data Anak <span id="anak-total-badge" class="subtab-badge hidden">0</span></button>
+            <button type="button" class="subtab-btn" data-subtab-target="prestasi-anak" role="tab"><i class="fas fa-trophy"></i> Prestasi Anak <span id="prestasi-total-badge" class="subtab-badge hidden">0</span></button>
+        `;
+        const dataPanel = document.createElement("div");
+        dataPanel.id = "anak-panel-data";
+        dataPanel.dataset.subtabPanel = "data-anak";
+        const prestasiPanel = document.createElement("div");
+        prestasiPanel.id = "anak-panel-prestasi";
+        prestasiPanel.dataset.subtabPanel = "prestasi-anak";
+        prestasiPanel.className = "hidden";
+
+        headerEl.after(tabsBar, dataPanel, prestasiPanel);
+        if (tableCard) {
+            tableCard.classList.remove("mt-20");
+            dataPanel.appendChild(tableCard);
+        }
+        prestasiPanel.innerHTML = `
+            <section class="card child-achievement-admin" id="anak-prestasi-card">
+                <div class="card-head-inline">
+                    <div>
+                        <p class="page-eyebrow">APRESIASI SANTRI</p>
+                        <h3>Catat &amp; Riwayat Prestasi Anak</h3>
+                    </div>
+                </div>
+                <form id="form-prestasi-anak" class="child-record-grid mt-12">
+                    <fieldset id="prestasi-anak-select" class="form-group child-radio-picker"></fieldset>
+                    <div class="form-group"><label for="prestasi-tanggal">Tanggal</label><input id="prestasi-tanggal" type="date" required></div>
+                    <div class="form-group"><label for="prestasi-judul">Prestasi</label><input id="prestasi-judul" maxlength="160" required></div>
+                    <div class="form-group"><label for="prestasi-deskripsi">Keterangan</label><textarea id="prestasi-deskripsi" maxlength="2000" rows="2"></textarea></div>
+                    <button class="btn-primary" type="submit"><i class="fas fa-save"></i> Simpan Prestasi</button>
+                </form>
+                <div class="table-filter-bar mt-20">
+                    <input type="search" id="prestasi-filter-search" placeholder="Cari nama anak, judul prestasi, atau keterangan..." aria-label="Cari prestasi anak">
+                    <span id="prestasi-filter-count" class="table-filter-count"></span>
+                </div>
+                <div class="table-scroll">
+                    <table class="table">
+                        <thead><tr><th>Tanggal</th><th>Nama Anak</th><th>Prestasi</th><th>Keterangan</th>${canProvisionChildAccounts ? "<th>Aksi</th>" : ""}</tr></thead>
+                        <tbody id="tabel-prestasi"><tr><td colspan="${canProvisionChildAccounts ? 5 : 4}" class="text-center text-muted">Memuat riwayat prestasi...</td></tr></tbody>
+                    </table>
+                </div>
+            </section>
+        `;
+    }
+    if (!viewAnak.dataset.subtabsWired) {
+        viewAnak.dataset.subtabsWired = "1";
+        wireSubTabs(viewAnak, { defaultTab: activeAnakTab });
+        viewAnak.querySelectorAll("[data-subtab-target]").forEach((btn) => {
+            btn.addEventListener("click", () => { activeAnakTab = btn.dataset.subtabTarget; });
+        });
+    }
+
+    const dataPanelEl = document.getElementById("anak-panel-data");
+    const prestasiPanelEl = document.getElementById("anak-panel-prestasi");
     pasangImporEkspor({
-        root: viewAnak,
+        root: dataPanelEl,
+        beforeSelector: ".card",
         collectionName: "anak",
         fields: CHILD_FIELDS,
         required: ["nama", "status", "asrama", "musyrif"],
@@ -89,46 +155,59 @@ export async function initAnak() {
         fileName: "buku-induk-anak",
         label: "Buku induk anak"
     });
+    if (!dataPanelEl.querySelector("[data-child-import-note]")) {
+        const importNote = document.createElement("p");
+        importNote.dataset.childImportNote = "";
+        importNote.className = "page-sub";
+        importNote.style.margin = "-6px 0 12px";
+        importNote.textContent = "Impor buku induk hanya menambahkan data. Gunakan Anak Baru untuk membuat akun login Portal Anak dan menautkannya dengan data anak.";
+        dataPanelEl.querySelector("[data-transfer-group]")?.after(importNote);
+    }
 
     if (!document.getElementById("form-tambah-anak-container")) {
         const formHTML = `
-            <div id="form-tambah-anak-container" class="card mt-20 hidden" style="border: 1px solid var(--secondary);">
-                <h3 id="form-anak-heading" style="margin-bottom: 15px; color: var(--secondary);">Registrasi Anak Asuh Baru</h3>
-                <form id="form-tambah-anak">
-                    <input type="hidden" id="edit-anak-id" value="">
-                    <div class="child-record-grid">
-                        <div class="form-group"><label for="input-nama-anak">Nama Anak</label><input id="input-nama-anak" name="nama" required></div>
-                        <div class="form-group"><label for="input-nama-panggilan-anak">Nama Panggilan</label><input id="input-nama-panggilan-anak" name="nama_panggilan" required></div>
-                        <div class="form-group"><label for="input-username-anak">Username Portal</label><input id="input-username-anak" name="username" readonly required><small>Username otomatis mengikuti nama panggilan. Login portal tetap menggunakan email.</small></div>
-                        <div class="form-group"><label for="input-email-anak">Email untuk login portal anak</label><input id="input-email-anak" name="email" type="email" autocomplete="email" required><small id="input-email-anak-hint">Password awal menggunakan tanggal lahir format ddmmyy dan akan diminta untuk diganti saat login pertama.</small></div>
-                        <div class="form-group"><label for="input-nik-anak">NIK</label><input id="input-nik-anak" name="nik" inputmode="numeric"></div>
-                        <div class="form-group"><label for="input-kk-anak">KK</label><input id="input-kk-anak" name="kk" inputmode="numeric"></div>
-                        <div class="form-group"><label for="input-tempat-lahir-anak">Tempat Lahir</label><input id="input-tempat-lahir-anak" name="tempat_lahir"></div>
-                        <div class="form-group"><label for="input-tanggal-lahir-anak">Tanggal Lahir</label><input id="input-tanggal-lahir-anak" name="tanggal_lahir" type="date"></div>
-                        <div class="form-group"><label for="input-jenis-kelamin-anak">Jenis Kelamin</label><select id="input-jenis-kelamin-anak" name="jenis_kelamin"><option value="">Belum ada data</option><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option></select></div>
-                        <div class="form-group"><label for="input-ayah-anak">Ayah</label><input id="input-ayah-anak" name="ayah"></div>
-                        <div class="form-group"><label for="input-ibu-anak">Ibu</label><input id="input-ibu-anak" name="ibu"></div>
-                        <div class="form-group"><label for="input-job-ayah-anak">Job Ayah</label><input id="input-job-ayah-anak" name="job_ayah"></div>
-                        <div class="form-group"><label for="input-job-ibu-anak">Job Ibu</label><input id="input-job-ibu-anak" name="job_ibu"></div>
-                        <div class="form-group"><label for="input-hp-ayah-anak">HP Ayah</label><input id="input-hp-ayah-anak" name="hp_ayah" inputmode="tel"></div>
-                        <div class="form-group"><label for="input-hp-ibu-anak">HP Ibu</label><input id="input-hp-ibu-anak" name="hp_ibu" inputmode="tel"></div>
-                        <div class="form-group"><label for="input-tanggal-masuk-anak">Tanggal Masuk</label><input id="input-tanggal-masuk-anak" name="tanggal_masuk" type="date"></div>
-                        <div class="form-group"><label for="input-anak-ke-anak">Anak ke</label><input id="input-anak-ke-anak" name="anak_ke" type="number" min="1"></div>
-                        <div class="form-group"><label for="input-jumlah-saudara-anak">Jlh Saudara</label><input id="input-jumlah-saudara-anak" name="jumlah_saudara" type="number" min="0"></div>
-                        <div class="form-group"><label for="input-status-anak">Status</label><select id="input-status-anak" name="status" required><option value="">Pilih status</option><option value="Yatim">Yatim</option><option value="Piatu">Piatu</option><option value="Yatim Piatu">Yatim Piatu</option><option value="Dhuafa">Dhuafa</option><option value="Alumni / Tidak Aktif">Alumni / Tidak Aktif</option></select></div>
-                        <div class="form-group"><label for="input-asrama-anak">Asrama</label><input id="input-asrama-anak" name="asrama" required></div>
-                        <div class="form-group"><label for="input-musyrif-anak">Musyrif</label><input id="input-musyrif-anak" name="musyrif" required></div>
-                        <div class="form-group"><label for="input-riwayat-medis-anak">Riwayat Medis</label><textarea id="input-riwayat-medis-anak" name="riwayat_medis" rows="2"></textarea></div>
-                        <div class="form-group"><label for="input-foto-anak">Foto wajah (otomatis dikompres)</label><input type="file" id="input-foto-anak" accept="image/*"></div>
-                    </div>
-                    <div style="margin-top: 15px; text-align: right;">
-                        <button type="button" id="btn-batal-anak" class="btn-icon" style="margin-right: 15px; font-size: 14px;">Batal</button>
-                        <button type="submit" id="btn-simpan-anak" class="btn-primary" style="background: var(--secondary);">Simpan Data</button>
-                    </div>
-                </form>
+            <div id="form-tambah-anak-container" class="hidden" role="dialog" aria-modal="true" aria-labelledby="form-anak-heading">
+                <div class="drawer-header">
+                    <h3 id="form-anak-heading">Registrasi Anak Asuh Baru</h3>
+                    <button type="button" id="btn-close-anak-drawer" class="btn-icon" aria-label="Tutup panel"><i class="fas fa-xmark"></i></button>
+                </div>
+                <div class="drawer-body">
+                    <form id="form-tambah-anak">
+                        <input type="hidden" id="edit-anak-id" value="">
+                        <div class="child-record-grid">
+                            <div class="form-group"><label for="input-nama-anak">Nama Anak</label><input id="input-nama-anak" name="nama" required></div>
+                            <div class="form-group"><label for="input-nama-panggilan-anak">Nama Panggilan</label><input id="input-nama-panggilan-anak" name="nama_panggilan" required></div>
+                            <div class="form-group"><label for="input-username-anak">Username Portal</label><input id="input-username-anak" name="username" readonly required><small>Username otomatis mengikuti nama panggilan. Login portal tetap menggunakan email.</small></div>
+                            <div class="form-group"><label for="input-email-anak">Email untuk login portal anak</label><input id="input-email-anak" name="email" type="email" autocomplete="email" required><small id="input-email-anak-hint">Password awal menggunakan tanggal lahir format ddmmyy dan akan diminta untuk diganti saat login pertama.</small></div>
+                            <div class="form-group"><label for="input-nik-anak">NIK</label><input id="input-nik-anak" name="nik" inputmode="numeric"></div>
+                            <div class="form-group"><label for="input-kk-anak">KK</label><input id="input-kk-anak" name="kk" inputmode="numeric"></div>
+                            <div class="form-group"><label for="input-tempat-lahir-anak">Tempat Lahir</label><input id="input-tempat-lahir-anak" name="tempat_lahir"></div>
+                            <div class="form-group"><label for="input-tanggal-lahir-anak">Tanggal Lahir</label><input id="input-tanggal-lahir-anak" name="tanggal_lahir" type="date"></div>
+                            <div class="form-group"><label for="input-jenis-kelamin-anak">Jenis Kelamin</label><select id="input-jenis-kelamin-anak" name="jenis_kelamin"><option value="">Belum ada data</option><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option></select></div>
+                            <div class="form-group"><label for="input-ayah-anak">Ayah</label><input id="input-ayah-anak" name="ayah"></div>
+                            <div class="form-group"><label for="input-ibu-anak">Ibu</label><input id="input-ibu-anak" name="ibu"></div>
+                            <div class="form-group"><label for="input-job-ayah-anak">Job Ayah</label><input id="input-job-ayah-anak" name="job_ayah"></div>
+                            <div class="form-group"><label for="input-job-ibu-anak">Job Ibu</label><input id="input-job-ibu-anak" name="job_ibu"></div>
+                            <div class="form-group"><label for="input-hp-ayah-anak">HP Ayah</label><input id="input-hp-ayah-anak" name="hp_ayah" inputmode="tel"></div>
+                            <div class="form-group"><label for="input-hp-ibu-anak">HP Ibu</label><input id="input-hp-ibu-anak" name="hp_ibu" inputmode="tel"></div>
+                            <div class="form-group"><label for="input-tanggal-masuk-anak">Tanggal Masuk</label><input id="input-tanggal-masuk-anak" name="tanggal_masuk" type="date"></div>
+                            <div class="form-group"><label for="input-anak-ke-anak">Anak ke</label><input id="input-anak-ke-anak" name="anak_ke" type="number" min="1"></div>
+                            <div class="form-group"><label for="input-jumlah-saudara-anak">Jlh Saudara</label><input id="input-jumlah-saudara-anak" name="jumlah_saudara" type="number" min="0"></div>
+                            <div class="form-group"><label for="input-status-anak">Status</label><select id="input-status-anak" name="status" required><option value="">Pilih status</option><option value="Yatim">Yatim</option><option value="Piatu">Piatu</option><option value="Yatim Piatu">Yatim Piatu</option><option value="Dhuafa">Dhuafa</option><option value="Alumni / Tidak Aktif">Alumni / Tidak Aktif</option></select></div>
+                            <div class="form-group"><label for="input-asrama-anak">Asrama</label><input id="input-asrama-anak" name="asrama" required></div>
+                            <div class="form-group"><label for="input-musyrif-anak">Musyrif</label><input id="input-musyrif-anak" name="musyrif" required></div>
+                            <div class="form-group"><label for="input-foto-anak">Foto wajah (otomatis dikompres)</label><input type="file" id="input-foto-anak" accept="image/*"></div>
+                            <div class="form-group" style="grid-column: 1 / -1;"><label for="input-riwayat-medis-anak">Riwayat Medis</label><textarea id="input-riwayat-medis-anak" name="riwayat_medis" rows="2"></textarea></div>
+                        </div>
+                    </form>
+                </div>
+                <div class="drawer-footer">
+                    <button type="button" id="btn-batal-anak" class="btn-secondary">Batal</button>
+                    <button type="submit" form="form-tambah-anak" id="btn-simpan-anak" class="btn-primary">Simpan Data</button>
+                </div>
             </div>
         `;
-        viewAnak.querySelector('.flex-between').insertAdjacentHTML('afterend', formHTML);
+        viewAnak.insertAdjacentHTML('beforeend', formHTML);
     }
     if (!document.getElementById("anak-filter-bar")) {
         const tableCard = tabelAnak.closest(".card");
@@ -167,32 +246,9 @@ export async function initAnak() {
             updated_at: serverTimestamp()
         })));
     }
-    if (!document.getElementById("form-prestasi-anak")) {
-        viewAnak.insertAdjacentHTML("beforeend", `
-            <section class="card mt-20 child-achievement-admin">
-                <h3>Catat &amp; Riwayat Prestasi Anak</h3>
-                <form id="form-prestasi-anak" class="child-record-grid">
-                    <fieldset id="prestasi-anak-select" class="form-group child-radio-picker"></fieldset>
-                    <div class="form-group"><label for="prestasi-tanggal">Tanggal</label><input id="prestasi-tanggal" type="date" required></div>
-                    <div class="form-group"><label for="prestasi-judul">Prestasi</label><input id="prestasi-judul" maxlength="160" required></div>
-                    <div class="form-group"><label for="prestasi-deskripsi">Keterangan</label><textarea id="prestasi-deskripsi" maxlength="2000" rows="2"></textarea></div>
-                    <button class="btn-primary" type="submit">Simpan Prestasi</button>
-                </form>
-                <div class="table-filter-bar mt-20">
-                    <input type="search" id="prestasi-filter-search" placeholder="Cari nama anak, judul prestasi, atau keterangan..." aria-label="Cari prestasi anak">
-                    <span id="prestasi-filter-count" class="table-filter-count"></span>
-                </div>
-                <div class="table-scroll">
-                    <table class="table">
-                        <thead><tr><th>Tanggal</th><th>Nama Anak</th><th>Prestasi</th><th>Keterangan</th>${canProvisionChildAccounts ? "<th>Aksi</th>" : ""}</tr></thead>
-                        <tbody id="tabel-prestasi"><tr><td colspan="${canProvisionChildAccounts ? 5 : 4}" class="text-center text-muted">Memuat riwayat prestasi...</td></tr></tbody>
-                    </table>
-                </div>
-            </section>
-        `);
-    }
     pasangImporEkspor({
-        root: viewAnak,
+        root: prestasiPanelEl,
+        beforeSelector: ".card",
         collectionName: "prestasi_anak",
         fields: ["anak_uid", "nama", "judul", "deskripsi", "tanggal"],
         required: ["anak_uid", "nama", "judul", "tanggal"],
@@ -201,19 +257,13 @@ export async function initAnak() {
         fileName: "prestasi-anak",
         label: "Prestasi anak"
     });
-    if (!viewAnak.querySelector("[data-child-import-note]")) {
-        const importNote = document.createElement("p");
-        importNote.dataset.childImportNote = "";
-        importNote.className = "text-muted";
-        importNote.textContent = "Impor buku induk hanya menambahkan data. Gunakan Anak Baru untuk membuat akun login Portal Anak dan menautkannya dengan data anak.";
-        viewAnak.querySelector("[data-transfer-group]")?.after(importNote);
-    }
 
     const btnTambah = viewAnak.querySelector('.flex-between .btn-primary');
     const formContainer = document.getElementById("form-tambah-anak-container");
     const formHeading = document.getElementById("form-anak-heading");
     const editIdInput = document.getElementById("edit-anak-id");
     const btnBatal = document.getElementById("btn-batal-anak");
+    const btnCloseAnakDrawer = document.getElementById("btn-close-anak-drawer");
     const btnSimpanAnak = document.getElementById("btn-simpan-anak");
     const formAnak = document.getElementById("form-tambah-anak");
     const emailInput = document.getElementById("input-email-anak");
@@ -242,6 +292,7 @@ export async function initAnak() {
             emailHint.textContent = "Password awal menggunakan tanggal lahir format ddmmyy dan akan diminta untuk diganti saat login pertama.";
         }
     };
+    const anakDrawer = setupSlideDrawer(formContainer, { onClose: resetChildFormMode });
 
     const openEditChildForm = (childId, data) => {
         resetChildFormMode();
@@ -279,20 +330,25 @@ export async function initAnak() {
         } else if (emailHint) {
             emailHint.textContent = "Opsional saat mengubah biodata. Gunakan tombol Buat akun portal jika ingin membuat akun login.";
         }
-        formContainer.classList.remove("hidden");
-        formContainer.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        (nameInput?.readOnly ? document.getElementById("input-asrama-anak") : nameInput)?.focus();
+        anakDrawer.open();
+        setTimeout(() => (nameInput?.readOnly ? document.getElementById("input-asrama-anak") : nameInput)?.focus(), 120);
     };
 
     btnTambah.onclick = () => {
         resetChildFormMode();
-        formContainer.classList.remove("hidden");
-        formContainer.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        anakDrawer.open();
+        setTimeout(() => document.getElementById("input-nama-anak")?.focus(), 120);
     };
     btnBatal.onclick = () => {
-        formContainer.classList.add("hidden");
+        anakDrawer.close();
         resetChildFormMode();
     };
+    if (btnCloseAnakDrawer) {
+        btnCloseAnakDrawer.onclick = () => {
+            anakDrawer.close();
+            resetChildFormMode();
+        };
+    }
 
     formAnak.onsubmit = async (e) => {
         e.preventDefault();
@@ -357,8 +413,8 @@ export async function initAnak() {
                 tampilkanNotifikasi("Data anak berhasil ditambahkan. Super Admin dapat membuat akun Portal Anak dari detail data ini.", "success");
             }
 
+            anakDrawer.close();
             resetChildFormMode();
-            formContainer.classList.add("hidden");
         } catch (error) {
             console.error(error);
             tampilkanNotifikasi(error.message || "Gagal menyimpan data anak.", "error");
@@ -552,6 +608,11 @@ export async function initAnak() {
             tampilkanNotifikasi("Statistik publik gagal diperbarui dari Buku Induk.", "error");
         });
         latestChildDocs = snapshot.docs;
+        const anakTotalBadge = document.getElementById("anak-total-badge");
+        if (anakTotalBadge) {
+            anakTotalBadge.textContent = String(snapshot.size);
+            anakTotalBadge.classList.toggle("hidden", snapshot.empty);
+        }
         const children = snapshot.docs.map((childDoc) => ({ id: childDoc.id, data: childDoc.data() }));
         renderChildRadioPicker(achievementChildSelect, children, childPickerContext, {
             groupName: "prestasi-anak-radio",
@@ -645,6 +706,11 @@ export async function initAnak() {
         allPrestasiRecords = snapshot.docs
             .map((d) => ({ id: d.id, ...d.data() }))
             .sort((a, b) => String(b.tanggal || "").localeCompare(String(a.tanggal || "")));
+        const prestasiTotalBadge = document.getElementById("prestasi-total-badge");
+        if (prestasiTotalBadge) {
+            prestasiTotalBadge.textContent = String(allPrestasiRecords.length);
+            prestasiTotalBadge.classList.toggle("hidden", allPrestasiRecords.length === 0);
+        }
         renderPrestasiTable();
     }, (error) => {
         console.error("Gagal memuat riwayat prestasi anak:", error);
@@ -746,14 +812,4 @@ async function buatAkunPortalAnak(childData, { createdBy, foto, createRecord = f
 function displayCell(value) {
     const text = String(value ?? "").trim();
     return text ? escapeHtml(text) : "-";
-}
-
-function escapeHtml(value) {
-    return String(value ?? "").replace(/[&<>"']/g, (character) => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
-    })[character]);
 }

@@ -11,7 +11,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 import { uploadImageToCloudinary } from "../config/cloud.js";
 import { ambilLokasiGPS } from "../utils/hardware.js";
-import { setTombolLoading, tampilkanNotifikasi } from "../utils/ui.js";
+import { setTombolLoading, tampilkanNotifikasi } from "../utils/ui.js?v=20261221-5";
 import { pasangEksporSaja } from "../utils/data-transfer.js?v=20261221-5";
 
 const KUNCI_KONFIGURASI = "presensi";

@@ -2,7 +2,7 @@
 
 import { auth, db } from '../config/firebase.js';
 import { collection, addDoc, deleteDoc, doc, onSnapshot, query, orderBy, updateDoc } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
-import { escapeHtml, tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js';
+import { escapeHtml, tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js?v=20261221-5';
 import { pasangImporEkspor } from '../utils/data-transfer.js?v=20261221-5';
 import { getSelectedChildRadio, loadChildPickerContext, renderChildRadioPicker } from '../utils/child-picker.js?v=20261221-5';
 

@@ -17,7 +17,7 @@ import { initPengaturan } from './modules/pengaturan.js?v=20261221-5';
 import { initProfilPegawai } from './modules/profil-pegawai.js?v=20261221-5';
 import { initEmailInternal } from './modules/email.js?v=20261221-2';
 import { initKegiatan } from './modules/kegiatan.js?v=20261221-1';
-import { tampilkanNotifikasi } from './utils/ui.js';
+import { tampilkanNotifikasi } from './utils/ui.js?v=20261221-5';
 
 // Variabel penanda agar modul tidak dipanggil/dimuat berkali-kali saat refresh menu
 let isModulesInitialized = false;

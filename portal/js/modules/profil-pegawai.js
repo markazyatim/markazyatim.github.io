@@ -2,7 +2,7 @@ import { auth, db } from "../config/firebase.js";
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword, updateProfile } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-auth.js";
 import { doc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 import { uploadImageToCloudinary } from "../config/cloud.js";
-import { tampilkanNotifikasi } from "../utils/ui.js";
+import { tampilkanNotifikasi } from "../utils/ui.js?v=20261221-5";
 import { syncEmployeeMailDirectory } from "../utils/mail-directory.js";
 
 const PROFILE_FIELDS = [

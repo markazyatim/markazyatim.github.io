@@ -2,7 +2,7 @@
 
 import { auth, db } from '../config/firebase.js';
 import { collection, addDoc, deleteDoc, getDoc, onSnapshot, query, orderBy, updateDoc, doc } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
-import { escapeHtml, tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js';
+import { escapeHtml, tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js?v=20261221-5';
 
 let unsubscribeIzinSnapshot;
 let unsubscribeTiketSnapshot;

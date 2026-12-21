@@ -1,7 +1,7 @@
 import { auth, db } from "../config/firebase.js";
 import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, setDoc, updateDoc, writeBatch } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 import { aturIzinRole, DAFTAR_IZIN_MENU, daftarHalamanPortal } from "../auth/rbac.js?v=20261221-5";
-import { setTombolLoading, tampilkanNotifikasi } from "../utils/ui.js";
+import { setTombolLoading, tampilkanNotifikasi } from "../utils/ui.js?v=20261221-5";
 import { pasangImporEkspor, pasangImporEksporDokumen } from "../utils/data-transfer.js?v=20261221-5";
 import { CLOUD_NAME, UPLOAD_PRESET, downloadCloudinaryImage, uploadImageToCloudinary } from "../config/cloud.js";
 import { sanitizeRichHtml } from "../../../js-public/rich-content.js";

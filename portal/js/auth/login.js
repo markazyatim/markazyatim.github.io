@@ -4,7 +4,7 @@ import { auth, db } from '../config/firebase.js';
 import { signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-auth.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 
-import { tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js';
+import { tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js?v=20261221-5';
 import { aturIzinRole, terapkanHakAkses } from './rbac.js?v=20261221-5';
 
 let cachedSessionInfo = null;

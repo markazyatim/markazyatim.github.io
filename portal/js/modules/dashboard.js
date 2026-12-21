@@ -13,7 +13,7 @@ import {
     updateDoc,
     where
 } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
-import { tampilkanNotifikasi, wireSubTabs } from "../utils/ui.js";
+import { tampilkanNotifikasi, wireSubTabs } from "../utils/ui.js?v=20261221-5";
 import { pasangImporEkspor } from "../utils/data-transfer.js?v=20261221-5";
 import { isChildActive } from "../utils/child-scope.mjs?v=20261221-5";
 import { getTodayShiftInfo, formatShortId } from "../../../js-public/libur-laporan.js?v=20261221-1";
