@@ -71,40 +71,62 @@ export async function initProfilPegawai() {
     document.getElementById("employee-profile-name").textContent = name;
     const assignedRoles = Array.isArray(data.roles) ? data.roles : [data.role || "Pegawai"];
     document.getElementById("employee-profile-subtitle").textContent = `${assignedRoles.join(" · ")} · ${data.email || user.email || ""}`;
-    avatar.src = data.profile_photo_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=087f5b&color=fff&size=240`;
-    if (data.cover_photo_url) cover.style.backgroundImage = `linear-gradient(0deg, rgba(9,32,23,.32), rgba(9,32,23,.02)), url("${data.cover_photo_url}")`;
+    const safeProfilePhoto = /^https:\/\//i.test(String(data.profile_photo_url || "")) ? data.profile_photo_url : "";
+    const safeCoverPhoto = /^https:\/\//i.test(String(data.cover_photo_url || "")) ? data.cover_photo_url : "";
+    avatar.src = safeProfilePhoto || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=087f5b&color=fff&size=240`;
+    if (safeCoverPhoto) {
+        cover.style.backgroundImage = `linear-gradient(0deg, rgba(9,32,23,.32), rgba(9,32,23,.02)), url("${encodeURI(safeCoverPhoto)}")`;
+    }
     const headerAvatar = document.getElementById("header-avatar");
-    if (headerAvatar && data.profile_photo_url) {
+    if (headerAvatar && safeProfilePhoto) {
         const image = document.createElement("img");
-        image.src = data.profile_photo_url;
+        image.src = safeProfilePhoto;
         image.alt = "Foto profil";
         headerAvatar.replaceChildren(image);
     }
 
-    const hiddenFields = new Set(["profile_photo_url", "cover_photo_url", "created_at", "auth_uid", "password"]);
+    const hiddenFields = new Set([
+        "profile_photo_url", "cover_photo_url", "created_at", "updated_at",
+        "created_by", "updated_by", "auth_uid", "password", "must_change_password", "anak_uid"
+    ]);
     const details = Object.entries(data)
-        .filter(([key, value]) => !hiddenFields.has(key) && value !== null && value !== undefined && typeof value !== "object")
+        .filter(([key, value]) => !hiddenFields.has(key) && value !== null && value !== undefined && String(value).trim() !== "" && typeof value !== "object")
         .map(([key, value]) => `<div><span>${escapeHtml(labelFor(key))}</span><strong>${escapeHtml(String(value))}</strong></div>`)
         .join("");
     document.getElementById("employee-profile-details").innerHTML = details || `<p class="text-muted">Belum ada data tambahan.</p>`;
-    document.getElementById("employee-profile-form").innerHTML = PROFILE_FIELDS.map(([key, label, type]) => {
-        const value = data[key] || "";
-        const input = type === "textarea"
-            ? `<textarea id="profile-${key}" name="${key}" rows="3">${escapeHtml(String(value))}</textarea>`
-            : `<input id="profile-${key}" name="${key}" type="${type}" value="${escapeHtml(String(value))}"${key === "nama" ? " required" : ""}>`;
+    const profileForm = document.getElementById("employee-profile-form");
+    profileForm.innerHTML = PROFILE_FIELDS.map(([key, label, type]) => {
+        const value = String(data[key] ?? "");
+        let input = "";
+        if (type === "textarea") {
+            input = `<textarea id="profile-${key}" name="${key}" rows="3">${escapeHtml(value)}</textarea>`;
+        } else if (key === "jenis_kelamin") {
+            const preset = ["", "Laki-laki", "Perempuan"];
+            const extraOption = value && !preset.includes(value)
+                ? `<option value="${escapeHtml(value)}" selected>${escapeHtml(value)}</option>`
+                : "";
+            input = `<select id="profile-${key}" name="${key}">
+                <option value="" ${value === "" ? "selected" : ""}>Belum dipilih</option>
+                <option value="Laki-laki" ${value === "Laki-laki" ? "selected" : ""}>Laki-laki</option>
+                <option value="Perempuan" ${value === "Perempuan" ? "selected" : ""}>Perempuan</option>
+                ${extraOption}
+            </select>`;
+        } else {
+            input = `<input id="profile-${key}" name="${key}" type="${type}" value="${escapeHtml(value)}"${key === "nama" ? " required" : ""}>`;
+        }
         return `<div class="form-group"><label for="profile-${key}">${label}</label>${input}</div>`;
     }).join("");
 
-    document.getElementById("employee-profile-form").addEventListener("submit", async (event) => {
+    profileForm.addEventListener("submit", async (event) => {
         event.preventDefault();
         const button = document.getElementById("employee-profile-save");
         button.disabled = true;
         try {
             const changes = Object.fromEntries(PROFILE_FIELDS.map(([key]) => [
                 key,
-                document.querySelector(`[name="${key}"]`).value.trim()
+                (profileForm.querySelector(`[name="${key}"]`)?.value || "").trim()
             ]));
-            if (changes.nama.length < 2) throw new Error("Nama lengkap harus diisi.");
+            if (changes.nama.length < 2) throw new Error("Nama lengkap harus diisi minimal 2 karakter.");
             await updateDoc(employeeRef, { ...changes, updated_by: user.uid });
             if (emailLink && emailLink.parentElement.style.display !== "none") {
                 await syncEmployeeMailDirectory(user.uid, { ...data, ...changes });
@@ -192,7 +214,7 @@ function labelFor(field) {
 }
 
 function escapeHtml(value) {
-    return value.replace(/[&<>"']/g, (character) => ({
+    return String(value ?? "").replace(/[&<>"']/g, (character) => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
     })[character]);
 }

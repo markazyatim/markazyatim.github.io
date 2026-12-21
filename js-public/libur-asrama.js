@@ -11,9 +11,9 @@ import {
     setDoc,
     updateDoc
 } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
-import { createNotionScheduleController } from "./libur-calendar.js?v=20261220-8";
-import { renderFormalSopHtml, renderOutingSopBlocksHtml, renderPlanBVisualHtml, handleToggleAllDetails, printOfficialSop } from "./libur-sop.js?v=20261220-8";
-import { getTodayShiftInfo, getShiftByBlock, renderGeneralDutiesHtml, renderLaporanShiftPanelHtml, printLaporanShiftA4 } from "./libur-laporan.js?v=20261220-8";
+import { createNotionScheduleController } from "./libur-calendar.js?v=20261221-1";
+import { renderFormalSopHtml, renderOutingSopBlocksHtml, renderPlanBVisualHtml, handleToggleAllDetails, printOfficialSop } from "./libur-sop.js?v=20261221-1";
+import { getTodayShiftInfo, getShiftByBlock, renderGeneralDutiesHtml, renderLaporanShiftPanelHtml, printLaporanShiftA4 } from "./libur-laporan.js?v=20261221-1";
 
 const DATA_REF = doc(db, "libur_asrama", "2026_2027_putri");
 const WEBSITE_REF = doc(db, "pengaturan", "website");

@@ -21,8 +21,8 @@ h1, h2, h3, p { margin-top: 0; }
 .login-card h1 { margin-bottom: 8px; font-size: 30px; letter-spacing: -.05em; }
 .muted { color: var(--muted); line-height: 1.65; }
 .login-card label, .profile-grid label { display: grid; gap: 8px; margin: 18px 0; font-size: 13px; font-weight: 700; }
-.login-card input, .profile-grid input, .message-form input, .message-form textarea { width: 100%; padding: 13px 14px; border: 1px solid var(--line); border-radius: 12px; outline: none; background: white; }
-.login-card input:focus, .profile-grid input:focus, .message-form input:focus, .message-form textarea:focus { border-color: var(--green); box-shadow: 0 0 0 3px #0e765d1a; }
+.login-card input, .profile-grid input, .message-form input, .message-form select, .message-form textarea { width: 100%; padding: 13px 14px; border: 1px solid var(--line); border-radius: 12px; outline: none; background: white; color: inherit; }
+.login-card input:focus, .profile-grid input:focus, .message-form input:focus, .message-form select:focus, .message-form textarea:focus { border-color: var(--green); box-shadow: 0 0 0 3px #0e765d1a; }
 .primary-button { width: 100%; min-height: 48px; border: 0; border-radius: 14px; color: #fff; background: var(--green); font-weight: 800; }
 .primary-button:hover { background: var(--green-dark); }
 .reset-button { display: block; margin: 14px auto 0; border: 0; color: var(--green); background: transparent; font-size: 13px; font-weight: 700; }

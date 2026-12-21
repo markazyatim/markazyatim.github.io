@@ -22,9 +22,15 @@ export async function initKeuangan() {
                     <button id="btn-tambah-kas" class="btn-primary"><i class="fas fa-plus"></i> Input Kas Baru</button>
                 </div>
                 
+                <div class="finance-summary-grid" id="ringkasan-kas">
+                    <div class="finance-summary-card is-in"><small>Total Pemasukan</small><strong id="kas-total-masuk">Rp0</strong></div>
+                    <div class="finance-summary-card is-out"><small>Total Pengeluaran</small><strong id="kas-total-keluar">Rp0</strong></div>
+                    <div class="finance-summary-card" id="kas-saldo-card"><small>Saldo Kas Berjalan</small><strong id="kas-total-saldo">Rp0</strong></div>
+                </div>
+
                 <div id="form-kas-container" class="card hidden" style="margin-bottom: 20px; border-left: 4px solid var(--secondary);">
                     <form id="form-tambah-kas">
-                        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px;">
+                        <div class="finance-form-grid">
                             <div class="form-group">
                                 <label>Jenis Kas</label>
                                 <select id="input-jenis-kas" required>
@@ -259,8 +265,8 @@ export async function initKeuangan() {
         try {
             await addDoc(collection(db, "arus_kas"), {
                 jenis: document.getElementById("input-jenis-kas").value,
-                nominal: parseInt(document.getElementById("input-nominal-kas").value),
-                keterangan: document.getElementById("input-ket-kas").value,
+                nominal: Number(document.getElementById("input-nominal-kas").value),
+                keterangan: document.getElementById("input-ket-kas").value.trim(),
                 kategori: document.getElementById("input-kategori-kas").value,
                 created_by: auth.currentUser.uid,
                 tanggal: new Date().toISOString()
@@ -278,31 +284,46 @@ export async function initKeuangan() {
     };
 
     // 3. TAMPILKAN DATA KAS REALTIME (Diurutkan dari yang terbaru)
+    const fmtIdr = (val) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(Number(val) || 0);
+    const updateKasSummary = (masuk, keluar) => {
+        const saldo = masuk - keluar;
+        const elMasuk = document.getElementById("kas-total-masuk");
+        const elKeluar = document.getElementById("kas-total-keluar");
+        const elSaldo = document.getElementById("kas-total-saldo");
+        const saldoCard = document.getElementById("kas-saldo-card");
+        if (elMasuk) elMasuk.textContent = fmtIdr(masuk);
+        if (elKeluar) elKeluar.textContent = fmtIdr(keluar);
+        if (elSaldo) elSaldo.textContent = fmtIdr(saldo);
+        if (saldoCard) saldoCard.classList.toggle("is-neg", saldo < 0);
+    };
+
     const qKas = query(collection(db, "arus_kas"), orderBy("tanggal", "desc"));
     onSnapshot(qKas, (snapshot) => {
         tabelKas.innerHTML = "";
         
         if (snapshot.empty) {
+            updateKasSummary(0, 0);
             tabelKas.innerHTML = `<tr><td colspan="4" class="text-center text-muted">Belum ada data</td></tr>`;
             return;
         }
 
-        let totalSaldo = 0;
+        let totalMasuk = 0;
+        let totalKeluar = 0;
 
         snapshot.forEach((docSnap) => {
             const data = docSnap.data();
             const date = new Date(data.tanggal);
             const tgl = Number.isNaN(date.getTime()) ? "Tanggal tidak valid" : date.toLocaleDateString("id-ID");
+            const nominalNum = Number(data.nominal) || 0;
             
             // Format Rupiah
-            const nominalRp = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR" }).format(Number(data.nominal) || 0);
+            const nominalRp = fmtIdr(nominalNum);
             
             let badgeWarna = data.jenis === "Masuk" ? "background: #d1fae5; color: #065f46;" : "background: #fee2e2; color: #991b1b;";
             let simbol = data.jenis === "Masuk" ? "+" : "-";
 
-            // Hitung saldo maya
-            if(data.jenis === "Masuk") totalSaldo += Number(data.nominal) || 0;
-            else totalSaldo -= Number(data.nominal) || 0;
+            if (data.jenis === "Masuk") totalMasuk += nominalNum;
+            else totalKeluar += nominalNum;
 
             const tr = document.createElement("tr");
             tr.innerHTML = `
@@ -313,6 +334,7 @@ export async function initKeuangan() {
             `;
             tabelKas.appendChild(tr);
         });
+        updateKasSummary(totalMasuk, totalKeluar);
     }, (error) => {
         console.error(error);
         tabelKas.innerHTML = `<tr><td colspan="4" class="text-center text-danger">Gagal memuat data kas.</td></tr>`;
@@ -337,7 +359,7 @@ export async function initKeuangan() {
             row.innerHTML = `
                 <td><strong>${escapeHtml(data.nama_donatur || "Hamba Allah")}</strong><br><small>${escapeHtml(data.no_wa || "")}</small></td>
                 <td>${nominal}<br><small>${escapeHtml(data.peruntukan || "-")}</small></td>
-                <td>${data.url_bukti ? `<a href="${escapeHtml(data.url_bukti)}" target="_blank" rel="noopener noreferrer">Lihat bukti</a>` : "Tidak ada"}</td>
+                <td>${/^https:\/\//i.test(String(data.url_bukti || "")) ? `<a href="${escapeHtml(data.url_bukti)}" target="_blank" rel="noopener noreferrer">Lihat bukti</a>` : "Tidak ada"}</td>
                 <td>${escapeHtml(data.status || "Menunggu Verifikasi")}</td>
                 <td>${data.status === "Menunggu Verifikasi"
                     ? `<button type="button" class="btn-primary btn-status-donasi" data-id="${donation.id}" data-status="Disetujui">Setujui</button> <button type="button" class="btn-primary btn-status-donasi" data-id="${donation.id}" data-status="Ditolak" style="background:var(--danger)">Tolak</button>`

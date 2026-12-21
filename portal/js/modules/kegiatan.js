@@ -2,9 +2,9 @@
 import { auth, db } from "../config/firebase.js";
 import { doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 import { tampilkanNotifikasi } from "../utils/ui.js";
-import { createNotionScheduleController } from "../../../js-public/libur-calendar.js?v=20261220-8";
-import { renderFormalSopHtml, renderOutingSopBlocksHtml, renderPlanBVisualHtml, handleToggleAllDetails, printOfficialSop } from "../../../js-public/libur-sop.js?v=20261220-8";
-import { getTodayShiftInfo, getShiftByBlock, renderGeneralDutiesHtml, renderLaporanShiftPanelHtml, printLaporanShiftA4 } from "../../../js-public/libur-laporan.js?v=20261220-8";
+import { createNotionScheduleController } from "../../../js-public/libur-calendar.js?v=20261221-1";
+import { renderFormalSopHtml, renderOutingSopBlocksHtml, renderPlanBVisualHtml, handleToggleAllDetails, printOfficialSop } from "../../../js-public/libur-sop.js?v=20261221-1";
+import { getTodayShiftInfo, getShiftByBlock, renderGeneralDutiesHtml, renderLaporanShiftPanelHtml, printLaporanShiftA4 } from "../../../js-public/libur-laporan.js?v=20261221-1";
 
 const LIBUR_DOC = doc(db, "libur_asrama", "2026_2027_putri");
 const WEBSITE_DOC = doc(db, "pengaturan", "website");
@@ -562,7 +562,55 @@ function renderLaporanTab() {
     return renderLaporanShiftPanelHtml("light", state.laporan_shift || {}, activeLaporanShiftKey);
 }
 
+function captureFocusState(container) {
+    const scrollEl = document.querySelector(".content-body");
+    const active = document.activeElement;
+    const focusInfo = { scrollTop: scrollEl ? scrollEl.scrollTop : 0, selector: null, selStart: null, selEnd: null };
+    if (active && container.contains(active)) {
+        if (active.id) {
+            focusInfo.selector = `#${CSS.escape(active.id)}`;
+        } else if (active.dataset?.lapDay && active.dataset?.lapField) {
+            focusInfo.selector = `[data-lap-day="${CSS.escape(active.dataset.lapDay)}"][data-lap-field="${CSS.escape(active.dataset.lapField)}"]`;
+        } else if (active.dataset?.kControl && active.dataset?.key) {
+            focusInfo.selector = `[data-k-control="${CSS.escape(active.dataset.kControl)}"][data-key="${CSS.escape(active.dataset.key)}"]`;
+        } else if (active.name && active.closest("[data-lap-handover-form]")) {
+            focusInfo.selector = `[data-lap-handover-form] [name="${CSS.escape(active.name)}"]`;
+        }
+        try {
+            if (typeof active.selectionStart === "number") {
+                focusInfo.selStart = active.selectionStart;
+                focusInfo.selEnd = active.selectionEnd;
+            }
+        } catch {
+            // Ignore input types without selectionStart
+        }
+    }
+    return focusInfo;
+}
+
+function restoreFocusState(container, focusInfo) {
+    if (!focusInfo) return;
+    if (focusInfo.selector) {
+        const target = container.querySelector(focusInfo.selector);
+        if (target && typeof target.focus === "function") {
+            target.focus({ preventScroll: true });
+            try {
+                if (focusInfo.selStart !== null && typeof target.setSelectionRange === "function") {
+                    target.setSelectionRange(focusInfo.selStart, focusInfo.selEnd ?? focusInfo.selStart);
+                }
+            } catch {
+                // Ignore unsupported inputs
+            }
+        }
+    }
+    const scrollEl = document.querySelector(".content-body");
+    if (scrollEl && Number.isFinite(focusInfo.scrollTop)) {
+        scrollEl.scrollTop = focusInfo.scrollTop;
+    }
+}
+
 function render(container) {
+    const focusInfo = captureFocusState(container);
     const decision = rihlahDecision();
     const rab = calculateBudget();
     const todayShift = getTodayShiftInfo();
@@ -632,6 +680,7 @@ function render(container) {
     `;
 
     bindEvents(container);
+    restoreFocusState(container, focusInfo);
 }
 
 function bindEvents(container) {

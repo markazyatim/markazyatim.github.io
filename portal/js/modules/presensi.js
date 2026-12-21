@@ -15,8 +15,16 @@ import { setTombolLoading, tampilkanNotifikasi } from "../utils/ui.js";
 
 const KUNCI_KONFIGURASI = "presensi";
 const KOLEKSI_PRESENSI = "presensi_pegawai";
+let unsubscribePresensiList;
+let unsubscribePresensiConfig;
+
+function getTodayYmd() {
+    return new Date().toLocaleDateString("sv-SE");
+}
 
 export async function initPresensi() {
+    unsubscribePresensiList?.();
+    unsubscribePresensiConfig?.();
     const view = document.getElementById("view-presensi");
     const user = auth.currentUser;
     if (!user) return;
@@ -25,7 +33,6 @@ export async function initPresensi() {
     const pegawai = pegawaiSnapshot.exists() ? pegawaiSnapshot.data() : {};
     const role = pegawai.role || "";
     const isAdmin = pegawai.role === "Super Admin" || pegawai.roles?.includes("Super Admin");
-    const hariIni = new Date().toLocaleDateString("sv-SE");
 
     view.innerHTML = `
         <div class="presensi-heading">
@@ -53,6 +60,19 @@ export async function initPresensi() {
                 </button>
                 <p class="presensi-privacy"><i class="fas fa-lock"></i> Kamera dan lokasi hanya digunakan saat Anda menekan tombol presensi.</p>
             </section>
+            <section class="card presensi-rules-card">
+                <div class="presensi-section-title" style="margin-bottom:0;">
+                    <div><p class="presensi-eyebrow">KETENTUAN AKTIF</p><h3>Syarat Presensi Hari Ini</h3></div>
+                    <i class="fas fa-shield-halved"></i>
+                </div>
+                <ul class="presensi-rule-list">
+                    <li><span>Akun pegawai</span><strong>${escapeHtml(pegawai.nama || user.email || "Pegawai")}</strong></li>
+                    <li><span>Verifikasi kamera</span><strong id="presensi-rule-kamera">Memuat...</strong></li>
+                    <li><span>Batas lokasi GPS</span><strong id="presensi-rule-gps">Memuat...</strong></li>
+                    <li><span>Mode rekap</span><strong>${isAdmin ? "Semua pegawai (Super Admin)" : "Riwayat pribadi"}</strong></li>
+                </ul>
+                <p class="text-muted" style="font-size:12px;">Pengaturan kamera dan radius lokasi dapat diubah oleh Super Admin pada menu <strong>Pengaturan</strong>.</p>
+            </section>
         </div>
         <section class="card presensi-history">
             <div class="presensi-section-title">
@@ -70,13 +90,26 @@ export async function initPresensi() {
 
     const configRef = doc(db, "pengaturan", KUNCI_KONFIGURASI);
     let pengaturan = { kameraAktif: false, gpsAktif: false, latitude: null, longitude: null, radius: null };
-    try {
-        const configSnapshot = await getDoc(configRef);
-        if (configSnapshot.exists()) pengaturan = { ...pengaturan, ...configSnapshot.data() };
-    } catch (error) {
+    const renderActiveRules = () => {
+        const kameraEl = document.getElementById("presensi-rule-kamera");
+        const gpsEl = document.getElementById("presensi-rule-gps");
+        if (kameraEl) kameraEl.textContent = pengaturan.kameraAktif ? "Wajib foto selfie" : "Tidak diwajibkan";
+        if (gpsEl) {
+            gpsEl.textContent = pengaturan.gpsAktif
+                ? `Wajib dalam radius ${Number(pengaturan.radius) || "-"} m`
+                : "Tidak dibatasi lokasi";
+        }
+    };
+    unsubscribePresensiConfig = onSnapshot(configRef, (configSnapshot) => {
+        pengaturan = configSnapshot.exists()
+            ? { kameraAktif: false, gpsAktif: false, latitude: null, longitude: null, radius: null, ...configSnapshot.data() }
+            : { kameraAktif: false, gpsAktif: false, latitude: null, longitude: null, radius: null };
+        renderActiveRules();
+    }, (error) => {
         console.error(error);
+        renderActiveRules();
         tampilkanNotifikasi("Gagal memuat pengaturan presensi.", "error");
-    }
+    });
 
     const btnPresensi = document.getElementById("btn-presensi");
     const status = document.getElementById("presensi-status");
@@ -88,6 +121,7 @@ export async function initPresensi() {
 
     function updatePresensiButton() {
         btnPresensi.disabled = sudahPresensi;
+        btnPresensi.style.opacity = "1";
         btnPresensi.innerHTML = sudahPresensi
             ? '<i class="fas fa-circle-check"></i> Presensi hari ini tercatat'
             : cameraStream
@@ -98,7 +132,7 @@ export async function initPresensi() {
     const userAttendanceQuery = isAdmin
         ? query(collection(db, KOLEKSI_PRESENSI), orderBy("tanggal", "desc"))
         : query(collection(db, KOLEKSI_PRESENSI), where("pegawai_uid", "==", user.uid));
-    const unsubscribe = onSnapshot(userAttendanceQuery, (snapshot) => {
+    unsubscribePresensiList = onSnapshot(userAttendanceQuery, (snapshot) => {
         const table = document.getElementById("tabel-presensi");
         document.getElementById("presensi-total").textContent = `${snapshot.size} catatan`;
         const entries = snapshot.docs.slice().sort((first, second) => {
@@ -106,11 +140,15 @@ export async function initPresensi() {
             const secondData = second.data();
             return `${secondData.tanggal || ""} ${secondData.waktu || ""}`.localeCompare(`${firstData.tanggal || ""} ${firstData.waktu || ""}`);
         });
-        const dailyRecord = entries.find((entry) => entry.data().tanggal === hariIni);
+        const hariIni = getTodayYmd();
+        const dailyRecord = entries.find((entry) => {
+            const d = entry.data();
+            return d.tanggal === hariIni && d.pegawai_uid === user.uid;
+        });
         sudahPresensi = Boolean(dailyRecord);
         status.textContent = sudahPresensi
-            ? `Presensi tercatat pukul ${dailyRecord.data().waktu}.`
-            : "Belum ada data presensi hari ini.";
+            ? `Presensi Anda hari ini tercatat pukul ${dailyRecord.data().waktu}.`
+            : "Anda belum mencatat presensi hari ini.";
         updatePresensiButton();
         if (snapshot.empty) {
             table.innerHTML = `<tr><td colspan="${isAdmin ? 4 : 3}" class="text-center text-muted">Belum ada data</td></tr>`;
@@ -120,11 +158,12 @@ export async function initPresensi() {
         entries.forEach((entry) => {
             const data = entry.data();
             const row = document.createElement("tr");
+            const safePhotoUrl = /^https:\/\//i.test(String(data.url_foto || "")) ? data.url_foto : "";
             row.innerHTML = `
                 ${isAdmin ? `<td><strong>${escapeHtml(data.nama_pegawai || "Pegawai")}</strong><br><small>${escapeHtml(data.role || "")}</small></td>` : ""}
                 <td>${escapeHtml(data.tanggal || "-")} · ${escapeHtml(data.waktu || "-")}</td>
                 <td>${escapeHtml(data.status_lokasi || "Lokasi tidak diwajibkan")}${Number.isFinite(data.jarak_meter) ? `<br><small>${Math.round(data.jarak_meter)} meter dari kantor</small>` : ""}</td>
-                <td>${data.url_foto ? `<a href="${escapeHtml(data.url_foto)}" target="_blank" rel="noopener noreferrer">Lihat foto</a>` : "Tidak diwajibkan"}</td>
+                <td>${safePhotoUrl ? `<a href="${escapeHtml(safePhotoUrl)}" target="_blank" rel="noopener noreferrer">Lihat foto</a>` : "Tidak diwajibkan"}</td>
             `;
             table.appendChild(row);
         });
@@ -148,7 +187,7 @@ export async function initPresensi() {
                 tampilkanNotifikasi("Gagal mengambil foto. Coba kembali.", "error");
                 return;
             }
-            fotoPresensi = new File([blob], `presensi-${hariIni}.jpg`, { type: "image/jpeg" });
+            fotoPresensi = new File([blob], `presensi-${getTodayYmd()}.jpg`, { type: "image/jpeg" });
             fotoStatus.textContent = "Foto siap digunakan untuk presensi.";
             fotoStatus.classList.remove("hidden");
         }, "image/jpeg", 0.85);
@@ -228,12 +267,10 @@ export async function initPresensi() {
     });
     window.addEventListener("beforeunload", () => {
         cleanupCamera();
-        unsubscribe();
+        unsubscribePresensiList?.();
+        unsubscribePresensiConfig?.();
     }, { once: true });
 
-    if (!pengaturan.kameraAktif && !pengaturan.gpsAktif) {
-        status.textContent = "Presensi harian tersedia. Kamera dan batas lokasi saat ini tidak diwajibkan.";
-    }
     updatePresensiButton();
 }
 

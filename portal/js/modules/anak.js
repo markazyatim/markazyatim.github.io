@@ -160,7 +160,7 @@ export async function initAnak() {
         viewAnak.querySelector("[data-transfer-group]")?.after(importNote);
     }
 
-    const btnTambah = viewAnak.querySelector('.btn-primary');
+    const btnTambah = viewAnak.querySelector('.flex-between .btn-primary');
     const formContainer = document.getElementById("form-tambah-anak-container");
     const btnBatal = document.getElementById("btn-batal-anak");
     const formAnak = document.getElementById("form-tambah-anak");
@@ -280,29 +280,29 @@ export async function initAnak() {
             
             const tr = document.createElement("tr");
             tr.innerHTML = `
-                <td><strong>${escapeHtml(data.nama)}</strong>${data.foto_url ? `<br><img class="child-record-photo" src="${escapeHtml(data.foto_url)}" alt="Foto ${escapeHtml(data.nama)}" loading="lazy">` : ""}</td>
-                <td>${escapeHtml(data.nik)}</td>
-                <td>${escapeHtml(data.kk)}</td>
-                <td>${escapeHtml(data.tempat_lahir)}</td>
-                <td>${escapeHtml(data.tanggal_lahir)}</td>
-                <td>${escapeHtml(data.jenis_kelamin)}</td>
-                <td>${escapeHtml(data.ayah)}</td>
-                <td>${escapeHtml(data.ibu)}</td>
-                <td>${escapeHtml(data.job_ayah)}</td>
-                <td>${escapeHtml(data.job_ibu)}</td>
-                <td>${escapeHtml(data.hp_ayah)}</td>
-                <td>${escapeHtml(data.hp_ibu)}</td>
-                <td>${escapeHtml(data.tanggal_masuk)}</td>
-                <td>${escapeHtml(data.anak_ke)}</td>
-                <td>${escapeHtml(data.jumlah_saudara)}</td>
+                <td><strong>${displayCell(data.nama)}</strong>${/^https:\/\//i.test(String(data.foto_url || "")) ? `<br><img class="child-record-photo" src="${escapeHtml(data.foto_url)}" alt="Foto ${escapeHtml(data.nama || "anak")}" loading="lazy">` : ""}</td>
+                <td>${displayCell(data.nik)}</td>
+                <td>${displayCell(data.kk)}</td>
+                <td>${displayCell(data.tempat_lahir)}</td>
+                <td>${displayCell(data.tanggal_lahir)}</td>
+                <td>${displayCell(data.jenis_kelamin)}</td>
+                <td>${displayCell(data.ayah)}</td>
+                <td>${displayCell(data.ibu)}</td>
+                <td>${displayCell(data.job_ayah)}</td>
+                <td>${displayCell(data.job_ibu)}</td>
+                <td>${displayCell(data.hp_ayah)}</td>
+                <td>${displayCell(data.hp_ibu)}</td>
+                <td>${displayCell(data.tanggal_masuk)}</td>
+                <td>${displayCell(data.anak_ke)}</td>
+                <td>${displayCell(data.jumlah_saudara)}</td>
                 <td>
                     <span style="background: rgba(245, 158, 11, 0.2); color: #b45309; padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold;">
-                        ${escapeHtml(data.status)}
+                        ${displayCell(data.status)}
                     </span>
                 </td>
-                <td>${escapeHtml(data.asrama)}</td>
-                <td>${escapeHtml(data.musyrif || data.halaqoh)}</td>
-                <td>${escapeHtml(data.riwayat_medis)}</td>
+                <td>${displayCell(data.asrama)}</td>
+                <td>${displayCell(data.musyrif || data.halaqoh)}</td>
+                <td>${displayCell(data.riwayat_medis)}</td>
                 <td>
                     ${data.akun_uid
                         ? `<small class="text-muted">Portal aktif · ${escapeHtml(data.username || data.nama_panggilan || data.email)}</small>`
@@ -466,8 +466,13 @@ async function buatAkunPortalAnak(childData, { createdBy, foto, createRecord = f
     }
 }
 
+function displayCell(value) {
+    const text = String(value ?? "").trim();
+    return text ? escapeHtml(text) : "-";
+}
+
 function escapeHtml(value) {
-    return String(value ?? "Belum ada data").replace(/[&<>"']/g, (character) => ({
+    return String(value ?? "").replace(/[&<>"']/g, (character) => ({
         "&": "&amp;",
         "<": "&lt;",
         ">": "&gt;",

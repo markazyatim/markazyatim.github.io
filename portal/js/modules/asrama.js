@@ -6,8 +6,13 @@ import { escapeHtml, tampilkanNotifikasi, setTombolLoading } from '../utils/ui.j
 import { pasangImporEkspor } from '../utils/data-transfer.js?v=20261128-1';
 import { getSelectedChildRadio, loadChildPickerContext, renderChildRadioPicker } from '../utils/child-picker.js?v=20261129-1';
 
+let unsubscribeAsramaChildren;
+let unsubscribeAsramaJurnal;
+
 export async function initAsrama() {
     console.log("Modul Asrama Dimuat");
+    unsubscribeAsramaChildren?.();
+    unsubscribeAsramaJurnal?.();
 
     const viewAsrama = document.getElementById("view-asrama");
     if (!document.getElementById("container-asrama")) {
@@ -18,11 +23,9 @@ export async function initAsrama() {
                 <h3>Form Jurnal Pelanggaran/Kebaikan (Adab)</h3>
                 <form id="form-jurnal-adab" style="margin-top: 15px;">
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                        <fieldset id="input-nama-santri-asrama" class="form-group child-radio-picker"></fieldset>
                         <div class="form-group">
-                            <fieldset id="input-nama-santri-asrama" class="form-group child-radio-picker"></fieldset>
-                        </div>
-                        <div class="form-group">
-                            <label>Jenis Catatan</label>
+                            <label for="input-jenis-adab">Jenis Catatan</label>
                             <select id="input-jenis-adab" required>
                                 <option value="Kebaikan">Kebaikan / Prestasi (Poin +)</option>
                                 <option value="Pelanggaran">Pelanggaran Adab (Poin -)</option>
@@ -31,7 +34,7 @@ export async function initAsrama() {
                         </div>
                     </div>
                     <div class="form-group" style="margin-top:15px;">
-                        <label>Deskripsi Kejadian</label>
+                        <label for="input-deskripsi-adab">Deskripsi Kejadian</label>
                         <input type="text" id="input-deskripsi-adab" placeholder="Misal: Membantu teman piket kamar" required>
                     </div>
                     <button type="submit" id="btn-simpan-adab" class="btn-primary mt-20">Catat di Jurnal Anak</button>
@@ -66,7 +69,7 @@ export async function initAsrama() {
         dropdownSantri.innerHTML = `<legend>Nama anak</legend><p class="child-radio-empty">Gagal memuat penugasan. Muat ulang halaman atau hubungi Super Admin.</p>`;
         tampilkanNotifikasi("Gagal memuat profil penugasan untuk daftar anak.", "error");
     }
-    onSnapshot(collection(db, "anak"), (snapshot) => {
+    unsubscribeAsramaChildren = onSnapshot(collection(db, "anak"), (snapshot) => {
         if (!childPickerContext) return;
         const children = snapshot.docs.map((childDoc) => ({ id: childDoc.id, data: childDoc.data() }));
         renderChildRadioPicker(dropdownSantri, children, childPickerContext, {
@@ -83,23 +86,28 @@ export async function initAsrama() {
     const formAdab = document.getElementById("form-jurnal-adab");
     formAdab.onsubmit = async (e) => {
         e.preventDefault();
-        setTombolLoading("btn-simpan-adab", true, "Menyimpan...");
+        setTombolLoading("btn-simpan-adab", true, "Catat di Jurnal Anak");
 
         try {
+            const userUid = auth.currentUser?.uid;
+            if (!userUid) throw new Error("Sesi login berakhir. Silakan masuk kembali.");
             const selectedChild = getSelectedChildRadio(dropdownSantri);
             if (!selectedChild) throw new Error("Pilih nama santri terlebih dahulu.");
+            const deskripsi = document.getElementById("input-deskripsi-adab").value.trim();
+            if (!deskripsi) throw new Error("Deskripsi kejadian wajib diisi.");
             await addDoc(collection(db, "jurnal_asrama"), {
                 anak_uid: selectedChild.childId,
                 nama_santri: selectedChild.name,
                 jenis: document.getElementById("input-jenis-adab").value,
-                deskripsi: document.getElementById("input-deskripsi-adab").value,
-                created_by: auth.currentUser.uid,
+                deskripsi,
+                created_by: userUid,
                 tanggal: new Date().toISOString()
             });
-            tampilkanNotifikasi("Catatan berhasil dimasukkan ke buku induk!", "success");
+            tampilkanNotifikasi("Catatan berhasil dimasukkan ke jurnal asrama!", "success");
             formAdab.reset();
         } catch (error) {
-            tampilkanNotifikasi("Gagal mencatat jurnal.", "error");
+            console.error(error);
+            tampilkanNotifikasi(error.message || "Gagal mencatat jurnal.", "error");
         } finally {
             setTombolLoading("btn-simpan-adab", false, "Catat di Jurnal Anak");
         }
@@ -109,30 +117,33 @@ export async function initAsrama() {
     const tabelJurnal = document.getElementById("tabel-jurnal");
     const qJurnal = query(collection(db, "jurnal_asrama"), orderBy("tanggal", "desc"));
     
-    onSnapshot(qJurnal, (snapshot) => {
-        tabelJurnal.innerHTML = "";
+    unsubscribeAsramaJurnal = onSnapshot(qJurnal, (snapshot) => {
         if (snapshot.empty) {
             tabelJurnal.innerHTML = `<tr><td colspan="3" class="text-center text-muted">Belum ada data</td></tr>`;
             return;
         }
 
+        const rows = [];
         snapshot.forEach((docSnap) => {
             const data = docSnap.data();
-            const tgl = new Date(data.tanggal).toLocaleDateString("id-ID");
+            const dt = new Date(data.tanggal);
+            const tgl = Number.isNaN(dt.getTime()) ? "-" : dt.toLocaleDateString("id-ID");
             
             let badge = "";
-            if(data.jenis === "Kebaikan") badge = `<span style="color:green; font-weight:bold;">[+] Prestasi</span>`;
-            else if(data.jenis === "Pelanggaran") badge = `<span style="color:red; font-weight:bold;">[-] Pelanggaran</span>`;
-            else badge = `<span style="color:orange; font-weight:bold;">[!] Medis</span>`;
+            if (data.jenis === "Kebaikan") badge = `<span style="color:green; font-weight:bold;">[+] Prestasi</span>`;
+            else if (data.jenis === "Pelanggaran") badge = `<span style="color:red; font-weight:bold;">[-] Pelanggaran</span>`;
+            else if (data.jenis === "Kesehatan") badge = `<span style="color:orange; font-weight:bold;">[!] Medis</span>`;
+            else badge = `<span style="font-weight:bold;">${escapeHtml(data.jenis || "-")}</span>`;
 
-            tabelJurnal.innerHTML += `
+            rows.push(`
                 <tr>
-                    <td><strong>${escapeHtml(data.nama_santri)}</strong><br><small style="color:gray">${tgl}</small></td>
+                    <td><strong>${escapeHtml(data.nama_santri || "-")}</strong><br><small style="color:gray">${escapeHtml(tgl)}</small></td>
                     <td>${badge}</td>
-                    <td>${escapeHtml(data.deskripsi)}</td>
+                    <td>${escapeHtml(data.deskripsi || "-")}</td>
                 </tr>
-            `;
+            `);
         });
+        tabelJurnal.innerHTML = rows.join("");
     }, (error) => {
         console.error(error);
         tabelJurnal.innerHTML = `<tr><td colspan="3" class="text-center text-danger">Gagal memuat jurnal asrama.</td></tr>`;

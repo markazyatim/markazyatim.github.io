@@ -3,20 +3,20 @@
 import { prosesLogin, prosesLogoutFirebase, pantauSesiLogin, kirimLinkResetPassword } from './auth/login.js';
 
 // Impor fungsi inisialisasi dari masing-masing modul
-import { initDashboard } from './modules/dashboard.js?v=20261128-1';
-import { initSDM } from './modules/sdm.js?v=20261129-2';
-import { initAnak } from './modules/anak.js?v=20261129-2';
-import { initKeuangan } from './modules/keuangan.js?v=20261129-2';
-import { initTahfidz } from './modules/tahfidz.js?v=20261129-1';
-import { initAsrama } from './modules/asrama.js?v=20261129-1';
-import { initInventaris } from './modules/inventaris.js?v=20261129-1';
-import { initMikro } from './modules/mikro.js';
-import { initPortalAnak } from './modules/portal-anak.js';
-import { initPresensi } from './modules/presensi.js';
-import { initPengaturan } from './modules/pengaturan.js?v=20261130-2';
-import { initProfilPegawai } from './modules/profil-pegawai.js';
-import { initEmailInternal } from './modules/email.js';
-import { initKegiatan } from './modules/kegiatan.js?v=20261220-8';
+import { initDashboard } from './modules/dashboard.js?v=20261221-1';
+import { initSDM } from './modules/sdm.js?v=20261221-1';
+import { initAnak } from './modules/anak.js?v=20261221-1';
+import { initKeuangan } from './modules/keuangan.js?v=20261221-1';
+import { initTahfidz } from './modules/tahfidz.js?v=20261221-2';
+import { initAsrama } from './modules/asrama.js?v=20261221-2';
+import { initInventaris } from './modules/inventaris.js?v=20261221-2';
+import { initMikro } from './modules/mikro.js?v=20261221-3';
+import { initPortalAnak } from './modules/portal-anak.js?v=20261221-3';
+import { initPresensi } from './modules/presensi.js?v=20261221-2';
+import { initPengaturan } from './modules/pengaturan.js?v=20261221-1';
+import { initProfilPegawai } from './modules/profil-pegawai.js?v=20261221-3';
+import { initEmailInternal } from './modules/email.js?v=20261221-2';
+import { initKegiatan } from './modules/kegiatan.js?v=20261221-1';
 import { tampilkanNotifikasi } from './utils/ui.js';
 
 // Variabel penanda agar modul tidak dipanggil/dimuat berkali-kali saat refresh menu

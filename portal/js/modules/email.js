@@ -26,7 +26,7 @@ export function initEmailInternal() {
     unsubscribeRecipients = [];
     const view = document.getElementById("view-email");
     view.innerHTML = `
-        <div class="mail-heading"><div><p class="settings-eyebrow">KOMUNIKASI INTERNAL</p><h2>Email Pegawai</h2><p class="text-muted">Kirim pesan kepada pegawai lain di portal.</p></div><button id="mail-compose-open" class="btn-primary"><i class="fas fa-pen"></i> Tulis pesan</button></div>
+        <div class="mail-heading"><div><p class="settings-eyebrow">KOMUNIKASI INTERNAL</p><h2>Email Internal</h2><p class="text-muted">Kirim pesan kepada pegawai lain atau anak asuh di portal.</p></div><button id="mail-compose-open" class="btn-primary"><i class="fas fa-pen"></i> Tulis pesan</button></div>
         <div class="mail-layout">
             <aside class="card mail-folders">
                 <button class="mail-folder active" data-folder="inbox"><i class="fas fa-inbox"></i> Kotak masuk <span id="mail-inbox-count"></span></button>
@@ -74,8 +74,9 @@ export function initEmailInternal() {
         if (kind === "inbox") inboxMessages = records;
         else sentMessages = records;
         const combined = new Map([...inboxMessages, ...sentMessages].map((message) => [message.id, message]));
+        const pendingFallback = "9999-12-31T23:59:59.999Z";
         messages = [...combined.values()].sort((first, second) =>
-            (second.created_at || "").localeCompare(first.created_at || ""));
+            (second.created_at || pendingFallback).localeCompare(first.created_at || pendingFallback));
         render();
         updateUnreadBadge();
     };
@@ -125,10 +126,12 @@ export function initEmailInternal() {
             const incoming = message.to_uid === user.uid;
             const unread = incoming && !message.read_at;
             const otherParty = incoming ? message.from_name : message.to_name;
+            const bodyText = String(message.body || "");
+            const subjectText = String(message.subject || "(Tanpa subjek)");
             return `<button class="mail-row${unread ? " unread" : ""}" data-open="${escapeHtml(message.id)}">
                 <span class="mail-row-icon"><i class="fas ${unread ? "fa-envelope" : "fa-envelope-open"}"></i></span>
-                <span class="mail-row-content"><strong>${escapeHtml(otherParty || "Pegawai")}</strong><span>${escapeHtml(message.subject)}</span><small>${escapeHtml(message.body.slice(0, 110))}</small></span>
-                <time>${formatDate(message.created_at)}</time>
+                <span class="mail-row-content"><strong>${escapeHtml(otherParty || "Pegawai")}</strong><span>${escapeHtml(subjectText)}</span><small>${escapeHtml(bodyText.slice(0, 110))}</small></span>
+                <time>${formatDate(message.created_at) || "Baru saja"}</time>
             </button>`;
         }).join("");
     };
@@ -166,11 +169,13 @@ export function initEmailInternal() {
         const detail = document.getElementById("mail-detail");
         const incoming = message.to_uid === user.uid;
         const deleted = incoming ? message.recipient_deleted : message.sender_deleted;
+        const subjectText = String(message.subject || "(Tanpa subjek)");
+        const bodyText = String(message.body || "");
         detail.innerHTML = `
             <button type="button" class="mail-back" id="mail-back"><i class="fas fa-arrow-left"></i> Kembali ke daftar</button>
-            <h2>${escapeHtml(message.subject)}</h2>
-            <p class="mail-detail-meta"><strong>${escapeHtml(incoming ? message.from_name : "Saya")}</strong> ${incoming ? `kepada ${escapeHtml(message.to_name)}` : `kepada ${escapeHtml(message.to_name)}`} · ${formatDate(message.created_at)}</p>
-            <div class="mail-message-body">${escapeHtml(message.body).replace(/\n/g, "<br>")}</div>
+            <h2>${escapeHtml(subjectText)}</h2>
+            <p class="mail-detail-meta"><strong>${escapeHtml(incoming ? message.from_name : "Saya")}</strong> kepada ${escapeHtml(message.to_name || "-")} · ${formatDate(message.created_at) || "Baru saja"}</p>
+            <div class="mail-message-body">${escapeHtml(bodyText).replace(/\n/g, "<br>")}</div>
             <div class="mail-detail-actions">
                 ${incoming && activeFolder !== "trash" ? `<button id="mail-reply" class="btn-primary"><i class="fas fa-reply"></i> Balas</button>` : ""}
                 <button id="mail-delete" class="btn-icon text-danger" title="${deleted ? "Pulihkan" : "Pindahkan ke sampah"}"><i class="fas ${deleted ? "fa-rotate-left" : "fa-trash"}"></i> ${deleted ? "Pulihkan" : "Hapus"}</button>
@@ -183,12 +188,18 @@ export function initEmailInternal() {
         };
         const replyButton = document.getElementById("mail-reply");
         if (replyButton) replyButton.onclick = () => {
-            document.getElementById("mail-compose").classList.remove("hidden");
-            document.getElementById("mail-to").value = message.from_uid;
-            document.getElementById("mail-subject").value = message.subject.startsWith("Re: ") ? message.subject : `Re: ${message.subject}`;
-            document.getElementById("mail-body").value = `\n\n— Pesan sebelumnya —\n${message.body}`;
+            const composeBox = document.getElementById("mail-compose");
+            const toSelect = document.getElementById("mail-to");
+            composeBox.classList.remove("hidden");
+            toSelect.value = message.from_uid || "";
+            if (message.from_uid && toSelect.value !== message.from_uid) {
+                tampilkanNotifikasi("Pengirim belum muncul di daftar penerima aktif. Pilih penerima secara manual.", "error");
+            }
+            document.getElementById("mail-subject").value = subjectText.startsWith("Re: ") ? subjectText : `Re: ${subjectText}`;
+            document.getElementById("mail-body").value = `\n\n— Pesan sebelumnya —\n${bodyText}`;
             document.getElementById("mail-detail").classList.add("hidden");
             document.getElementById("mail-list").classList.remove("hidden");
+            composeBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
         };
         document.getElementById("mail-delete").onclick = async () => {
             try {
@@ -265,6 +276,8 @@ export function initEmailInternal() {
         const roles = settings.exists() ? settings.data().roles || {} : {};
         const renderRecipients = () => {
             const select = document.getElementById("mail-to");
+            if (!select) return;
+            const previousSelection = select.value;
             const employeeOptions = recipients.map((recipient) =>
                 `<option value="${escapeHtml(recipient.uid)}">${escapeHtml(recipient.nama)} — ${escapeHtml(recipient.email)}</option>`
             ).join("");
@@ -274,6 +287,7 @@ export function initEmailInternal() {
             select.innerHTML = employeeOptions || childOptions
                 ? `<option value="">Pilih penerima</option>${employeeOptions ? `<optgroup label="Pegawai">${employeeOptions}</optgroup>` : ""}${childOptions ? `<optgroup label="Anak Asuh">${childOptions}</optgroup>` : ""}`
                 : `<option value="">Belum ada penerima email yang tersedia</option>`;
+            if (previousSelection) select.value = previousSelection;
         };
         unsubscribeRecipients.push(onSnapshot(
             query(collection(db, "pegawai_email"), orderBy("nama"), limit(500)),

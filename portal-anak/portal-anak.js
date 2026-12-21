@@ -93,6 +93,7 @@ document.getElementById("login-form").addEventListener("submit", async (event) =
     const button = event.currentTarget.querySelector("button");
     const errorBox = document.getElementById("login-error");
     button.disabled = true;
+    errorBox.style.color = "";
     errorBox.textContent = "";
     try {
         await signInWithEmailAndPassword(
@@ -102,6 +103,7 @@ document.getElementById("login-form").addEventListener("submit", async (event) =
         );
     } catch (error) {
         console.error("Login Portal Anak gagal:", error);
+        errorBox.style.color = "";
         errorBox.textContent = error.code === "auth/invalid-credential"
             ? "Email atau password tidak sesuai."
             : "Tidak dapat masuk. Periksa koneksi atau hubungi pengasuh.";
@@ -112,6 +114,7 @@ document.getElementById("login-form").addEventListener("submit", async (event) =
 document.getElementById("reset-password-button").addEventListener("click", async () => {
     const email = document.getElementById("login-email").value.trim();
     const errorBox = document.getElementById("login-error");
+    errorBox.style.color = "";
     errorBox.textContent = "";
     if (!email) {
         errorBox.textContent = "Masukkan email akun terlebih dahulu.";
@@ -123,26 +126,35 @@ document.getElementById("reset-password-button").addEventListener("click", async
         errorBox.textContent = "Jika email terdaftar, tautan reset akan dikirim.";
     } catch (error) {
         console.error("Gagal mengirim reset password akun anak:", error);
+        errorBox.style.color = "";
         errorBox.textContent = "Tautan reset tidak dapat dikirim. Periksa email atau hubungi pengasuh.";
     }
 });
 
 document.getElementById("password-form").addEventListener("submit", async (event) => {
     event.preventDefault();
+    const button = event.currentTarget.querySelector("button[type='submit']");
     const newPassword = document.getElementById("new-password").value;
     const confirmPassword = document.getElementById("confirm-password").value;
     const errorBox = document.getElementById("password-error");
     errorBox.textContent = "";
+    if (newPassword.length < 8) {
+        errorBox.textContent = "Gunakan password minimal 8 karakter.";
+        return;
+    }
     if (newPassword !== confirmPassword) {
         errorBox.textContent = "Kedua password belum sama.";
         return;
     }
+    button.disabled = true;
     try {
         await updatePassword(auth.currentUser, newPassword);
         await updateDoc(doc(db, "pegawai", auth.currentUser.uid), {
             must_change_password: false,
             updated_by: auth.currentUser.uid
         });
+        if (profile) profile.must_change_password = false;
+        event.currentTarget.reset();
         passwordScreen.classList.add("hidden");
         portalApp.classList.remove("hidden");
         startSubscriptions();
@@ -152,40 +164,56 @@ document.getElementById("password-form").addEventListener("submit", async (event
         errorBox.textContent = error.code === "auth/weak-password"
             ? "Gunakan password minimal 8 karakter."
             : "Password tidak berhasil diperbarui. Coba lagi atau hubungi pengasuh.";
+    } finally {
+        button.disabled = false;
     }
 });
 
+function navigateToPage(targetPage) {
+    currentPage = targetPage;
+    document.querySelectorAll(".bottom-nav button").forEach((item) =>
+        item.classList.toggle("active", item.dataset.page === targetPage));
+    render();
+}
+
 document.getElementById("logout-button").addEventListener("click", () => signOut(auth));
+document.querySelector(".topbar .brand")?.addEventListener("click", (event) => {
+    event.preventDefault();
+    navigateToPage("beranda");
+});
 document.querySelectorAll(".bottom-nav button").forEach((button) => {
-    button.addEventListener("click", () => {
-        currentPage = button.dataset.page;
-        document.querySelectorAll(".bottom-nav button").forEach((item) =>
-            item.classList.toggle("active", item === button));
-        render();
-    });
+    button.addEventListener("click", () => navigateToPage(button.dataset.page));
 });
 
 function startSubscriptions() {
     unsubscribeTransactions?.();
     unsubscribeInbox?.();
     unsubscribeSent?.();
+    const uid = auth.currentUser?.uid;
+    if (!uid) return;
     unsubscribeTransactions = onSnapshot(
-        query(collection(db, "tabungan_transaksi"), where("akun_uid", "==", auth.currentUser.uid)),
+        query(collection(db, "tabungan_transaksi"), where("akun_uid", "==", uid)),
         (snapshot) => {
             transactions = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))
-                .sort((a, b) => (b.created_at?.seconds || 0) - (a.created_at?.seconds || 0));
-            render();
+                .sort((a, b) => (b.created_at?.seconds || Number.MAX_SAFE_INTEGER) - (a.created_at?.seconds || Number.MAX_SAFE_INTEGER));
+            if (currentPage === "beranda" || currentPage === "tabungan") render();
         },
         (error) => { console.error(error); setStatus("Riwayat tabungan belum dapat dimuat.", true); }
     );
     unsubscribeInbox = onSnapshot(
-        query(collection(db, "internal_mail"), where("to_uid", "==", auth.currentUser.uid)),
-        (snapshot) => { inbox = snapshot.docs.map((item) => ({ id: item.id, ...item.data() })); render(); },
+        query(collection(db, "internal_mail"), where("to_uid", "==", uid)),
+        (snapshot) => {
+            inbox = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
+            if (currentPage === "pesan") renderMessages();
+        },
         (error) => { console.error(error); setStatus("Pesan masuk belum dapat dimuat.", true); }
     );
     unsubscribeSent = onSnapshot(
-        query(collection(db, "internal_mail"), where("from_uid", "==", auth.currentUser.uid)),
-        (snapshot) => { sent = snapshot.docs.map((item) => ({ id: item.id, ...item.data() })); render(); },
+        query(collection(db, "internal_mail"), where("from_uid", "==", uid)),
+        (snapshot) => {
+            sent = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
+            if (currentPage === "pesan") renderMessages();
+        },
         (error) => { console.error(error); setStatus("Pesan terkirim belum dapat dimuat.", true); }
     );
 }
@@ -200,7 +228,7 @@ function render() {
     }[currentPage];
     if (currentPage === "beranda") {
         page.innerHTML = `
-            <section class="welcome"><div><span class="eyebrow-light">ASSALAMUALAIKUM</span><h1>Hai, ${escapeHtml(child.nama_panggilan || child.nama)}!</h1><p>Senang melihatmu kembali. Tetap semangat belajar dan bertumbuh.</p></div><div class="welcome-icon"><i class="fa-solid fa-sparkles"></i></div></section>
+            <section class="welcome"><div><span class="eyebrow-light">ASSALAMUALAIKUM</span><h1>Hai, ${escapeHtml(child.nama_panggilan || child.nama)}!</h1><p>Senang melihatmu kembali. Tetap semangat belajar dan bertumbuh.</p></div><div class="welcome-icon"><i class="fa-solid fa-star"></i></div></section>
             <section class="wallet-card"><div><p>Total tabunganmu</p><strong>${money(balance)}</strong></div><i class="fa-solid fa-wallet"></i></section>
             <div class="section-heading"><div><h2>${title}</h2><p>Catatan terbaru untukmu</p></div></div>
             <div class="grid">
@@ -210,18 +238,19 @@ function render() {
                 <article class="card"><h3><i class="fa-solid fa-paper-plane"></i> Harapanmu</h3><div id="home-hopes" class="record-list"><p class="muted">Memuat catatan...</p></div></article>
             </div>`;
         loadChildNotes();
+        loadHopes();
     } else if (currentPage === "tabungan") {
         page.innerHTML = `<section class="section-heading"><div><h2>${title}</h2><p>Saldo dan riwayat transaksi tabunganmu.</p></div></section><article class="wallet-card"><div><p>Saldo saat ini</p><strong>${money(balance)}</strong></div><i class="fa-solid fa-wallet"></i></article><article class="card" style="margin-top:16px"><div class="record-list">${transactionList(transactions)}</div></article>`;
     } else if (currentPage === "perkembangan") {
         page.innerHTML = `<section class="section-heading"><div><h2>${title}</h2><p>Prestasi dan catatan perkembanganmu.</p></div></section><div class="grid"><article class="card"><h3>Prestasi</h3><div id="achievement-list" class="record-list"><p class="muted">Memuat catatan...</p></div></article><article class="card"><h3>Jurnal tahfidz</h3><div id="progress-list" class="record-list"><p class="muted">Memuat catatan...</p></div></article><article class="card"><h3>Catatan asrama</h3><div id="dorm-list" class="record-list"><p class="muted">Memuat catatan...</p></div></article></div>`;
         loadChildNotes();
     } else if (currentPage === "harapan") {
-        page.innerHTML = `<section class="section-heading"><div><h2>Harapan & Ruang Cerita</h2><p>Sampaikan kebutuhan kepada pengasuh atau ceritakan hal yang sedang kamu rasakan.</p></div></section><div class="grid"><article class="card"><h3>Kotak Harapan</h3><form id="hope-form" class="message-form"><label>Harapan / kebutuhan<input id="hope-text" maxlength="500" required placeholder="Contoh: ingin buku cerita baru"></label><button class="primary-button" type="submit">Kirim harapan</button></form><div id="hope-list" class="record-list"><p class="muted">Memuat catatan...</p></div></article><article class="card"><h3>Ruang Cerita Rahasia</h3><p class="muted">Ceritamu hanya dapat dibaca olehmu, pengasuh, dan Super Admin.</p><form id="story-form" class="message-form"><label>Ceritakan perasaanmu<textarea id="story-text" maxlength="5000" required placeholder="Tulis apa yang ingin kamu sampaikan..."></textarea></label><button class="primary-button" type="submit">Kirim cerita</button></form><div id="story-list" class="record-list"><p class="muted">Memuat cerita...</p></div></article></div>`;
+        page.innerHTML = `<section class="section-heading"><div><h2>Harapan &amp; Ruang Cerita</h2><p>Sampaikan kebutuhan kepada pengasuh atau ceritakan hal yang sedang kamu rasakan.</p></div></section><div class="grid"><article class="card"><h3>Kotak Harapan</h3><form id="hope-form" class="message-form"><label>Harapan / kebutuhan<input id="hope-text" minlength="2" maxlength="500" required placeholder="Contoh: ingin buku cerita baru"></label><button class="primary-button" type="submit">Kirim harapan</button></form><div id="hope-list" class="record-list"><p class="muted">Memuat catatan...</p></div></article><article class="card"><h3>Ruang Cerita Rahasia</h3><p class="muted">Ceritamu hanya dapat dibaca olehmu, pengasuh, dan Super Admin.</p><form id="story-form" class="message-form"><label>Ceritakan perasaanmu<textarea id="story-text" minlength="2" maxlength="5000" required placeholder="Tulis apa yang ingin kamu sampaikan..."></textarea></label><button class="primary-button" type="submit">Kirim cerita</button></form><div id="story-list" class="record-list"><p class="muted">Memuat cerita...</p></div></article></div>`;
         loadHopes();
         document.getElementById("hope-form").addEventListener("submit", sendHope);
         document.getElementById("story-form").addEventListener("submit", sendStory);
     } else if (currentPage === "pesan") {
-        page.innerHTML = `<section class="section-heading"><div><h2>${title}</h2><p>Kirim pesan kepada teman yang memiliki akun Portal Anak.</p></div></section><article class="card"><form id="child-message-form" class="message-form"><label>Kepada<select id="child-message-to" required><option value="">Memuat daftar teman...</option></select></label><label>Subjek<input id="child-message-subject" maxlength="160" required></label><label>Pesan<textarea id="child-message-body" maxlength="20000" required></textarea></label><button class="primary-button" type="submit">Kirim pesan</button></form><div class="message-tabs"><button type="button" data-folder="inbox">Masuk</button><button type="button" data-folder="sent">Terkirim</button></div><div id="child-message-list" class="record-list"></div></article>`;
+        page.innerHTML = `<section class="section-heading"><div><h2>${title}</h2><p>Kirim pesan kepada teman yang memiliki akun Portal Anak.</p></div></section><article class="card"><form id="child-message-form" class="message-form"><label>Kepada<select id="child-message-to" required><option value="">Memuat daftar teman...</option></select></label><label>Subjek<input id="child-message-subject" maxlength="160" required></label><label>Pesan<textarea id="child-message-body" maxlength="20000" required></textarea></label><button class="primary-button" type="submit">Kirim pesan</button></form><div class="message-tabs"><button type="button" class="${activeMessageFolder === "inbox" ? "active" : ""}" data-folder="inbox">Masuk</button><button type="button" class="${activeMessageFolder === "sent" ? "active" : ""}" data-folder="sent">Terkirim</button></div><div id="child-message-list" class="record-list"></div></article>`;
         loadChildDirectory();
         document.getElementById("child-message-form").addEventListener("submit", sendChildMessage);
         document.querySelectorAll("[data-folder]").forEach((button) => button.addEventListener("click", () => {
@@ -251,6 +280,35 @@ function transactionList(records) {
     </div>`).join("")}</div>`;
 }
 
+function recordTimestampMs(record) {
+    const raw = record?.tanggal || record?.created_at;
+    if (!raw) return 0;
+    const dt = raw?.toDate ? raw.toDate() : new Date(raw);
+    return Number.isNaN(dt.getTime()) ? 0 : dt.getTime();
+}
+
+function formatChildNoteHeading(collectionName, record) {
+    if (collectionName === "tahfidz") {
+        const jenis = record.jenis || "Setoran";
+        const surah = record.surah || record.materi || "Hafalan";
+        return `${jenis} · ${surah}`;
+    }
+    if (collectionName === "jurnal_asrama") {
+        return record.jenis || "Catatan asrama";
+    }
+    return record.judul || record.nama || record.materi || record.kegiatan || "Catatan perkembangan";
+}
+
+function formatChildNoteDetail(collectionName, record) {
+    if (collectionName === "tahfidz") {
+        const parts = [];
+        if (record.nilai) parts.push(`Nilai: ${record.nilai}`);
+        if (record.catatan) parts.push(record.catatan);
+        return parts.join(" · ");
+    }
+    return record.deskripsi || record.keterangan || record.catatan || record.detail || "";
+}
+
 async function loadChildNotes() {
     const jobs = [
         ["prestasi_anak", "anak_uid", child.id, "achievement-list", "home-achievements"],
@@ -261,15 +319,18 @@ async function loadChildNotes() {
         if (!targetIds.some((id) => document.getElementById(id))) return;
         try {
             const snapshot = await getDocs(query(collection(db, collectionName), where(field, "==", value)));
-            const records = snapshot.docs.map((item) => item.data()).slice(0, 12);
-            const markup = records.length ? records.map((record) => {
-                const heading = record.judul || record.nama || record.materi || record.kegiatan || "Catatan perkembangan";
-                const detail = record.deskripsi || record.keterangan || record.catatan || record.detail || "";
-                return `<div class="record-item"><div><strong>${escapeHtml(heading)}</strong><small>${escapeHtml(detail)}</small></div><span class="record-meta">${escapeHtml(dateLabel(record.tanggal || record.created_at))}</span></div>`;
-            }).join("") : `<p class="empty">Belum ada catatan.</p>`;
+            const sortedRecords = snapshot.docs
+                .map((item) => item.data())
+                .sort((a, b) => recordTimestampMs(b) - recordTimestampMs(a));
             targetIds.forEach((id) => {
                 const element = document.getElementById(id);
-                if (element) element.innerHTML = markup;
+                if (!element) return;
+                const slice = id.startsWith("home-") ? sortedRecords.slice(0, 4) : sortedRecords.slice(0, 12);
+                element.innerHTML = slice.length ? slice.map((record) => {
+                    const heading = formatChildNoteHeading(collectionName, record);
+                    const detail = formatChildNoteDetail(collectionName, record);
+                    return `<div class="record-item"><div><strong>${escapeHtml(heading)}</strong><small>${escapeHtml(detail)}</small></div><span class="record-meta">${escapeHtml(dateLabel(record.tanggal || record.created_at))}</span></div>`;
+                }).join("") : `<p class="empty">Belum ada catatan.</p>`;
             });
         } catch (error) {
             console.error(`Gagal memuat ${collectionName}:`, error);
@@ -283,26 +344,34 @@ async function loadChildNotes() {
 
 async function loadHopes() {
     const list = document.getElementById("hope-list");
+    const homeHopes = document.getElementById("home-hopes");
     const storyList = document.getElementById("story-list");
-    if (!list && !storyList) return;
+    if (!list && !homeHopes && !storyList) return;
     try {
+        const uid = auth.currentUser?.uid;
+        if (!uid) return;
         const [snapshot, storiesSnapshot] = await Promise.all([
-            getDocs(query(collection(db, "kotak_harapan"), where("pemohon_uid", "==", auth.currentUser.uid))),
-            getDocs(query(collection(db, "ruang_curhat"), where("pemohon_uid", "==", auth.currentUser.uid)))
+            list || homeHopes ? getDocs(query(collection(db, "kotak_harapan"), where("pemohon_uid", "==", uid))) : Promise.resolve(null),
+            storyList ? getDocs(query(collection(db, "ruang_curhat"), where("pemohon_uid", "==", uid))) : Promise.resolve(null)
         ]);
-        if (list) {
+        if (snapshot) {
             const records = snapshot.docs.map((item) => item.data()).sort((a, b) =>
-                String(b.tanggal).localeCompare(String(a.tanggal)));
-            list.innerHTML = records.length ? records.map((record) => `<div class="record-item"><div><strong>${escapeHtml(record.barang)}</strong><small>${escapeHtml(record.status || "Menunggu tanggapan pengasuh")}</small></div><span class="record-meta">${escapeHtml(dateLabel(record.tanggal))}</span></div>`).join("") : `<p class="empty">Belum ada harapan yang dikirim.</p>`;
+                String(b.tanggal || "").localeCompare(String(a.tanggal || "")));
+            const renderHopeItems = (items) => items.length
+                ? items.map((record) => `<div class="record-item"><div><strong>${escapeHtml(record.barang)}</strong><small>${escapeHtml(record.status || "Menunggu tanggapan pengasuh")}</small></div><span class="record-meta">${escapeHtml(dateLabel(record.tanggal))}</span></div>`).join("")
+                : `<p class="empty">Belum ada harapan yang dikirim.</p>`;
+            if (list) list.innerHTML = renderHopeItems(records);
+            if (homeHopes) homeHopes.innerHTML = renderHopeItems(records.slice(0, 4));
         }
-        if (storyList) {
+        if (storyList && storiesSnapshot) {
             const stories = storiesSnapshot.docs.map((item) => item.data()).sort((a, b) =>
-                String(b.tanggal).localeCompare(String(a.tanggal)));
+                String(b.tanggal || "").localeCompare(String(a.tanggal || "")));
             storyList.innerHTML = stories.length ? stories.map((record) => `<div class="record-item"><div><strong>Cerita terkirim</strong><small>${escapeHtml(record.pesan)}</small></div><span class="record-meta">${escapeHtml(dateLabel(record.tanggal))}</span></div>`).join("") : `<p class="empty">Belum ada cerita yang dikirim.</p>`;
         }
     } catch (error) {
         console.error("Gagal memuat harapan anak:", error);
         if (list) list.innerHTML = `<p class="empty">Harapan belum dapat dimuat.</p>`;
+        if (homeHopes) homeHopes.innerHTML = `<p class="empty">Harapan belum dapat dimuat.</p>`;
         if (storyList) storyList.innerHTML = `<p class="empty">Cerita belum dapat dimuat.</p>`;
     }
 }
@@ -310,11 +379,16 @@ async function loadHopes() {
 async function sendHope(event) {
     event.preventDefault();
     const button = event.currentTarget.querySelector("button");
+    const text = document.getElementById("hope-text").value.trim();
+    if (text.length < 2) {
+        setStatus("Tulis harapan minimal 2 karakter.", true);
+        return;
+    }
     button.disabled = true;
     try {
         await addDoc(collection(db, "kotak_harapan"), {
-            nama: child.nama,
-            barang: document.getElementById("hope-text").value.trim(),
+            nama: profile.nama || child.nama,
+            barang: text,
             tanggal: new Date().toISOString(),
             pemohon_uid: auth.currentUser.uid
         });
@@ -332,11 +406,16 @@ async function sendHope(event) {
 async function sendStory(event) {
     event.preventDefault();
     const button = event.currentTarget.querySelector("button");
+    const text = document.getElementById("story-text").value.trim();
+    if (text.length < 2) {
+        setStatus("Tulis ceritamu minimal 2 karakter.", true);
+        return;
+    }
     button.disabled = true;
     try {
         await addDoc(collection(db, "ruang_curhat"), {
-            nama: child.nama,
-            pesan: document.getElementById("story-text").value.trim(),
+            nama: profile.nama || child.nama,
+            pesan: text,
             tanggal: new Date().toISOString(),
             pemohon_uid: auth.currentUser.uid
         });
@@ -357,7 +436,8 @@ async function loadChildDirectory() {
     try {
         const snapshot = await getDocs(query(collection(db, "anak_kontak")));
         childDirectory = snapshot.docs.map((item) => ({ uid: item.id, ...item.data() }))
-            .filter((item) => item.uid !== auth.currentUser.uid);
+            .filter((item) => item.uid !== auth.currentUser.uid)
+            .sort((a, b) => String(a.nama || "").localeCompare(String(b.nama || ""), "id"));
         select.innerHTML = childDirectory.length
             ? `<option value="">Pilih teman</option>${childDirectory.map((item) =>
                 `<option value="${escapeHtml(item.uid)}">${escapeHtml(item.nama)}</option>`).join("")}`
@@ -373,16 +453,19 @@ async function sendChildMessage(event) {
     const button = event.currentTarget.querySelector("button");
     const toUid = document.getElementById("child-message-to").value;
     const recipient = childDirectory.find((item) => item.uid === toUid);
+    const subject = document.getElementById("child-message-subject").value.trim();
+    const body = document.getElementById("child-message-body").value.trim();
     if (!recipient) return setStatus("Pilih teman yang terdaftar.", true);
+    if (!subject || !body) return setStatus("Subjek dan isi pesan wajib diisi.", true);
     button.disabled = true;
     try {
         await addDoc(collection(db, "internal_mail"), {
             from_uid: auth.currentUser.uid,
-            from_name: child.nama,
+            from_name: profile.nama || child.nama,
             to_uid: recipient.uid,
             to_name: recipient.nama,
-            subject: document.getElementById("child-message-subject").value.trim(),
-            body: document.getElementById("child-message-body").value.trim(),
+            subject,
+            body,
             created_at: serverTimestamp(),
             read_at: null,
             recipient_deleted: false,
@@ -403,9 +486,9 @@ function renderMessages() {
     if (!list) return;
     const records = (activeMessageFolder === "inbox" ? inbox : sent)
         .filter((message) => activeMessageFolder === "inbox" ? !message.recipient_deleted : !message.sender_deleted)
-        .sort((a, b) => (b.created_at?.seconds || 0) - (a.created_at?.seconds || 0));
+        .sort((a, b) => (b.created_at?.seconds || Number.MAX_SAFE_INTEGER) - (a.created_at?.seconds || Number.MAX_SAFE_INTEGER));
     list.innerHTML = records.length ? records.map((message) => {
         const incoming = message.to_uid === auth.currentUser.uid;
-        return `<article class="record-item"><div><strong>${escapeHtml(message.subject)}</strong><small>${incoming ? "Dari" : "Kepada"} ${escapeHtml(incoming ? message.from_name : message.to_name)} · ${escapeHtml(message.body)}</small></div><span class="record-meta">${escapeHtml(dateLabel(message.created_at))}</span></article>`;
+        return `<article class="record-item"><div><strong>${escapeHtml(message.subject || "(Tanpa subjek)")}</strong><small>${incoming ? "Dari" : "Kepada"} ${escapeHtml(incoming ? message.from_name : message.to_name)} · ${escapeHtml(message.body || "")}</small></div><span class="record-meta">${escapeHtml(message.created_at ? dateLabel(message.created_at) : "Baru saja")}</span></article>`;
     }).join("") : `<p class="empty">Belum ada pesan di folder ini.</p>`;
 }

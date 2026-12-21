@@ -13,6 +13,7 @@ const HALAMAN_LABEL = {
     keuangan: "Keuangan & donasi",
     tahfidz: "Jurnal tahfidz",
     asrama: "Pantauan asrama",
+    inventaris: "Inventaris asrama",
     presensi: "Presensi pegawai",
     email: "Email internal",
     "profil-pegawai": "Profil saya",
@@ -44,9 +45,14 @@ function escapeHtml(value) {
 
 function setImagePreview(id, url) {
     const preview = document.getElementById(id);
-    if (!preview || !url) return;
-    preview.src = url;
-    preview.classList.remove("hidden");
+    if (!preview) return;
+    if (url) {
+        preview.src = url;
+        preview.classList.remove("hidden");
+    } else {
+        preview.removeAttribute("src");
+        preview.classList.add("hidden");
+    }
 }
 
 function formatBytes(bytes) {
@@ -344,8 +350,8 @@ export async function initPengaturan() {
                     <label class="presensi-switch"><span><strong>Wajib foto kamera</strong><small>Pegawai harus mengambil foto saat presensi.</small></span><input type="checkbox" id="presensi-kamera-aktif"></label>
                     <label class="presensi-switch"><span><strong>Batasi lokasi kantor</strong><small>Presensi hanya bisa dilakukan dalam radius yang ditentukan.</small></span><input type="checkbox" id="presensi-gps-aktif"></label>
                     <div class="presensi-location-fields">
-                        <div class="form-group"><label for="presensi-latitude">Latitude kantor</label><input id="presensi-latitude" type="number" step="any" placeholder="-seperti -0.12345"></div>
-                        <div class="form-group"><label for="presensi-longitude">Longitude kantor</label><input id="presensi-longitude" type="number" step="any" placeholder="seperti 100.12345"></div>
+                        <div class="form-group"><label for="presensi-latitude">Latitude kantor</label><input id="presensi-latitude" type="number" step="any" placeholder="Misal: 2.9845"></div>
+                        <div class="form-group"><label for="presensi-longitude">Longitude kantor</label><input id="presensi-longitude" type="number" step="any" placeholder="Misal: 99.6158"></div>
                         <div class="form-group"><label for="presensi-radius">Radius maksimal (meter)</label><input id="presensi-radius" type="number" min="1" max="10000" required></div>
                     </div>
                     <button id="btn-simpan-pengaturan-presensi" type="submit" class="btn-primary">Simpan Pengaturan Presensi</button>
@@ -514,9 +520,10 @@ export async function initPengaturan() {
         fileName: "pengaturan-website",
         onImported: (values) => {
             website = { ...website, ...values };
+            const websiteForm = document.getElementById("form-pengaturan-website");
             Object.entries(values).forEach(([key, value]) => {
-                const input = document.querySelector(`[name="${key}"]`);
-                if (input) input.value = value ?? "";
+                const input = websiteForm?.querySelector(`[name="${CSS.escape(key)}"]`);
+                if (input && input.type !== "file") input.value = value ?? "";
             });
             setImagePreview("website-qris-preview", website.qris_url || "");
             setImagePreview("website-banner-preview", website.banner_url || "");
@@ -641,12 +648,13 @@ export async function initPengaturan() {
                 tampilkanNotifikasi("Gagal memindahkan rekening/unit usaha lama. Data lama tetap dipertahankan; periksa aturan Firestore.", "error");
             }
         }
+        const websiteFormEl = document.getElementById("form-pengaturan-website");
         Object.entries(website).forEach(([key, value]) => {
-            const input = document.querySelector(`[name="${key}"]`);
-            if (input) input.value = value ?? "";
+            const input = websiteFormEl?.querySelector(`[name="${CSS.escape(key)}"]`);
+            if (input && input.type !== "file") input.value = value ?? "";
         });
-        if (website.qris_url) setImagePreview("website-qris-preview", website.qris_url);
-        if (website.banner_url) setImagePreview("website-banner-preview", website.banner_url);
+        setImagePreview("website-qris-preview", website.qris_url || "");
+        setImagePreview("website-banner-preview", website.banner_url || "");
         if (profileSnapshot.exists()) {
             const profile = profileSnapshot.data();
             document.getElementById("profil-sejarah").value = profile.sejarah || "";
@@ -656,7 +664,7 @@ export async function initPengaturan() {
         roles = accessSnapshot.exists() && accessSnapshot.data().roles
             ? accessSnapshot.data().roles
             : { ...DAFTAR_IZIN_MENU };
-        if (!Array.isArray(roles["Ketua Yayasan"])) roles["Ketua Yayasan"] = ["dashboard"];
+        if (!Array.isArray(roles["Ketua Yayasan"])) roles["Ketua Yayasan"] = ["dashboard", "kegiatan"];
         roles["Super Admin"] = [...daftarHalamanPortal(), "pengaturan", "konten-publik"];
         aturIzinRole(roles);
     } catch (error) {
@@ -805,8 +813,12 @@ export async function initPengaturan() {
             delete website.statistik_anak;
             delete website.statistik_asrama;
             delete website.statistik_donatur;
-            if (values.qris_url) setImagePreview("website-qris-preview", values.qris_url);
-            if (values.banner_url) setImagePreview("website-banner-preview", values.banner_url);
+            setImagePreview("website-qris-preview", values.qris_url || "");
+            setImagePreview("website-banner-preview", values.banner_url || "");
+            document.getElementById("website-qris-clear").checked = false;
+            document.getElementById("website-banner-clear").checked = false;
+            document.getElementById("website-qris-file").value = "";
+            document.getElementById("website-banner-file").value = "";
             tampilkanNotifikasi("Pengaturan website berhasil disimpan.", "success");
         } catch (error) {
             console.error(error);

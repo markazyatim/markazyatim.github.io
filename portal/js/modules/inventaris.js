@@ -11,8 +11,10 @@ import { escapeHtml, tampilkanNotifikasi, setTombolLoading } from '../utils/ui.j
 
 const INVENTORY_COLLECTION = "inventaris";
 const PUBLIC_INVENTORY_COLLECTION = "inventaris_publik";
+let unsubscribeInventorySnapshot;
 
 export async function initInventaris() {
+    unsubscribeInventorySnapshot?.();
     const view = document.getElementById("view-inventaris");
     if (!document.getElementById("form-inventaris")) {
         view.innerHTML = `
@@ -121,15 +123,26 @@ export async function initInventaris() {
             const previous = id ? records.get(id)?.data : null;
             if (id && !previous) throw new Error("Data yang akan diubah sudah tidak tersedia. Muat ulang halaman.");
 
+            const namaBarang = document.getElementById("inventaris-nama").value.trim();
+            const kategori = document.getElementById("inventaris-kategori").value.trim();
+            const jumlah = Number(document.getElementById("inventaris-jumlah").value);
+            const lokasi = document.getElementById("inventaris-lokasi").value.trim();
+            if (!namaBarang || !kategori || !lokasi) {
+                throw new Error("Nama barang, kategori, dan lokasi wajib diisi.");
+            }
+            if (!Number.isInteger(jumlah) || jumlah < 1 || jumlah > 10000) {
+                throw new Error("Jumlah barang harus bilangan bulat antara 1 hingga 10.000.");
+            }
+
             const now = new Date().toISOString();
             const inventoryRef = id
                 ? doc(db, INVENTORY_COLLECTION, id)
                 : doc(collection(db, INVENTORY_COLLECTION));
             const inventoryData = {
-                nama_barang: document.getElementById("inventaris-nama").value.trim(),
-                kategori: document.getElementById("inventaris-kategori").value.trim(),
-                jumlah: Number(document.getElementById("inventaris-jumlah").value),
-                lokasi: document.getElementById("inventaris-lokasi").value.trim(),
+                nama_barang: namaBarang,
+                kategori,
+                jumlah,
+                lokasi,
                 kondisi: document.getElementById("inventaris-kondisi").value,
                 catatan: document.getElementById("inventaris-catatan").value.trim(),
                 created_at: previous?.created_at || now,
@@ -181,6 +194,7 @@ export async function initInventaris() {
             document.getElementById("inventaris-kondisi").value = record.data.kondisi || "Baik";
             document.getElementById("inventaris-catatan").value = record.data.catatan || "";
             submitButton.textContent = "Perbarui Inventaris";
+            form.scrollIntoView({ behavior: "smooth", block: "nearest" });
             document.getElementById("inventaris-nama").focus();
             return;
         }
@@ -202,7 +216,7 @@ export async function initInventaris() {
         }
     };
 
-    onSnapshot(query(collection(db, INVENTORY_COLLECTION), orderBy("nama_barang")), (snapshot) => {
+    unsubscribeInventorySnapshot = onSnapshot(query(collection(db, INVENTORY_COLLECTION), orderBy("nama_barang")), (snapshot) => {
         records.clear();
         const items = snapshot.docs.map((documentSnapshot) => {
             const item = { id: documentSnapshot.id, data: documentSnapshot.data() };

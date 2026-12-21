@@ -52,14 +52,14 @@ const DEFAULT_ROLES = [
     "Musyrif", "Security", "Anak Asuh", "Ketua Yayasan"
 ];
 const DEFAULT_ROLE_PAGES = {
-    "Super Admin": ["dashboard", "sdm", "anak", "keuangan", "tahfidz", "asrama", "presensi", "email", "profil-pegawai", "mikro", "portal-anak", "pengaturan"],
-    "Tata Usaha": ["dashboard", "sdm", "anak", "keuangan", "presensi", "email", "profil-pegawai", "mikro"],
-    "Bendahara": ["dashboard", "keuangan", "presensi", "email", "profil-pegawai"],
-    "Pengasuh": ["dashboard", "anak", "asrama", "presensi", "email", "profil-pegawai", "mikro"],
-    "Musyrif": ["dashboard", "tahfidz", "presensi", "email", "profil-pegawai"],
-    "Security": ["dashboard", "presensi", "email", "profil-pegawai", "mikro"],
+    "Super Admin": ["dashboard", "sdm", "anak", "keuangan", "tahfidz", "asrama", "inventaris", "presensi", "email", "profil-pegawai", "mikro", "portal-anak", "kegiatan", "pengaturan", "konten-publik"],
+    "Tata Usaha": ["dashboard", "sdm", "anak", "keuangan", "inventaris", "presensi", "email", "profil-pegawai", "mikro", "kegiatan"],
+    "Bendahara": ["dashboard", "keuangan", "presensi", "email", "profil-pegawai", "kegiatan"],
+    "Pengasuh": ["dashboard", "anak", "asrama", "inventaris", "presensi", "email", "profil-pegawai", "mikro", "kegiatan"],
+    "Musyrif": ["dashboard", "tahfidz", "presensi", "email", "profil-pegawai", "kegiatan"],
+    "Security": ["dashboard", "presensi", "email", "profil-pegawai", "mikro", "kegiatan"],
     "Anak Asuh": ["dashboard", "portal-anak", "email", "profil-pegawai"],
-    "Ketua Yayasan": ["dashboard"]
+    "Ketua Yayasan": ["dashboard", "kegiatan"]
 };
 const DASHBOARD_DATA_FORMS = [
     { type: "monthly_report", widget: "reports", page: "asrama", label: "Laporan asrama", fields: [

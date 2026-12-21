@@ -154,19 +154,26 @@ export async function initSDM() {
         importToolbar?.querySelector("[data-import]")?.setAttribute("hidden", "");
     }
 
-    // Pastikan event listener tidak menumpuk
+    const resetNewEmployeeForm = () => {
+        formPegawai.reset();
+        roleOptions.querySelectorAll("input").forEach((input) => {
+            input.checked = false;
+            input.disabled = false;
+        });
+        updateNewDormRequirement();
+    };
     btnTambah.onclick = () => {
         if (canManageEmployees) formContainer.classList.remove("hidden");
     };
     btnBatal.onclick = () => {
         formContainer.classList.add("hidden");
-        formPegawai.reset();
+        resetNewEmployeeForm();
     };
 
     // 3. LOGIKA SIMPAN DATA KE FIREBASE
     formPegawai.onsubmit = async (e) => {
         e.preventDefault();
-        setTombolLoading("btn-simpan-pegawai", true, "Simpan Pegawai");
+        setTombolLoading("btn-simpan-pegawai", true, "Simpan Data Pegawai");
 
         try {
             // Ambil referensi koleksi "pegawai" di Firestore
@@ -228,7 +235,7 @@ export async function initSDM() {
             }
 
             tampilkanNotifikasi("Akun dan data pegawai berhasil ditambahkan. Password awal adalah nama lengkap pegawai.", "success");
-            formPegawai.reset();
+            resetNewEmployeeForm();
             formContainer.classList.add("hidden");
 
         } catch (error) {
@@ -368,19 +375,30 @@ export async function initSDM() {
         viewSdm.querySelectorAll("[data-employee-roles]").forEach((form) => {
             const dormField = form.querySelector("[data-employee-dorm-field]");
             const dormInput = form.querySelector("[name='asrama']");
+            const roleInputs = [...form.querySelectorAll("input[name='role']")];
             const updateDormRequirement = () => {
-                const selected = [...form.querySelectorAll("input[name='role']:checked")].map((input) => input.value);
+                const selected = roleInputs.filter((input) => input.checked).map((input) => input.value);
+                roleInputs.forEach((input) => {
+                    input.disabled = (selected.includes("Super Admin") && input.value !== "Super Admin")
+                        || (input.value === "Super Admin" && selected.some((item) => item !== "Super Admin"));
+                });
                 const requiresDorm = selected.includes("Pengasuh");
                 dormField.hidden = !requiresDorm;
                 dormInput.required = requiresDorm;
             };
-            form.querySelectorAll("input[name='role']").forEach((input) => {
-                input.addEventListener("change", updateDormRequirement);
+            roleInputs.forEach((input) => {
+                input.addEventListener("change", () => {
+                    if (roleInputs.filter((item) => item.checked).length > 3) {
+                        input.checked = false;
+                        tampilkanNotifikasi("Satu akun dapat memegang maksimal 3 jabatan.", "error");
+                    }
+                    updateDormRequirement();
+                });
             });
             updateDormRequirement();
             form.onsubmit = async (event) => {
                 event.preventDefault();
-                const roles = [...form.querySelectorAll("input:checked")].map((input) => input.value);
+                const roles = roleInputs.filter((input) => input.checked).map((input) => input.value);
                 const asrama = dormInput.value.trim();
                 if (!roles.length || roles.length > 3 || (roles.includes("Super Admin") && roles.length > 1)) {
                     tampilkanNotifikasi("Pilih 1–3 jabatan. Super Admin harus menjadi satu-satunya jabatan.", "error");
@@ -394,7 +412,7 @@ export async function initSDM() {
                     await setDoc(doc(db, "pegawai", form.dataset.employeeRoles), {
                         role: roles[0],
                         roles,
-                        ...(roles.includes("Pengasuh") ? { asrama } : {}),
+                        asrama: roles.includes("Pengasuh") ? asrama : "",
                         updated_by: auth.currentUser.uid
                     }, { merge: true });
                     tampilkanNotifikasi("Jabatan pegawai berhasil diperbarui.", "success");
@@ -405,8 +423,8 @@ export async function initSDM() {
             };
         });
 
-        // Pasang fungsi hapus ke semua tombol hapus
-        document.querySelectorAll(".btn-hapus").forEach(btn => {
+        // Pasang fungsi hapus hanya pada tombol hapus milik modul SDM
+        viewSdm.querySelectorAll(".btn-hapus").forEach(btn => {
             btn.onclick = async (e) => {
                 const idHapus = e.currentTarget.getAttribute("data-id");
                 if (confirm("Yakin ingin menghapus pegawai ini?")) {

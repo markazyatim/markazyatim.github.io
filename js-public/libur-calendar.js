@@ -2,7 +2,7 @@
 // Shared Notion-style Calendar, Timeline (Gantt), and Google Calendar Sync module
 // Used by both libur-asrama.html (public + staff) and portal/#kegiatan (admin portal).
 
-import { getShiftOnYmd } from "./libur-laporan.js?v=20261220-8";
+import { getShiftOnYmd } from "./libur-laporan.js?v=20261221-1";
 
 const DAY_NAMES = ["Sen", "Sel", "Rab", "Kam", "Jum ★", "Sab", "Min ★"];
 const MONTH_NAMES = [

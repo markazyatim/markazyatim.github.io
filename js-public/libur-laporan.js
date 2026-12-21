@@ -353,7 +353,20 @@ export function renderLaporanShiftPanelHtml(theme = "dark", laporanAllMap = {}, 
     });
 
     const filledCount = days.filter((d) =>
-        d.row.cekPagi || d.row.cekMalam || d.row.cekWajib || d.row.kegiatan || d.row.catatan || d.row.paraf
+        d.row.cekPagi
+        || d.row.cekMalam
+        || d.row.cekWajib
+        || String(d.row.stay ?? "").trim() !== ""
+        || String(d.row.libur ?? "").trim() !== ""
+        || d.row.kesehatanStatus === "sakit"
+        || Boolean(d.row.kesehatanCatatan)
+        || d.row.kebutuhanStatus === "kurang"
+        || Boolean(d.row.kebutuhanCatatan)
+        || d.row.keamananStatus === "catatan"
+        || Boolean(d.row.keamananCatatan)
+        || Boolean(d.row.kegiatan)
+        || Boolean(d.row.fasilitas)
+        || Boolean(d.row.paraf)
     ).length;
 
     const cardCls = theme === "light" ? "card kegiatan-card" : "glass-card span-all";
