@@ -1,0 +1,19 @@
+# Editor & OS
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Logs & Temporary Files
+*.log
+firestore-debug.log
+~$*
+
+# Non-code documents & local drafts (sesuai kesepakatan)
+*.docx
+*.pdf
+*.xlsx
+*.xls
+*.txt
+
+# Dependencies
+node_modules/

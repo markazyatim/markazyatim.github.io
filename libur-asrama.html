@@ -9,8 +9,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="assets/css/libur-asrama.css?v=20261219-7">
-    <link rel="stylesheet" href="assets/css/libur-calendar.css?v=20261219-7">
+    <link rel="stylesheet" href="assets/css/libur-asrama.css?v=20261220-8">
+    <link rel="stylesheet" href="assets/css/libur-calendar.css?v=20261220-8">
 </head>
 <body>
     <header class="site-header">
@@ -34,26 +34,28 @@
                 <h1>Libur Asrama <em>Putri</em></h1>
                 <p class="hero-lead">Waktu pulang yang teratur, amanah yang dijaga, dan kebersamaan yang menguatkan.</p>
                 <div class="hero-facts">
-                    <span><b>19 Des 2026 — 10 Jan 2027</b><small>Periode libur</small></span>
-                    <span><b>Senin, 11 Januari 2027</b><small>Masuk sekolah</small></span>
-                    <span><b>08.00 — 16.00 WIB</b><small>Serah-terima Sabtu / Jumat</small></span>
+                    <span><b>19 Des 2026 — 8 Jan 2027</b><small>Periode libur 3 gelombang</small></span>
+                    <span><b>Sabtu, 9 Januari 2027</b><small>Masuk sekolah</small></span>
+                    <span><b>Jum &amp; Min · 08.00–17.00</b><small>Wajib hadir · Hari lain cek pagi &amp; malam</small></span>
                 </div>
             </div>
-            <aside class="hero-seal" aria-label="Informasi pengasuh">
+            <aside class="hero-seal" id="hero-active-shift" aria-label="Pengasuh bertugas hari ini">
                 <span class="seal-star">✦</span>
-                <span class="seal-caption">PASANGAN PENGASUH PUTRI</span>
-                <strong>Sulistiawan<br>&amp; Yeni Ramadhani</strong>
-                <small>Manhaj Salaf · Ahlus Sunnah wal Jama'ah</small>
+                <span class="seal-caption" id="hero-shift-caption">PENGASUH SHIFT AKTIF · LOOP 10 HARI</span>
+                <strong id="hero-shift-name">Bpk. Sulistiawan</strong>
+                <small id="hero-shift-meta">Rotasi: Sulistiawan → Guntur → Ust. Zaidun</small>
+                <small id="hero-shift-hours" class="seal-hours">Jumat &amp; Minggu Wajib 08.00–17.00 WIB</small>
             </aside>
         </section>
 
         <nav class="tabs shell" aria-label="Navigasi informasi libur asrama" role="tablist">
-            <button class="tab-button is-active" id="tab-jadwal" type="button" role="tab" aria-selected="true" aria-controls="panel-jadwal" data-tab="jadwal"><span>01</span> Jadwal Gelombang</button>
-            <button class="tab-button" id="tab-sop" type="button" role="tab" aria-selected="false" aria-controls="panel-sop" data-tab="sop"><span>02</span> SOP Outing Class</button>
+            <button class="tab-button is-active" id="tab-jadwal" type="button" role="tab" aria-selected="true" aria-controls="panel-jadwal" data-tab="jadwal"><span>01</span> Jadwal &amp; Loop</button>
+            <button class="tab-button" id="tab-sop" type="button" role="tab" aria-selected="false" aria-controls="panel-sop" data-tab="sop"><span>02</span> Tugas &amp; SOP</button>
             <button class="tab-button is-locked" id="tab-outing" type="button" role="tab" aria-selected="false" aria-controls="panel-outing" data-tab="outing" aria-label="Program outing, khusus pegawai"><span>03</span> Outing &amp; Plan B <b>🔒</b></button>
-            <button class="tab-button is-locked" id="tab-kontrol" type="button" role="tab" aria-selected="false" aria-controls="panel-kontrol" data-tab="kontrol" aria-label="Kontrol anak, khusus pegawai"><span>04</span> Kontrol 11 Anak <b>🔒</b></button>
-            <button class="tab-button is-locked" id="tab-rab" type="button" role="tab" aria-selected="false" aria-controls="panel-rab" data-tab="rab" aria-label="RAB dan perlengkapan, khusus pegawai"><span>05</span> RAB &amp; Ceklis <b>🔒</b></button>
-            <button class="tab-button is-locked" id="tab-surat" type="button" role="tab" aria-selected="false" aria-controls="panel-surat" data-tab="surat" aria-label="Surat izin, khusus pegawai"><span>06</span> Surat &amp; WA <b>🔒</b></button>
+            <button class="tab-button is-locked" id="tab-laporan" type="button" role="tab" aria-selected="false" aria-controls="panel-laporan" data-tab="laporan" aria-label="Laporan harian dan serah terima pengasuh, khusus pegawai"><span>04</span> Laporan &amp; Serah Terima <b>🔒</b></button>
+            <button class="tab-button is-locked" id="tab-kontrol" type="button" role="tab" aria-selected="false" aria-controls="panel-kontrol" data-tab="kontrol" aria-label="Kontrol anak, khusus pegawai"><span>05</span> Kontrol 11 Anak <b>🔒</b></button>
+            <button class="tab-button is-locked" id="tab-rab" type="button" role="tab" aria-selected="false" aria-controls="panel-rab" data-tab="rab" aria-label="RAB dan perlengkapan, khusus pegawai"><span>06</span> RAB &amp; Ceklis <b>🔒</b></button>
+            <button class="tab-button is-locked" id="tab-surat" type="button" role="tab" aria-selected="false" aria-controls="panel-surat" data-tab="surat" aria-label="Surat izin, khusus pegawai"><span>07</span> Surat &amp; WA <b>🔒</b></button>
         </nav>
 
         <section class="shell tab-panel" id="panel-jadwal" role="tabpanel" aria-labelledby="tab-jadwal">
@@ -77,20 +79,22 @@
                 <span class="countdown-value" id="next-reminder-countdown"></span>
             </div>
             <div class="reunion-card">
-                <div><p class="eyebrow">KUMPUL LENGKAP · 9–10 JANUARI 2027</p><h3>Rihlah Besar &amp; persiapan sekolah</h3></div>
-                <p><b>Sabtu, 9 Januari:</b> Belanja Cerdas &amp; Masak Besar / Walimah Syukur di asrama. Rihlah dilaksanakan jika seluruh 11 anak kembali tepat waktu.</p>
-                <p><b>Minggu, 10 Januari:</b> Persiapan masuk sekolah. Kegiatan belajar dimulai Senin, 11 Januari 2027.</p>
+                <div><p class="eyebrow">MASUK SEKOLAH &amp; RIHLAH BESAR · 9–10 JANUARI 2027</p><h3>Masuk sekolah 9 Jan &amp; Rihlah Besar 10 Jan</h3></div>
+                <p><b>Sabtu, 9 Januari 2027:</b> <b>Masuk Sekolah</b> semester baru (seluruh 11 anak sudah kembali maksimal Jumat, 8 Januari pukul 16.00 WIB; tidak ada layanan jemput).</p>
+                <p><b>Minggu, 10 Januari 2027:</b> <b>Rihlah Besar (11 Anak)</b> — Belanja Cerdas (Rp25.000/anak) &amp; Lomba Masak / Walimah Syukur di asrama (Pengasuh Shift 3: Ustadz Zaidun).</p>
             </div>
         </section>
 
         <section class="shell tab-panel" id="panel-sop" role="tabpanel" aria-labelledby="tab-sop" hidden>
-            <div class="section-heading"><div><p class="eyebrow">DOKUMEN RESMI · ANAK-ANAK, PENGASUH &amp; MUSYRIFAH</p><h2>SOP &amp; tata tertib outing class</h2></div></div>
+            <div id="general-duties-mount"></div>
+            <div class="section-heading" style="margin-top:24px;"><div><p class="eyebrow">DOKUMEN RESMI · ANAK-ANAK, PENGASUH SHIFT &amp; MUSYRIFAH</p><h2>SOP &amp; tata tertib outing class</h2></div></div>
             <label class="search-wrap"><span aria-hidden="true">⌕</span><input id="sop-search" type="search" placeholder="Cari bab/pasal, misalnya anak, pengasuh, musyrifah, armada, atau darurat" aria-label="Cari SOP dan tata tertib outing class"></label>
             <div class="sop-list" id="sop-list"></div>
             <p class="empty-search" id="sop-empty" hidden>Tidak ada pasal atau ketentuan yang cocok dengan pencarian.</p>
         </section>
 
         <section class="shell tab-panel internal-panel" id="panel-outing" role="tabpanel" aria-labelledby="tab-outing" hidden></section>
+        <section class="shell tab-panel internal-panel" id="panel-laporan" role="tabpanel" aria-labelledby="tab-laporan" hidden></section>
         <section class="shell tab-panel internal-panel" id="panel-kontrol" role="tabpanel" aria-labelledby="tab-kontrol" hidden></section>
         <section class="shell tab-panel internal-panel" id="panel-rab" role="tabpanel" aria-labelledby="tab-rab" hidden></section>
         <section class="shell tab-panel internal-panel" id="panel-surat" role="tabpanel" aria-labelledby="tab-surat" hidden></section>
@@ -117,6 +121,6 @@
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <div class="print-sheet" id="print-sheet" aria-hidden="true"></div>
-    <script type="module" src="js-public/libur-asrama.js?v=20261219-7"></script>
+    <script type="module" src="js-public/libur-asrama.js?v=20261220-8"></script>
 </body>
 </html>

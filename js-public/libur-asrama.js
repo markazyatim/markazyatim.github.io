@@ -11,8 +11,9 @@ import {
     setDoc,
     updateDoc
 } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
-import { createNotionScheduleController } from "./libur-calendar.js?v=20261219-4";
-import { renderFormalSopHtml, renderOutingSopBlocksHtml, renderPlanBVisualHtml, handleToggleAllDetails, printOfficialSop } from "./libur-sop.js?v=20261219-7";
+import { createNotionScheduleController } from "./libur-calendar.js?v=20261220-8";
+import { renderFormalSopHtml, renderOutingSopBlocksHtml, renderPlanBVisualHtml, handleToggleAllDetails, printOfficialSop } from "./libur-sop.js?v=20261220-8";
+import { getTodayShiftInfo, getShiftByBlock, renderGeneralDutiesHtml, renderLaporanShiftPanelHtml, printLaporanShiftA4 } from "./libur-laporan.js?v=20261220-8";
 
 const DATA_REF = doc(db, "libur_asrama", "2026_2027_putri");
 const WEBSITE_REF = doc(db, "pengaturan", "website");
@@ -25,8 +26,8 @@ const CHILDREN = [
     { id: "icha", name: "Icha", grade: "SMP", wave: 2 },
     { id: "aisyah", name: "Aisyah", grade: "SMP", wave: 2 },
     { id: "halimah", name: "Halimah", grade: "SMP", wave: 3 },
-    { id: "vina", name: "Vina (Kembar)", grade: "SMA", wave: 1 },
-    { id: "vani", name: "Vani (Kembar)", grade: "SMA", wave: 1 },
+    { id: "vina", name: "Vina", grade: "SMA", wave: 1 },
+    { id: "vani", name: "Vani", grade: "SMA", wave: 1 },
     { id: "intan", name: "Intan", grade: "SMA", wave: 2 },
     { id: "fia", name: "Fia", grade: "SMA", wave: 3 },
     { id: "dira", name: "Dira", grade: "SMA", wave: 3 }
@@ -36,44 +37,33 @@ const WAVES = [
     {
         id: 1,
         dates: "Sabtu, 19 Des – Jumat, 25 Des 2026",
-        pickup: "19 Des · 08.00",
+        startLabel: "19 Des · 08.00",
         returnDate: "2026-12-25",
         reminder: "2026-12-24",
+        pengasuh: "Bpk. Sulistiawan",
         holiday: ["nanay", "rani", "vina", "vani"],
         outingCount: 7
     },
     {
         id: 2,
         dates: "Sabtu, 26 Des 2026 – Jumat, 1 Jan 2027",
-        pickup: "26 Des · 08.00",
+        startLabel: "26 Des · 08.00",
         returnDate: "2027-01-01",
         reminder: "2026-12-31",
+        pengasuh: "Bpk. Sulistiawan (26–28) → Bpk. Guntur (29–1)",
         holiday: ["icha", "aisyah", "intan"],
         outingCount: 8
     },
     {
         id: 3,
         dates: "Sabtu, 2 Jan – Jumat, 8 Jan 2027",
-        pickup: "2 Jan · 08.00",
+        startLabel: "2 Jan · 08.00",
         returnDate: "2027-01-08",
         reminder: "2027-01-07",
+        pengasuh: "Bpk. Guntur (2–7) → Ustadz Zaidun (8 Jan)",
         holiday: ["suci", "halimah", "fia", "dira"],
         outingCount: 7
     }
-];
-
-const SOP_KEYWORDS = [
-    "jadwal tetap tanpa tukar jadwal",
-    "wali mahram penjemput anak baligh",
-    "jam serah terima 08.00 16.00",
-    "pengantaran kembali tanggung jawab wali",
-    "surat izin kartu pegangan wali",
-    "ibadah adab syari shalat dzikir murojaah hijab aurat ikhtilat khalwat musik natal tahun baru",
-    "barang bawaan pakaian perlengkapan ibadah mushaf seragam buku sepatu",
-    "rihlah besar syarat kolektif tepat waktu",
-    "sanksi keterlambatan uzur syari hari",
-    "uzur syari H-1 sakit musibah",
-    "penjagaan asrama pembagian peran pengasuh"
 ];
 
 const OUTING_WAVES = [
@@ -81,27 +71,27 @@ const OUTING_WAVES = [
         wave: 1,
         stay: "7 anak",
         events: [
-            ["Minggu, 20 Des", "06.30–10.00", "Jalan Sehat Taman Hutan Kota; jauhi musik CFD. Bekal sarapan, Dzikir Pagi, Dhuha & Muroja'ah di Masjid Agung H. Achmad Bakrie."],
-            ["Selasa, 22 Des", "09.00–12.00", "Rihlah Literasi — Perpustakaan Daerah & Museum Asahan, Jl. HOS Cokroaminoto. (Tukar Hari)"],
-            ["Kamis, 24 Des", "08.30–11.30", "Olahraga Sunnah — kolam khusus muslimah/akhwat tertutup; cek H-2. (Cuti Bersama)"]
+            ["Minggu, 20 Des", "06.30–10.00", "Taman Hutan Kota & Masjid Agung (Bpk. Sulistiawan + Musyrifah). Jauhi musik CFD; sarapan bekal dapur, Dzikir Pagi, Dhuha & Muroja'ah."],
+            ["Selasa, 22 Des", "09.00–12.00", "Perpustakaan Kisaran — Baca 1 buku & 5 poin resensi. (Tukar Hari · Bpk. Sulistiawan)"],
+            ["Kamis, 24 Des", "08.30–11.30", "Kolam Renang, Kisaran (Khusus Akhwat) — cek H-2 tertutup khusus wanita. (Cuti Bersama · Bpk. Sulistiawan)"]
         ]
     },
     {
         wave: 2,
         stay: "8 anak",
         events: [
-            ["Minggu, 27 Des", "06.30–10.00", "Taman Hutan Kota & Masjid Agung H. Achmad Bakrie."],
-            ["Selasa, 29 Des", "09.00–12.00", "Rihlah Literasi — Perpustakaan Daerah & Museum Asahan, Jl. HOS Cokroaminoto. (Tukar Hari)"],
-            ["Kamis, 31 Des", "08.30–11.30", "Olahraga Sunnah — kolam khusus muslimah/akhwat tertutup; cek H-2."]
+            ["Minggu, 27 Des", "06.30–10.00", "Taman Hutan Kota & Masjid Agung H. Achmad Bakrie. (Bpk. Sulistiawan + Musyrifah)"],
+            ["Selasa, 29 Des", "09.00–12.00", "Perpustakaan Kisaran — Awal Shift 2. (Tukar Hari · Bpk. Guntur)"],
+            ["Kamis, 31 Des", "08.30–11.30", "Kolam Renang, Kisaran (Khusus Akhwat) — cek H-2; anak SD ditemani Musyrifah & kakak SMA. (Bpk. Guntur)"]
         ]
     },
     {
         wave: 3,
         stay: "7 anak",
         events: [
-            ["Minggu, 3 Jan", "06.30–10.00", "Taman Hutan Kota & Masjid Agung H. Achmad Bakrie."],
-            ["Selasa, 5 Jan", "08.30–11.30", "Kolam khusus muslimah; konfirmasi jam khusus wanita pada tanggal merah Isra Mikraj, jika ditiadakan aktifkan Plan B."],
-            ["Kamis, 7 Jan", "09.00–12.00", "Perpustakaan Daerah & Museum Asahan."]
+            ["Minggu, 3 Jan", "06.30–10.00", "Taman Hutan Kota & Masjid Agung H. Achmad Bakrie. (Bpk. Guntur + Musyrifah)"],
+            ["Selasa, 5 Jan", "08.30–11.30", "Kolam Renang, Kisaran (Khusus Akhwat) — cek H-2 tgl merah Isra Mikraj; jika tutup aktifkan Plan B. (Bpk. Guntur)"],
+            ["Kamis, 7 Jan", "09.00–12.00", "Perpustakaan Kisaran — Akhir Shift 2 + WA H-1 sore. (Bpk. Guntur)"]
         ]
     }
 ];
@@ -113,9 +103,9 @@ const KIT_ITEMS = [
     ["water", "Air minum & bekal dari dapur"],
     ["hijab", "Pengecekan gamis dan khimar aman"],
     ["attendance", "Daftar hadir anak dan pendamping"],
-    ["contact", "Kontak pengasuh dan wali"],
+    ["contact", "Kontak pengasuh shift, Musyrifah, dan wali"],
     ["money", "Uang operasional sesuai RAB"],
-    ["pool", "Konfirmasi kolam khusus muslimah (bila ada)"],
+    ["pool", "Konfirmasi H-2 Kolam Renang/Akhwat (bila ada)"],
     ["vehicle", "Cek Betor, motor, ban, dan BBM"]
 ];
 
@@ -124,6 +114,7 @@ const INITIAL_DATA = {
     kontrol: {},
     surat: {},
     override: {},
+    laporan_shift: {},
     budget: { poolRate: 15000, bigTripMode: "auto" }
 };
 
@@ -136,13 +127,14 @@ let unsubscribeWebsite = null;
 let authRevision = 0;
 let toastTimer;
 let scheduleController = null;
+let activeLaporanShiftKey = getTodayShiftInfo().shiftKey;
 
 const element = (id) => document.getElementById(id);
 const waveGrid = element("wave-grid");
 const loginDialog = element("login-dialog");
 const loginForm = element("login-form");
 const loginMessage = element("login-message");
-const panels = ["outing", "kontrol", "rab", "surat"].map((name) => element(`panel-${name}`));
+const panels = ["outing", "laporan", "kontrol", "rab", "surat"].map((name) => element(`panel-${name}`));
 
 /**
  * Clone plain Firestore-compatible state without sharing nested mutable maps.
@@ -186,7 +178,7 @@ function renderWaves(filter = "all") {
             </header>
             <div class="wave-body">
                 <div class="wave-meta">
-                    <div><small>Penjemputan</small><b>${escapeHtml(wave.pickup)} WIB</b></div>
+                    <div><small>Mulai libur (tanpa jemput)</small><b>${escapeHtml(wave.startLabel)} WIB</b></div>
                     <div><small>Batas kembali</small><b>Jumat · 16.00 WIB</b></div>
                 </div>
                 <div class="child-group">
@@ -197,7 +189,7 @@ function renderWaves(filter = "all") {
                     <h4 class="stay-title">Stay di asrama <small>${stayChildren.length} anak</small></h4>
                     <div class="child-chips">${stayChildren.map((child) => `<span class="child-chip">${escapeHtml(child.name)} · ${child.grade}</span>`).join("")}</div>
                 </div>
-                <p class="wave-reminder">Pengingat wali H-1 · Kamis, ${formatDateLong(wave.reminder)} pukul 16.00 WIB</p>
+                <p class="wave-reminder">Pengingat WA H-1 · Kamis, ${formatDateLong(wave.reminder)} pukul 16.00 WIB · Pengasuh: ${escapeHtml(wave.pengasuh)}</p>
             </div>`;
         waveGrid.appendChild(card);
     });
@@ -241,7 +233,7 @@ function watchWebsiteSettings() {
  * @param {string} tab
  */
 function selectTab(tab) {
-    const isInternal = ["outing", "kontrol", "rab", "surat"].includes(tab);
+    const isInternal = ["outing", "laporan", "kontrol", "rab", "surat"].includes(tab);
     if (isInternal && !staffUser) {
         openLoginDialog();
         return;
@@ -401,6 +393,7 @@ function renderInternalPanels() {
         return;
     }
     element("panel-outing").innerHTML = renderOutingPanel();
+    element("panel-laporan").innerHTML = renderLaporanShiftPanelHtml("dark", operationData.laporan_shift || {}, activeLaporanShiftKey);
     element("panel-kontrol").innerHTML = renderControlPanel();
     element("panel-rab").innerHTML = renderBudgetPanel();
     element("panel-surat").innerHTML = renderLetterPanel();
@@ -427,11 +420,11 @@ function renderOutingPanel() {
             ${renderOutingSopBlocksHtml("dark")}
             ${schedules}
             <article class="glass-card span-all">
-                <h3>Rihlah Besar · Sabtu, 9 Januari 2027 · 08.00–14.00 WIB</h3>
+                <h3>Rihlah Besar · Minggu, 10 Januari 2027 · 08.00–14.00 WIB (Masuk Sekolah: Sabtu, 9 Jan)</h3>
                 <div class="table-wrap"><table class="data-table"><thead><tr><th>Waktu</th><th>Rangkaian kegiatan</th><th>Catatan</th></tr></thead>
                     <tbody>
-                        <tr><td>08.00</td><td>Persiapan, pengecekan rombongan dan keberangkatan</td><td>Seluruh 11 anak; keberangkatan menyesuaikan pengecekan pengasuh.</td></tr>
-                        <tr><td>Lokasi pasar / swalayan Kisaran</td><td>Edukasi Muamalah — Belanja Cerdas dalam 3 tim campur SD–SMA</td><td>Modal Rp25.000 per anak.</td></tr>
+                        <tr><td>08.00</td><td>Persiapan, pengecekan rombongan dan keberangkatan</td><td>Seluruh 11 anak · Pengasuh Shift 3 (Ustadz Zaidun) + Musyrifah.</td></tr>
+                        <tr><td>Lokasi pasar / swalayan Kisaran</td><td>Edukasi Muamalah — Belanja Cerdas dalam 3 tim campur SD–SMA</td><td>Modal Rp25.000 per anak (durasi maks. 60 menit).</td></tr>
                         <tr><td>Kembali ke asrama</td><td>Lomba Masak Besar &amp; Walimah Syukur</td><td>Paket B terkunci; konsumsi disiapkan di asrama.</td></tr>
                         <tr><td>14.00</td><td>Penutupan kegiatan dan kembali ke asrama</td><td>Penjagaan asrama tetap berjalan selama kegiatan luar.</td></tr>
                     </tbody>
@@ -557,8 +550,8 @@ function renderControlPanel() {
         const sanction = late > 0 && record.statusUzur === "tidak" ? late * 2 : 0;
         return `<tr>
             <td><b>${escapeHtml(child.name)}</b><br><span class="table-note">${child.grade} · Gel. ${child.wave}</span></td>
-            <td><input data-control="${child.id}" data-key="wali" value="${escapeHtml(record.wali || "")}" maxlength="100" placeholder="Nama wali / mahram" aria-label="Wali penjemput ${escapeHtml(child.name)}"></td>
-            <td><input data-control="${child.id}" data-key="waktuJemput" type="datetime-local" value="${escapeHtml(record.waktuJemput || "")}" aria-label="Waktu jemput ${escapeHtml(child.name)}"></td>
+            <td><input data-control="${child.id}" data-key="wali" value="${escapeHtml(record.wali || "")}" maxlength="100" placeholder="Nama wali / mahram" aria-label="Wali ${escapeHtml(child.name)}"></td>
+            <td><input data-control="${child.id}" data-key="waktuJemput" type="datetime-local" value="${escapeHtml(record.waktuJemput || "")}" aria-label="Waktu mulai libur ${escapeHtml(child.name)}"></td>
             <td><input data-control="${child.id}" data-key="waktuKembali" type="datetime-local" value="${escapeHtml(record.waktuKembali || "")}" aria-label="Waktu kembali ${escapeHtml(child.name)}"></td>
             <td><span class="status-pill ${status === "Terlambat" ? "danger" : status === "Belum" ? "warning" : ""}">${status}</span></td>
             <td>${late ? `${late} hari · sanksi ${sanction || "menunggu verifikasi uzur"}×` : "—"}</td>
@@ -574,7 +567,7 @@ function renderControlPanel() {
     return `
         <header class="panel-title"><div><p class="eyebrow">KONTROL PULANG · KHUSUS PEGAWAI TERDAFTAR</p><h2>Kontrol 11 anak</h2><p>Status tersimpan dan tersinkron realtime antar perangkat.</p></div></header>
         <div class="glass-card">
-            <h3>Keputusan Rihlah Besar · 9 Januari 2027</h3>
+            <h3>Keputusan Rihlah Besar · Minggu, 10 Januari 2027</h3>
             <div class="decision-banner ${decision.kind === "cancelled" ? "cancelled" : ""}">
                 <span class="status-pill ${decisionLabel}">${escapeHtml(decision.status)}</span>
                 <div><strong>Syarat kolektif 11 anak</strong><p>${escapeHtml(decision.detail)}</p></div>
@@ -582,9 +575,9 @@ function renderControlPanel() {
             <p class="table-note">Sanksi individu: potong jatah libur semester berikutnya 2× jumlah hari keterlambatan tanpa uzur syar'i, serta tunda izin keluar akhir pekan 1 bulan. Data uzur tetap menunggu verifikasi pegawai.</p>
         </div>
         <article class="glass-card spaced-card">
-            <h3>Serah-terima wali / mahram</h3>
+            <h3>Catatan pulang &amp; kembali wali / mahram (tanpa layanan jemput)</h3>
             <div class="table-wrap"><table class="data-table">
-                <thead><tr><th>Anak / jadwal</th><th>Wali / mahram</th><th>Waktu jemput</th><th>Waktu kembali</th><th>Status</th><th>Terlambat / sanksi</th><th>Uzur syar'i</th><th>Catatan</th></tr></thead>
+                <thead><tr><th>Anak / jadwal</th><th>Wali / mahram</th><th>Waktu mulai libur</th><th>Waktu kembali</th><th>Status</th><th>Terlambat / sanksi</th><th>Uzur syar'i</th><th>Catatan</th></tr></thead>
                 <tbody>${rows}</tbody>
             </table></div>
             <p class="table-note">Batas kembali Jumat pukul 16.00 WIB sesuai gelombang anak. Setiap perubahan otomatis disimpan ke Firestore.</p>
@@ -624,8 +617,8 @@ function renderBudgetPanel() {
                 <h3>RAB per rihlah · tiga sesi per gelombang</h3>
                 <div class="table-wrap"><table class="data-table"><thead><tr><th>Jenis rihlah</th><th>Komponen per sesi</th><th>Jumlah</th><th>Total 3 gelombang</th></tr></thead><tbody>
                     <tr><td>Minggu · Taman / Masjid</td><td>BBM Rp25.000 + parkir Rp5.000</td><td>Rp30.000 × 3</td><td>Rp90.000</td></tr>
-                    <tr><td>Literasi · Perpus / Museum</td><td>BBM Rp25.000 + parkir Rp5.000 + buku resensi / ATK / surat Rp20.000</td><td>Rp50.000 × 3</td><td>Rp150.000</td></tr>
-                    <tr><td>Kolam khusus muslimah</td><td>Biaya masuk per anak + BBM / parkir Rp35.000 + loker / pelampung Rp15.000</td><td>Rp${formatNumber(poolRate)} / orang</td><td>Rp${formatNumber(budget.pool)}</td></tr>
+                    <tr><td>Literasi · Perpustakaan Kisaran</td><td>BBM Rp25.000 + parkir Rp5.000 + buku resensi / ATK / surat Rp20.000</td><td>Rp50.000 × 3</td><td>Rp150.000</td></tr>
+                    <tr><td>Kolam Renang, Kisaran (Akhwat)</td><td>Biaya masuk per anak + BBM / parkir Rp35.000 + loker / pelampung Rp15.000</td><td>Rp${formatNumber(poolRate)} / orang</td><td>Rp${formatNumber(budget.pool)}</td></tr>
                     <tr><td>Cadangan tiap gelombang</td><td>P3K, mantel plastik &amp; tambal ban</td><td>Rp30.000 × 3</td><td>Rp90.000</td></tr>
                 </tbody></table></div>
                 <div class="stat-grid">
@@ -696,7 +689,7 @@ function currentContacts() {
         alamat: operationData.override?.alamat || websiteSettings.alamat || "",
         telepon: operationData.override?.telepon || websiteSettings.telepon || "",
         wa_pengasuh: operationData.override?.wa_pengasuh || websiteSettings.telepon || "",
-        nama_pengasuh: operationData.override?.nama_pengasuh || "Sulistiawan & Yeni Ramadhani",
+        nama_pengasuh: operationData.override?.nama_pengasuh || "Bpk. Sulistiawan / Bpk. Guntur / Ust. Zaidun",
         nama_ketua: operationData.override?.nama_ketua || "",
         nama_bendahara: operationData.override?.nama_bendahara || ""
     };
@@ -756,8 +749,8 @@ function renderLetterPanel() {
                         <label class="field-label">Nomor telepon / WhatsApp yayasan<input name="telepon" value="${escapeHtml(contacts.telepon)}" maxlength="40"></label>
                         <label class="field-label full">Alamat lengkap<input name="alamat" value="${escapeHtml(contacts.alamat)}" maxlength="250"></label>
                         <label class="field-label">WhatsApp khusus pengasuh<input name="wa_pengasuh" value="${escapeHtml(contacts.wa_pengasuh)}" maxlength="40"></label>
-                        <label class="field-label">Pasangan pengasuh<input name="nama_pengasuh" value="${escapeHtml(contacts.nama_pengasuh)}" maxlength="120"></label>
-                        <label class="field-label">Nama Ketua Yayasan<input name="nama_ketua" value="${escapeHtml(contacts.nama_ketua)}" maxlength="120"></label>
+                        <label class="field-label">Tim pengasuh (loop 10 hari)<input name="nama_pengasuh" value="${escapeHtml(contacts.nama_pengasuh)}" maxlength="120"></label>
+                        <label class="field-label">Nama Kepala RAY / Ketua<input name="nama_ketua" value="${escapeHtml(contacts.nama_ketua)}" maxlength="120"></label>
                         <label class="field-label">Nama Bendahara<input name="nama_bendahara" value="${escapeHtml(contacts.nama_bendahara)}" maxlength="120"></label>
                     </div>
                     <div class="form-actions"><button class="button button-gold" type="submit">Simpan override kontak</button><button class="button button-quiet" id="reset-override" type="button">Gunakan default website</button></div>
@@ -875,10 +868,10 @@ function preparePrintSheet(child, data) {
                 <b>Amanah wali:</b> pengantaran kembali menjadi tanggung jawab wali. Jaga shalat lima waktu, dzikir pagi-petang, muroja'ah harian, hijab syar'i, dan adab sesuai tata tertib asrama.
                 ${data.catatan ? `<p><b>Catatan:</b> ${safeText(data.catatan)}</p>` : ""}
             </div>
-            <p class="print-small">Penjemputan Sabtu mulai pukul 08.00 WIB. Kembali ke asrama Jumat maksimal pukul 16.00 WIB.</p>
+            <p class="print-small">Mulai libur Sabtu pukul 08.00 WIB (tidak ada layanan penjemputan dari panti). Kembali ke asrama Jumat maksimal pukul 16.00 WIB.</p>
             <div class="print-signatures">
-                <span>Wali / mahram penjemput<i></i>(________________________)</span>
-                <span>Pengasuh Putri<i></i>(________________________)</span>
+                <span>Wali / mahram<i></i>(________________________)</span>
+                <span>Pengasuh Shift<i></i>(________________________)</span>
             </div>
         </section>`;
     element("print-sheet").innerHTML = `
@@ -913,7 +906,7 @@ function updateCountdown() {
     const next = reminders[0];
     if (!next) {
         element("next-reminder-title").textContent = "Seluruh pengingat H-1 selesai";
-        element("next-reminder-copy").textContent = "Lihat kembali jadwal masuk sekolah Senin, 11 Januari 2027.";
+        element("next-reminder-copy").textContent = "Masuk sekolah Sabtu, 9 Januari 2027 · Rihlah Besar Minggu, 10 Januari 2027.";
         element("next-reminder-countdown").textContent = "";
         return;
     }
@@ -1018,6 +1011,18 @@ function bindEvents() {
             handleToggleAllDetails(toggleDetailsBtn, document);
             return;
         }
+        const lapStepBtn = event.target.closest("[data-lap-step]");
+        if (lapStepBtn) {
+            const nextShift = getShiftByBlock(Number(lapStepBtn.dataset.lapStep));
+            activeLaporanShiftKey = nextShift.shiftKey;
+            renderInternalPanels();
+            return;
+        }
+        const lapPrintBtn = event.target.closest("[data-lap-print]");
+        if (lapPrintBtn) {
+            printLaporanShiftA4(lapPrintBtn.dataset.lapPrint, activeLaporanShiftKey, operationData.laporan_shift || {}, currentContacts());
+            return;
+        }
         if (event.target.id === "print-letter") {
             try {
                 const { child, data } = getLeaveEntry();
@@ -1039,7 +1044,7 @@ function bindEvents() {
                 const wave = WAVES.find((entry) => entry.id === child.wave);
                 const contact = currentContacts();
                 const recipient = data.telepon_wali || contact.wa_pengasuh;
-                const message = `Assalamu'alaikum warahmatullahi wabarakatuh. Pengingat H-1 Libur Asrama Putri: ${child.name} (${child.grade}), Gelombang ${child.wave}. Jadwal kembali ke asrama Jumat, ${formatDateLong(wave.returnDate)}, paling lambat pukul 16.00 WIB. Penjemputan Sabtu mulai pukul 08.00 WIB oleh wali/mahram. Mohon konfirmasi dan membalas pesan ini. Jazakumullahu khairan.`;
+                const message = `Assalamu'alaikum warahmatullahi wabarakatuh. Pengingat H-1 Libur Asrama Putri: ${child.name} (${child.grade}), Gelombang ${child.wave}. Jadwal kembali ke asrama Jumat, ${formatDateLong(wave.returnDate)}, paling lambat pukul 16.00 WIB oleh wali/mahram (tidak ada layanan penjemputan dari panti). Mohon konfirmasi dengan membalas pesan ini. Jazakumullahu khairan.`;
                 window.open(whatsappUrl(recipient, message), "_blank", "noopener,noreferrer");
             } catch (error) {
                 showToast(error.message, "error");
@@ -1064,6 +1069,32 @@ function bindEvents() {
 
     document.addEventListener("change", async (event) => {
         const field = event.target;
+        if (field.matches("[data-lap-select-shift]")) {
+            activeLaporanShiftKey = field.value;
+            renderInternalPanels();
+            return;
+        }
+        if (field.matches("[data-lap-day]")) {
+            const dKey = field.dataset.lapDay;
+            const fKey = field.dataset.lapField;
+            const val = field.type === "checkbox" ? field.checked : field.value.trim();
+            try {
+                await setDoc(DATA_REF, {
+                    laporan_shift: {
+                        [activeLaporanShiftKey]: {
+                            harian: { [dKey]: { [fKey]: val } }
+                        }
+                    },
+                    updatedAt: new Date().toISOString(),
+                    updatedBy: staffUser?.uid || ""
+                }, { merge: true });
+                showToast("Laporan harian tersimpan realtime.");
+            } catch (error) {
+                console.error("Gagal menyimpan laporan harian pengasuh:", error);
+                showToast("Laporan harian gagal disimpan.", "error");
+            }
+            return;
+        }
         if (field.matches("[data-control]")) {
             await saveControlField(field);
             return;
@@ -1094,6 +1125,36 @@ function bindEvents() {
         if (event.target.id === "leave-child") populateLeaveForm(event.target.value);
     });
     document.addEventListener("submit", async (event) => {
+        if (event.target.matches("[data-lap-handover-form]")) {
+            event.preventDefault();
+            const form = event.target;
+            const payload = {};
+            const fd = new FormData(form);
+            for (const [k, v] of fd.entries()) payload[k] = String(v).trim();
+            form.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+                payload[cb.name] = cb.checked;
+            });
+            try {
+                await setDoc(DATA_REF, {
+                    laporan_shift: {
+                        [activeLaporanShiftKey]: {
+                            serah_terima: {
+                                ...payload,
+                                updatedAt: new Date().toISOString(),
+                                updatedBy: staffUser?.uid || ""
+                            }
+                        }
+                    },
+                    updatedAt: new Date().toISOString(),
+                    updatedBy: staffUser?.uid || ""
+                }, { merge: true });
+                showToast("Laporan akhir & serah terima shift tersimpan realtime.");
+            } catch (error) {
+                console.error("Gagal menyimpan laporan serah terima:", error);
+                showToast("Laporan serah terima gagal disimpan.", "error");
+            }
+            return;
+        }
         if (event.target.id === "leave-form") {
             event.preventDefault();
             try {
@@ -1129,10 +1190,28 @@ function bindEvents() {
 window.addEventListener("afterprint", () => document.body.classList.remove("printing-letter"));
 
 /**
+ * Update the live active shift seal on the Hero card based on the continuous 10-day loop.
+ */
+function updateHeroShiftSeal() {
+    const shift = getTodayShiftInfo();
+    const cap = element("hero-shift-caption");
+    const nm = element("hero-shift-name");
+    const meta = element("hero-shift-meta");
+    const hrs = element("hero-shift-hours");
+    if (cap) cap.textContent = `SHIFT AKTIF (${shift.code} · PUTARAN ${shift.cycle} · HARI ${shift.dayInShift}/10)`;
+    if (nm) nm.textContent = shift.name;
+    if (meta) meta.textContent = `Loop 10 Hari: Sulistiawan → Guntur → Ust. Zaidun`;
+    if (hrs) hrs.textContent = shift.dutyHoursLabel;
+}
+
+/**
  * Initialize the public schedule and Firebase listeners.
  */
 function initialize() {
+    updateHeroShiftSeal();
     renderWaves();
+    const dutiesMount = element("general-duties-mount");
+    if (dutiesMount) dutiesMount.innerHTML = renderGeneralDutiesHtml("dark");
     filterSop("");
     const mount = element("notion-schedule-mount");
     if (mount) {

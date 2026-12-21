@@ -2,7 +2,9 @@
 // Shared Notion-style Calendar, Timeline (Gantt), and Google Calendar Sync module
 // Used by both libur-asrama.html (public + staff) and portal/#kegiatan (admin portal).
 
-const DAY_NAMES = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+import { getShiftOnYmd } from "./libur-laporan.js?v=20261220-8";
+
+const DAY_NAMES = ["Sen", "Sel", "Rab", "Kam", "Jum ★", "Sab", "Min ★"];
 const MONTH_NAMES = [
     "Januari", "Februari", "Maret", "April", "Mei", "Juni",
     "Juli", "Agustus", "September", "Oktober", "November", "Desember"
@@ -234,6 +236,57 @@ export function buildScheduleEvents(includeInternal = false) {
     const baseLocation = "Rumah Anak Yatim Putri Abu Darda, Kisaran, Kab. Asahan";
     const events = [
         {
+            id: "shift-1",
+            title: "Shift 1 Pengasuh (10 Hari) — Bpk. Sulistiawan",
+            shortTitle: "Shift 1: Bpk. Sulistiawan (19–28 Des)",
+            wave: "all",
+            category: "shift",
+            categoryLabel: "Rotasi Pengasuh (Loop 10 Hari)",
+            color: "shift1",
+            startDate: "2026-12-19",
+            endDate: "2026-12-28",
+            startTime: "08:00",
+            endTime: "17:00",
+            allDay: true,
+            location: baseLocation,
+            participants: "Pengasuh Shift 1: Bpk. Sulistiawan (Putaran 1 · berulang lagi 18–27 Jan 2027)",
+            description: "Rotasi 10 hari pertama (loop terus-menerus). Wajib berada di asrama hari Jumat & Minggu pukul 08.00–17.00 WIB (pemantauan langsung & penerimaan tamu/donatur); hari lain fleksibel, wajib cek asrama pagi dan malam."
+        },
+        {
+            id: "shift-2",
+            title: "Shift 2 Pengasuh (10 Hari) — Bpk. Guntur",
+            shortTitle: "Shift 2: Bpk. Guntur (29 Des–7 Jan)",
+            wave: "all",
+            category: "shift",
+            categoryLabel: "Rotasi Pengasuh (Loop 10 Hari)",
+            color: "shift2",
+            startDate: "2026-12-29",
+            endDate: "2027-01-07",
+            startTime: "08:00",
+            endTime: "17:00",
+            allDay: true,
+            location: baseLocation,
+            participants: "Pengasuh Shift 2: Bpk. Guntur (Putaran 1 · berulang lagi 28 Jan–6 Feb 2027)",
+            description: "Rotasi 10 hari kedua (loop terus-menerus). Wajib berada di asrama hari Jumat & Minggu pukul 08.00–17.00 WIB; hari lain fleksibel, wajib cek pagi dan malam."
+        },
+        {
+            id: "shift-3",
+            title: "Shift 3 Pengasuh (10 Hari) — Ustadz Zaidun",
+            shortTitle: "Shift 3: Ust. Zaidun (8–17 Jan)",
+            wave: "all",
+            category: "shift",
+            categoryLabel: "Rotasi Pengasuh (Loop 10 Hari)",
+            color: "shift3",
+            startDate: "2027-01-08",
+            endDate: "2027-01-17",
+            startTime: "08:00",
+            endTime: "17:00",
+            allDay: true,
+            location: baseLocation,
+            participants: "Pengasuh Shift 3: Ustadz Zaidun (Putaran 1 · berulang lagi 7–16 Feb 2027)",
+            description: "Rotasi 10 hari ketiga (loop terus-menerus). Menyambut kembali akhir Gelombang 3 (8 Jan), Masuk Sekolah (9 Jan), Rihlah Besar (10 Jan), serta pengasuhan reguler hingga 17 Jan. Wajib di asrama Jumat & Minggu 08.00–17.00 WIB; hari lain fleksibel cek pagi & malam."
+        },
+        {
             id: "gel-1",
             title: "Gelombang 1 — Libur (Nanay, Rani, Vina, Vani)",
             shortTitle: "Gel. 1 · Libur (4 anak)",
@@ -247,8 +300,8 @@ export function buildScheduleEvents(includeInternal = false) {
             endTime: "16:00",
             allDay: true,
             location: baseLocation,
-            participants: "Libur: Nanay (SD), Rani (SMP), Vina & Vani (SMA Kembar) · Stay: 7 anak",
-            description: "Jadwal tetap Gelombang 1 (7 hari, tanpa tukar jadwal). Penjemputan dimulai Sabtu, 19 Des pukul 08.00 WIB oleh wali/mahram sah. Batas kembali Jumat, 25 Des maksimal pukul 16.00 WIB. Anak stay di asrama: Suci, Icha, Aisyah, Halimah, Intan, Fia, Dira."
+            participants: "Libur: Nanay (SD), Rani (SMP), Vina (SMA), Vani (SMA) · Stay: 7 anak",
+            description: "Jadwal tetap Gelombang 1 (7 hari, tanpa tukar jadwal, tidak ada layanan jemput dari panti). Mulai libur Sabtu, 19 Des pukul 08.00 WIB dan batas kembali Jumat, 25 Des maksimal pukul 16.00 WIB (Pengasuh: Bpk. Sulistiawan). Anak di asrama: Suci, Icha, Aisyah, Halimah, Intan, Fia, Dira."
         },
         {
             id: "gel-2",
@@ -265,7 +318,7 @@ export function buildScheduleEvents(includeInternal = false) {
             allDay: true,
             location: baseLocation,
             participants: "Libur: Icha (SMP), Aisyah (SMP), Intan (SMA) · Stay: 8 anak",
-            description: "Jadwal tetap Gelombang 2 (7 hari, tanpa tukar jadwal). Penjemputan dimulai Sabtu, 26 Des pukul 08.00 WIB oleh wali/mahram sah. Batas kembali Jumat, 1 Jan maksimal pukul 16.00 WIB. Anak stay di asrama: Nanay, Suci, Rani, Halimah, Vina, Vani, Fia, Dira."
+            description: "Jadwal tetap Gelombang 2 (7 hari, tanpa tukar jadwal, tidak ada layanan jemput). Mulai libur Sabtu, 26 Des pukul 08.00 WIB dan batas kembali Jumat, 1 Jan maksimal pukul 16.00 WIB (Pengasuh penerima: Bpk. Guntur). Anak di asrama: Nanay, Suci, Rani, Halimah, Vina, Vani, Fia, Dira."
         },
         {
             id: "gel-3",
@@ -282,7 +335,7 @@ export function buildScheduleEvents(includeInternal = false) {
             allDay: true,
             location: baseLocation,
             participants: "Libur: Suci (SD), Halimah (SMP), Fia (SMA), Dira (SMA) · Stay: 7 anak",
-            description: "Jadwal tetap Gelombang 3 (7 hari, tanpa tukar jadwal). Penjemputan dimulai Sabtu, 2 Jan pukul 08.00 WIB oleh wali/mahram sah. Batas kembali Jumat, 8 Jan maksimal pukul 16.00 WIB (batas penentuan Rihlah Besar). Anak stay di asrama: Nanay, Rani, Icha, Aisyah, Vina, Vani, Intan."
+            description: "Jadwal tetap Gelombang 3 (7 hari, tanpa tukar jadwal, tidak ada layanan jemput). Mulai libur Sabtu, 2 Jan pukul 08.00 WIB dan batas kembali Jumat, 8 Jan maksimal pukul 16.00 WIB (Pengasuh penerima: Ustadz Zaidun). Anak di asrama: Nanay, Rani, Icha, Aisyah, Vina, Vani, Intan."
         },
         {
             id: "h1-gel-1",
@@ -297,9 +350,9 @@ export function buildScheduleEvents(includeInternal = false) {
             startTime: "16:00",
             endTime: "17:00",
             allDay: false,
-            location: "WhatsApp Pasangan Pengasuh Putri",
+            location: "WhatsApp Pengasuh Shift 1 (Bpk. Sulistiawan)",
             participants: "Wali Nanay, Rani, Vina, Vani",
-            description: "Pengasuh mengirim pengingat WhatsApp H-1 kepada wali Gelombang 1 untuk mengantar kembali anak paling lambat Jumat, 25 Desember 2026 pukul 16.00 WIB (berangkat lebih awal antisipasi kepadatan Natal)."
+            description: "Pengasuh mengirim pengingat WhatsApp H-1 kepada wali Gelombang 1 untuk mengantar kembali anak paling lambat Jumat, 25 Desember 2026 pukul 16.00 WIB (tidak ada layanan jemput)."
         },
         {
             id: "h1-gel-2",
@@ -314,7 +367,7 @@ export function buildScheduleEvents(includeInternal = false) {
             startTime: "16:00",
             endTime: "17:00",
             allDay: false,
-            location: "WhatsApp Pasangan Pengasuh Putri",
+            location: "WhatsApp Pengasuh Shift 2 (Bpk. Guntur)",
             participants: "Wali Icha, Aisyah, Intan",
             description: "Pengasuh mengirim pengingat WhatsApp H-1 kepada wali Gelombang 2 untuk mengantar kembali anak paling lambat Jumat, 1 Januari 2027 pukul 16.00 WIB."
         },
@@ -331,60 +384,43 @@ export function buildScheduleEvents(includeInternal = false) {
             startTime: "16:00",
             endTime: "17:00",
             allDay: false,
-            location: "WhatsApp Pasangan Pengasuh Putri",
+            location: "WhatsApp Pengasuh Shift 2 (Bpk. Guntur)",
             participants: "Wali Suci, Halimah, Fia, Dira",
-            description: "Pengasuh mengirim pengingat WhatsApp H-1 kepada wali Gelombang 3 untuk mengantar kembali anak paling lambat Jumat, 8 Januari 2027 pukul 16.00 WIB sebagai penentuan pelaksanaan Rihlah Besar."
-        },
-        {
-            id: "rihlah-besar",
-            title: "Rihlah Besar — Belanja Cerdas & Walimah Syukur (11 Anak)",
-            shortTitle: "Rihlah Besar (9 Jan)",
-            wave: "all",
-            category: "utama",
-            categoryLabel: "Agenda Kolektif",
-            color: "gold",
-            startDate: "2027-01-09",
-            endDate: "2027-01-09",
-            startTime: "08:00",
-            endTime: "14:00",
-            allDay: false,
-            location: "Pasar/Swalayan Kisaran & Rumah Anak Yatim Putri Abu Darda",
-            participants: "Seluruh 11 Anak Putri + Pasangan Pengasuh Putri",
-            description: "Paket B Terkunci: Edukasi Muamalah Belanja Cerdas (3 tim campur SD–SMA, modal Rp25.000/anak) dilanjutkan Lomba Masak Besar & Walimah Syukur di asrama. Syarat kolektif: seluruh 11 anak kembali tepat waktu."
-        },
-        {
-            id: "persiapan-sekolah",
-            title: "Persiapan Masuk Sekolah (Kumpul Lengkap 11 Anak)",
-            shortTitle: "Persiapan Sekolah",
-            wave: "all",
-            category: "utama",
-            categoryLabel: "Kumpul Lengkap",
-            color: "slate",
-            startDate: "2027-01-10",
-            endDate: "2027-01-10",
-            startTime: "08:00",
-            endTime: "16:00",
-            allDay: false,
-            location: baseLocation,
-            participants: "Seluruh 11 Anak Putri",
-            description: "Pengecekan seragam, buku pelajaran, sepatu, perlengkapan belajar, serta pembinaan motivasi menyambut semester baru."
+            description: "Pengasuh mengirim pengingat WhatsApp H-1 kepada wali Gelombang 3 untuk mengantar kembali anak paling lambat Jumat, 8 Januari 2027 pukul 16.00 WIB menjelang masuk sekolah Sabtu, 9 Januari 2027."
         },
         {
             id: "masuk-sekolah",
             title: "Hari Pertama Masuk Sekolah Semester Baru",
-            shortTitle: "Masuk Sekolah",
+            shortTitle: "Masuk Sekolah (9 Jan)",
             wave: "all",
             category: "utama",
             categoryLabel: "Akademik",
             color: "rose",
-            startDate: "2027-01-11",
-            endDate: "2027-01-11",
+            startDate: "2027-01-09",
+            endDate: "2027-01-09",
             startTime: "07:00",
             endTime: "13:00",
             allDay: false,
             location: "Sekolah Masing-masing (SD, SMP, SMA)",
-            participants: "Seluruh 11 Anak Putri",
-            description: "Kegiatan belajar mengajar semester baru dimulai normal pada Senin, 11 Januari 2027."
+            participants: "Seluruh 11 Anak Putri · Pengasuh Shift 3 (Ustadz Zaidun)",
+            description: "Seluruh 11 anak sudah kembali maksimal Jumat, 8 Januari 2027 pukul 16.00 WIB dan mulai masuk sekolah normal pada Sabtu, 9 Januari 2027."
+        },
+        {
+            id: "rihlah-besar",
+            title: "Rihlah Besar — Belanja Cerdas & Walimah Syukur (11 Anak)",
+            shortTitle: "Rihlah Besar (10 Jan)",
+            wave: "all",
+            category: "utama",
+            categoryLabel: "Agenda Kolektif",
+            color: "gold",
+            startDate: "2027-01-10",
+            endDate: "2027-01-10",
+            startTime: "08:00",
+            endTime: "14:00",
+            allDay: false,
+            location: "Pasar/Swalayan Kisaran & Rumah Anak Yatim Putri Abu Darda",
+            participants: "Seluruh 11 Anak Putri · Pengasuh Shift 3 (Ustadz Zaidun) + Musyrifah",
+            description: "Paket B Terkunci pada hari Minggu (hari wajib pengasuh 08.00–17.00): Edukasi Muamalah Belanja Cerdas (3 tim campur SD–SMA, modal Rp25.000/anak) dilanjutkan Lomba Masak Besar & Walimah Syukur di asrama."
         }
     ];
 
@@ -405,13 +441,13 @@ export function buildScheduleEvents(includeInternal = false) {
                 endTime: "10:00",
                 allDay: false,
                 location: "Taman Hutan Kota & Masjid Agung H. Achmad Bakrie, Kisaran",
-                participants: "7 anak stay + 2 pengasuh (Armada Betor & Motor panti)",
-                description: "Jalan sehat di sisi tenang Taman Hutan Kota (jauhi musik CFD), sarapan bekal dapur asrama, Shalat Dhuha, Dzikir Pagi & Halaqah Muroja'ah di ruang akhwat Masjid Agung. Petugas lain tetap menjaga asrama."
+                participants: "7 anak stay + Bpk. Sulistiawan + Musyrifah (Armada Betor & Motor panti)",
+                description: "Jalan sehat di sisi tenang Taman Hutan Kota (jauhi musik CFD), sarapan bekal dapur asrama (Rp0), Shalat Dhuha, Dzikir Pagi & Halaqah Muroja'ah di ruang akhwat Masjid Agung. Petugas lain tetap menjaga asrama."
             },
             {
                 id: "out-1-tue",
-                title: "Outing Literasi (Gel. 1 · Tukar Hari) — Perpus & Museum Asahan",
-                shortTitle: "Outing: Perpus & Museum",
+                title: "Outing Literasi (Gel. 1 · Tukar Hari) — Perpustakaan Kisaran",
+                shortTitle: "Outing: Perpustakaan",
                 wave: 1,
                 category: "outing",
                 categoryLabel: "Outing Literasi",
@@ -422,14 +458,14 @@ export function buildScheduleEvents(includeInternal = false) {
                 startTime: "09:00",
                 endTime: "12:00",
                 allDay: false,
-                location: "Perpustakaan Daerah & Museum Asahan (Jl. HOS Cokroaminoto, Kisaran)",
-                participants: "7 anak stay + 2 pengasuh (Armada Betor & Motor panti)",
-                description: "Khusus Gelombang 1 ditukar ke Selasa agar buka normal hari kerja. Membaca 1 buku bermanfaat 45 menit, menulis 5 poin resensi, mengenal sejarah lokal di Museum Asahan & presentasi singkat."
+                location: "Perpustakaan Kisaran",
+                participants: "7 anak stay + Bpk. Sulistiawan + Musyrifah (Armada Betor & Motor panti)",
+                description: "Khusus Gelombang 1 ditukar ke Selasa agar buka normal hari kerja. Membaca 1 buku bermanfaat 45 menit, menulis 5 poin resensi, dan presentasi singkat."
             },
             {
                 id: "out-1-thu",
-                title: "Outing Renang (Gel. 1 · Cuti Bersama) — Kolam Khusus Muslimah",
-                shortTitle: "Outing: Kolam Muslimah",
+                title: "Outing Renang (Gel. 1 · Cuti Bersama) — Kolam Renang, Kisaran",
+                shortTitle: "Outing: Kolam Renang",
                 wave: 1,
                 category: "outing",
                 categoryLabel: "Olahraga Sunnah",
@@ -440,9 +476,9 @@ export function buildScheduleEvents(includeInternal = false) {
                 startTime: "08:30",
                 endTime: "11:30",
                 allDay: false,
-                location: "Kolam Renang Khusus Muslimah/Akhwat, Kisaran",
-                participants: "7 anak stay + 2 pengasuh (Konfirmasi H-2 slot khusus wanita)",
-                description: "Olahraga sunnah berenang khusus muslimah (100% tertutup dari laki-laki non-mahram), baju renang muslimah longgar, makan siang bekal asrama sebelum Dzuhur."
+                location: "Kolam Renang, Kisaran (Khusus Akhwat/Muslimah)",
+                participants: "7 anak stay + Bpk. Sulistiawan + Musyrifah (Konfirmasi H-2 slot khusus wanita)",
+                description: "Olahraga sunnah berenang di Kolam Renang/Akhwat (100% tertutup dari laki-laki non-mahram), baju renang muslimah longgar, pelampung SD, makan siang bekal asrama sebelum Dzuhur."
             },
             {
                 id: "out-2-sun",
@@ -459,13 +495,13 @@ export function buildScheduleEvents(includeInternal = false) {
                 endTime: "10:00",
                 allDay: false,
                 location: "Taman Hutan Kota & Masjid Agung H. Achmad Bakrie, Kisaran",
-                participants: "8 anak stay + 2 pengasuh (Armada Betor & Motor panti)",
+                participants: "8 anak stay + Bpk. Sulistiawan + Musyrifah (Armada Betor & Motor panti)",
                 description: "Jalan sehat, sarapan bekal dapur asrama, Shalat Dhuha, Dzikir Pagi & Halaqah Muroja'ah di ruang akhwat Masjid Agung H. Achmad Bakrie."
             },
             {
                 id: "out-2-tue",
-                title: "Outing Literasi (Gel. 2 · Tukar Hari) — Perpus & Museum Asahan",
-                shortTitle: "Outing: Perpus & Museum",
+                title: "Outing Literasi (Gel. 2 · Tukar Hari) — Perpustakaan Kisaran",
+                shortTitle: "Outing: Perpustakaan",
                 wave: 2,
                 category: "outing",
                 categoryLabel: "Outing Literasi",
@@ -476,14 +512,14 @@ export function buildScheduleEvents(includeInternal = false) {
                 startTime: "09:00",
                 endTime: "12:00",
                 allDay: false,
-                location: "Perpustakaan Daerah & Museum Asahan (Jl. HOS Cokroaminoto, Kisaran)",
-                participants: "8 anak stay + 2 pengasuh (Armada Betor & Motor panti)",
-                description: "Ditukar ke Selasa agar kunjungan literasi berjalan di hari kerja normal. Membaca buku pilihan, menulis 5 poin resensi, kunjungan sejarah Museum Asahan & presentasi lisan."
+                location: "Perpustakaan Kisaran",
+                participants: "8 anak stay + Bpk. Guntur (Awal Shift 2) + Musyrifah",
+                description: "Ditukar ke Selasa agar kunjungan literasi berjalan di hari kerja normal. Membaca buku pilihan, menulis 5 poin resensi & presentasi lisan."
             },
             {
                 id: "out-2-thu",
-                title: "Outing Renang (Gel. 2) — Kolam Khusus Muslimah",
-                shortTitle: "Outing: Kolam Muslimah",
+                title: "Outing Renang (Gel. 2) — Kolam Renang, Kisaran",
+                shortTitle: "Outing: Kolam Renang",
                 wave: 2,
                 category: "outing",
                 categoryLabel: "Olahraga Sunnah",
@@ -494,9 +530,9 @@ export function buildScheduleEvents(includeInternal = false) {
                 startTime: "08:30",
                 endTime: "11:30",
                 allDay: false,
-                location: "Kolam Renang Khusus Muslimah/Akhwat, Kisaran",
-                participants: "8 anak stay + 2 pengasuh (Konfirmasi H-2 slot khusus wanita; anak SD didampingi Ibu Yeni & kakak SMA)",
-                description: "Olahraga sunnah berenang di kolam tertutup khusus wanita (100% tertutup dari laki-laki non-mahram) dengan bekal makan siang dari dapur asrama."
+                location: "Kolam Renang, Kisaran (Khusus Akhwat/Muslimah)",
+                participants: "8 anak stay + Bpk. Guntur + Musyrifah (Anak SD didampingi Musyrifah & kakak SMA)",
+                description: "Olahraga sunnah berenang di Kolam Renang/Akhwat (100% tertutup khusus wanita, konfirmasi H-2) dengan bekal makan siang dari dapur asrama."
             },
             {
                 id: "out-3-sun",
@@ -513,13 +549,13 @@ export function buildScheduleEvents(includeInternal = false) {
                 endTime: "10:00",
                 allDay: false,
                 location: "Taman Hutan Kota & Masjid Agung H. Achmad Bakrie, Kisaran",
-                participants: "7 anak stay + 2 pengasuh",
+                participants: "7 anak stay + Bpk. Guntur + Musyrifah",
                 description: "Jalan sehat, sarapan bekal dapur asrama, Shalat Dhuha, Dzikir Pagi & Muroja'ah Al-Qur'an di Masjid Agung H. Achmad Bakrie."
             },
             {
                 id: "out-3-tue",
-                title: "Outing Renang (Gel. 3 · Isra Mikraj*) — Kolam Khusus Muslimah",
-                shortTitle: "Outing: Kolam Muslimah*",
+                title: "Outing Renang (Gel. 3 · Isra Mikraj*) — Kolam Renang, Kisaran",
+                shortTitle: "Outing: Kolam Renang*",
                 wave: 3,
                 category: "outing",
                 categoryLabel: "Olahraga Sunnah",
@@ -530,14 +566,14 @@ export function buildScheduleEvents(includeInternal = false) {
                 startTime: "08:30",
                 endTime: "11:30",
                 allDay: false,
-                location: "Kolam Renang Khusus Muslimah/Akhwat, Kisaran",
-                participants: "7 anak stay + 2 pengasuh (Cek jam khusus wanita tgl merah)",
+                location: "Kolam Renang, Kisaran (Khusus Akhwat/Muslimah)",
+                participants: "7 anak stay + Bpk. Guntur + Musyrifah (Cek H-2 tgl merah Isra Mikraj)",
                 description: "Wajib konfirmasi H-2 apakah jam khusus wanita tetap berlaku di tanggal merah Isra Mikraj. Jika ditiadakan, aktifkan Plan B olahraga tertutup di halaman asrama."
             },
             {
                 id: "out-3-thu",
-                title: "Outing Literasi (Gel. 3) — Perpus & Museum Asahan",
-                shortTitle: "Outing: Perpus & Museum",
+                title: "Outing Literasi (Gel. 3) — Perpustakaan Kisaran",
+                shortTitle: "Outing: Perpustakaan",
                 wave: 3,
                 category: "outing",
                 categoryLabel: "Outing Literasi",
@@ -548,9 +584,9 @@ export function buildScheduleEvents(includeInternal = false) {
                 startTime: "09:00",
                 endTime: "12:00",
                 allDay: false,
-                location: "Perpustakaan Daerah & Museum Asahan (Jl. HOS Cokroaminoto, Kisaran)",
-                participants: "7 anak stay + 2 pengasuh",
-                description: "Membaca buku bermanfaat, membuat 5 poin resensi, eksplorasi Museum Asahan & berbagi hikmah bersama."
+                location: "Perpustakaan Kisaran",
+                participants: "7 anak stay + Bpk. Guntur (Akhir Shift 2) + Musyrifah",
+                description: "Membaca buku bermanfaat, membuat 5 poin resensi & berbagi hikmah bersama. Sore hari pengiriman WA H-1 Gel. 3 & serah terima shift ke Ustadz Zaidun."
             }
         ];
         events.push(...outings);
@@ -792,26 +828,37 @@ export function createNotionScheduleController(mountEl, options = {}) {
         const startOffset = (firstDay.getDay() + 6) % 7; // Monday = 0
         const totalCells = Math.ceil((startOffset + lastDay.getDate()) / 7) * 7;
         const todayYmd = toYmd(new Date());
+        const calEvents = events.filter((ev) => ev.category !== "shift");
 
         const cells = [];
         for (let i = 0; i < totalCells; i += 1) {
             const cellDate = new Date(year, month - 1, 1 - startOffset + i, 12, 0, 0);
             const ymd = toYmd(cellDate);
             const inMonth = cellDate.getMonth() === month - 1;
-            const dayEvents = eventsOnDate(events, ymd);
-            const inHolidayRange = ymd >= TIMELINE_START && ymd <= TIMELINE_END;
+            const dayEvents = eventsOnDate(calEvents, ymd);
+            const shiftInfo = inMonth ? getShiftOnYmd(ymd) : null;
+            const inHolidayRange = ymd >= TIMELINE_START && ymd <= "2027-01-10";
             const isSelected = ymd === state.selectedDate;
             const isToday = ymd === todayYmd;
+            const isWajibDay = Boolean(shiftInfo && shiftInfo.isWajibDay);
+
+            const shiftBadge = shiftInfo
+                ? `<span class="ns-shift-tag ns-tone-${shiftInfo.tone}" title="${esc(`${shiftInfo.name} (Putaran ${shiftInfo.cycle}, Hari ${shiftInfo.dayInShift}/10) · ${shiftInfo.dutyHoursLabel}`)}">${esc(shiftInfo.shortName)}${shiftInfo.cycle > 1 ? ` (P${shiftInfo.cycle})` : ""}</span>`
+                : "";
 
             cells.push(`
-                <div class="ns-cal-cell ${inMonth ? "" : "is-outside"} ${inHolidayRange ? "is-in-period" : ""} ${isSelected ? "is-selected" : ""} ${isToday ? "is-today" : ""}" data-ns-date="${ymd}">
+                <div class="ns-cal-cell ${inMonth ? "" : "is-outside"} ${inHolidayRange ? "is-in-period" : ""} ${isSelected ? "is-selected" : ""} ${isToday ? "is-today" : ""} ${isWajibDay ? "is-wajib-day" : ""}" data-ns-date="${ymd}">
                     <div class="ns-cal-date-row">
-                        <span class="ns-cal-num">${cellDate.getDate()}</span>
+                        <span class="ns-cal-num-wrap">
+                            <span class="ns-cal-num">${cellDate.getDate()}</span>
+                            ${isWajibDay ? `<span class="ns-wajib-tag" title="Wajib di asrama 08.00–17.00 WIB">★ 08–17</span>` : ""}
+                        </span>
                         <span class="ns-cal-date-right">
                             ${isToday ? `<span class="ns-today-tag">Hari ini</span>` : ""}
                             ${renderWeatherIcon(ymd)}
                         </span>
                     </div>
+                    ${shiftBadge}
                     <div class="ns-cal-events">
                         ${dayEvents.slice(0, 3).map((ev) => `
                             <button type="button" class="ns-cal-pill ns-tone-${ev.color} ${ev.id === state.selectedEventId ? "is-active" : ""}" data-ns-event="${ev.id}" title="${esc(ev.title)}">
@@ -821,31 +868,45 @@ export function createNotionScheduleController(mountEl, options = {}) {
                         ${dayEvents.length > 3 ? `<span class="ns-more-count">+${dayEvents.length - 3} lagi</span>` : ""}
                     </div>
                     <div class="ns-cal-dots" aria-hidden="true">
-                        ${dayEvents.slice(0, 4).map((ev) => `<i class="ns-dot ns-tone-${ev.color}"></i>`).join("")}
+                        ${shiftInfo ? `<i class="ns-dot ns-tone-${shiftInfo.tone}"></i>` : ""}
+                        ${dayEvents.slice(0, 3).map((ev) => `<i class="ns-dot ns-tone-${ev.color}"></i>`).join("")}
                     </div>
                 </div>
             `);
         }
 
-        const selectedDayEvents = eventsOnDate(events, state.selectedDate);
+        const selectedDayEvents = eventsOnDate(calEvents, state.selectedDate);
+        const selectedShift = getShiftOnYmd(state.selectedDate);
+        const monthsOrder = ["2026-12", "2027-01", "2027-02"];
+        const curIdx = monthsOrder.indexOf(state.monthYear);
+        const prevMonth = curIdx > 0 ? monthsOrder[curIdx - 1] : null;
+        const nextMonth = curIdx >= 0 && curIdx < monthsOrder.length - 1 ? monthsOrder[curIdx + 1] : null;
 
         return `
             <div class="ns-cal-toolbar">
                 <div class="ns-month-nav">
-                    <button type="button" class="ns-icon-btn" data-ns-month="2026-12" ${state.monthYear === "2026-12" ? "disabled" : ""} aria-label="Desember 2026">‹</button>
+                    <button type="button" class="ns-icon-btn" data-ns-month="${prevMonth || "2026-12"}" ${!prevMonth ? "disabled" : ""} aria-label="Bulan sebelumnya">‹</button>
                     <h3>${MONTH_NAMES[month - 1]} ${year}</h3>
-                    <button type="button" class="ns-icon-btn" data-ns-month="2027-01" ${state.monthYear === "2027-01" ? "disabled" : ""} aria-label="Januari 2027">›</button>
+                    <button type="button" class="ns-icon-btn" data-ns-month="${nextMonth || "2027-02"}" ${!nextMonth ? "disabled" : ""} aria-label="Bulan berikutnya">›</button>
                 </div>
                 <div class="ns-month-pills">
-                    <span class="ns-weather-legend" title="Ikon prakiraan cuaca Kisaran, Asahan pada pukul 09.00–13.00 WIB (sumber: Open-Meteo)">🌤️ Kisaran 09.00–13.00 WIB</span>
+                    <span class="ns-weather-legend" title="Ikon prakiraan cuaca Kisaran, Asahan pada pukul 09.00–13.00 WIB (sumber: Open-Meteo)">🌤️ Kisaran 09–13 WIB</span>
                     <button type="button" class="ns-chip-btn ${state.monthYear === "2026-12" ? "is-active" : ""}" data-ns-month="2026-12">Des 2026</button>
                     <button type="button" class="ns-chip-btn ${state.monthYear === "2027-01" ? "is-active" : ""}" data-ns-month="2027-01">Jan 2027</button>
+                    <button type="button" class="ns-chip-btn ${state.monthYear === "2027-02" ? "is-active" : ""}" data-ns-month="2027-02">Feb 2027</button>
                 </div>
+            </div>
+
+            <div class="ns-shift-legend-bar">
+                <span class="ns-shift-tag ns-tone-shift1">S1: Bpk. Sulistiawan</span>
+                <span class="ns-shift-tag ns-tone-shift2">S2: Bpk. Guntur</span>
+                <span class="ns-shift-tag ns-tone-shift3">S3: Ustadz Zaidun</span>
+                <span class="ns-shift-legend-note">↻ Loop terus per 10 hari · <b>★ Jum &amp; Min: Wajib 08.00–17.00</b> · Hari lain: Cek Pagi &amp; Malam</span>
             </div>
 
             <div class="ns-cal-grid-wrap">
                 <div class="ns-cal-weekdays">
-                    ${DAY_NAMES.map((day) => `<div>${day}</div>`).join("")}
+                    ${DAY_NAMES.map((day, i) => `<div class="${i === 4 || i === 6 ? "is-wajib-head" : ""}">${day}</div>`).join("")}
                 </div>
                 <div class="ns-cal-grid">
                     ${cells.join("")}
@@ -854,8 +915,11 @@ export function createNotionScheduleController(mountEl, options = {}) {
 
             <div class="ns-day-agenda">
                 <div class="ns-day-agenda-head">
-                    <strong>Agenda ${esc(formatDateId(state.selectedDate))}</strong>
-                    <small>${selectedDayEvents.length ? `${selectedDayEvents.length} agenda` : "Tidak ada agenda khusus"}</small>
+                    <div>
+                        <strong>Agenda ${esc(formatDateId(state.selectedDate))}</strong>
+                        ${selectedShift ? `<div class="ns-day-shift-line"><span class="ns-shift-tag ns-tone-${selectedShift.tone}">${esc(selectedShift.name)} · Putaran ${selectedShift.cycle} (Hari ${selectedShift.dayInShift}/10)</span> <small>${esc(selectedShift.dutyHoursLabel)}</small></div>` : ""}
+                    </div>
+                    <small>${selectedDayEvents.length ? `${selectedDayEvents.length} agenda` : "Pengasuhan harian normal"}</small>
                 </div>
                 ${selectedDayEvents.length ? `
                     <div class="ns-day-agenda-list">
@@ -872,7 +936,7 @@ export function createNotionScheduleController(mountEl, options = {}) {
                             </div>
                         `).join("")}
                     </div>
-                ` : `<p class="ns-empty-day">Pilih tanggal yang memiliki tanda warna pada kalender (19 Des 2026 – 11 Jan 2027) untuk melihat detail agenda &amp; tombol Google Calendar.</p>`}
+                ` : `<p class="ns-empty-day">Tidak ada agenda khusus liburan pada tanggal ini. Pengasuh tetap menjalankan pemantauan rutin sesuai jadwal shift 10 harian.</p>`}
             </div>
 
             ${renderEventDetail(events)}
@@ -885,17 +949,20 @@ export function createNotionScheduleController(mountEl, options = {}) {
             const ymd = addDays(TIMELINE_START, index);
             const dt = parseYmd(ymd);
             const dow = (dt.getDay() + 6) % 7;
+            const isWajib = dow === 4 || dow === 6; // Fri or Sun
             return {
                 ymd,
                 dayNum: dt.getDate(),
-                dayName: DAY_NAMES[dow],
+                dayName: DAY_NAMES[dow].replace(" ★", ""),
                 monthShort: MONTH_NAMES[dt.getMonth()].slice(0, 3),
                 isWeekend: dow >= 5,
+                isWajib,
                 isToday: ymd === toYmd(new Date())
             };
         });
 
         const tracks = [
+            { id: "t-shift", label: "Shift Pengasuh", sub: "Loop 10 hari (★ Jum/Min 08–17)", items: events.filter((e) => e.category === "shift") },
             { id: "t-gel1", label: "Gelombang 1", sub: "19–25 Des · 4 anak libur", items: events.filter((e) => e.id === "gel-1") },
             { id: "t-gel2", label: "Gelombang 2", sub: "26 Des–1 Jan · 3 anak libur", items: events.filter((e) => e.id === "gel-2") },
             { id: "t-gel3", label: "Gelombang 3", sub: "2–8 Jan · 4 anak libur", items: events.filter((e) => e.id === "gel-3") },
@@ -904,16 +971,16 @@ export function createNotionScheduleController(mountEl, options = {}) {
 
         if (state.includeInternal) {
             tracks.push(
-                { id: "t-out-sun", label: "Outing Minggu", sub: "Taman & Masjid Agung", items: events.filter((e) => e.outingType === "minggu") },
-                { id: "t-out-lit", label: "Outing Literasi", sub: "Perpus & Museum Asahan", items: events.filter((e) => e.outingType === "literasi") },
-                { id: "t-out-ren", label: "Outing Renang", sub: "Kolam Khusus Muslimah", items: events.filter((e) => e.outingType === "renang") }
+                { id: "t-out-sun", label: "Outing Minggu", sub: "06.30–10.00 · Taman & Masjid", items: events.filter((e) => e.outingType === "minggu") },
+                { id: "t-out-lit", label: "Outing Literasi", sub: "09.00–12.00 · Perpustakaan", items: events.filter((e) => e.outingType === "literasi") },
+                { id: "t-out-ren", label: "Outing Renang", sub: "08.30–11.30 · Kolam Renang", items: events.filter((e) => e.outingType === "renang") }
             );
         }
 
         tracks.push({
             id: "t-utama",
-            label: "Rihlah Besar & Sekolah",
-            sub: "9–11 Jan 2027",
+            label: "Sekolah & Rihlah",
+            sub: "9 Jan Sekolah · 10 Jan Rihlah",
             items: events.filter((e) => e.category === "utama")
         });
 
@@ -921,16 +988,16 @@ export function createNotionScheduleController(mountEl, options = {}) {
 
         return `
             <div class="ns-tl-hint">
-                <span>Geser ke kanan/kiri untuk menelusuri seluruh rentang <b>19 Des 2026 – 11 Jan 2027</b>. Klik balok agenda untuk detail &amp; sinkron Google Calendar.</span>
+                <span>Geser kanan/kiri untuk melihat seluruh rentang <b>19 Des 2026 – 11 Jan 2027</b>. Hari <b>★ (Jumat &amp; Minggu)</b> wajib pengasuh di asrama pukul 08.00–17.00 WIB. Shift 3 lanjut s.d. 17 Jan lalu <b>loop berulang</b>.</span>
             </div>
             <div class="ns-tl-scroll">
                 <div class="ns-tl-board" style="--ns-days:${totalDays};">
                     <div class="ns-tl-head-row">
-                        <div class="ns-tl-sticky-head">Jalur / Tahap</div>
+                        <div class="ns-tl-sticky-head">Jalur / Agenda</div>
                         <div class="ns-tl-days-head">
                             ${days.map((d) => `
-                                <div class="ns-tl-day-col ${d.isWeekend ? "is-weekend" : ""} ${d.isToday ? "is-today" : ""}">
-                                    <small>${d.dayName}</small>
+                                <div class="ns-tl-day-col ${d.isWeekend ? "is-weekend" : ""} ${d.isWajib ? "is-wajib-col" : ""} ${d.isToday ? "is-today" : ""}" title="${d.isWajib ? "Wajib di asrama 08.00–17.00 WIB" : "Fleksibel: cek pagi & malam"}">
+                                    <small>${d.dayName}${d.isWajib ? "★" : ""}</small>
                                     <b>${d.dayNum}</b>
                                     ${renderWeatherIcon(d.ymd, "ns-tl-weather")}
                                     <span>${d.dayNum === 19 || d.dayNum === 1 ? d.monthShort : ""}</span>
@@ -940,7 +1007,7 @@ export function createNotionScheduleController(mountEl, options = {}) {
                     </div>
 
                     ${visibleTracks.map((track) => `
-                        <div class="ns-tl-row">
+                        <div class="ns-tl-row ${track.id === "t-shift" ? "is-shift-row" : ""}">
                             <div class="ns-tl-sticky-cell">
                                 <strong>${esc(track.label)}</strong>
                                 <small>${esc(track.sub)}</small>
@@ -961,7 +1028,7 @@ export function createNotionScheduleController(mountEl, options = {}) {
                                             data-ns-event="${ev.id}"
                                             title="${esc(ev.title)} (${esc(formatShortDate(ev.startDate))})"
                                         >
-                                            <span>${esc(span === 1 ? (ev.category === "pengingat" ? "H-1" : ev.shortTitle.replace("Outing: ", "")) : ev.shortTitle)}</span>
+                                            <span>${esc(span === 1 ? (ev.category === "pengingat" ? "H-1" : ev.shortTitle.replace("Outing: ", "").replace(" (9 Jan)", "").replace(" (10 Jan)", "")) : ev.shortTitle)}</span>
                                         </button>
                                     `;
                                 }).join("")}
@@ -1031,7 +1098,11 @@ export function createNotionScheduleController(mountEl, options = {}) {
         mountEl.querySelectorAll("[data-ns-month]").forEach((btn) => {
             btn.addEventListener("click", () => {
                 state.monthYear = btn.dataset.nsMonth;
-                state.selectedDate = state.monthYear === "2026-12" ? "2026-12-19" : "2027-01-02";
+                state.selectedDate = state.monthYear === "2026-12"
+                    ? "2026-12-19"
+                    : state.monthYear === "2027-01"
+                        ? "2027-01-09"
+                        : "2027-02-01";
                 render();
             });
         });

@@ -1,17 +1,17 @@
 // js-public/libur-sop.js
 // SOP & Tata Tertib Lengkap Khusus Kegiatan Outing Class Syar'i + Visual Plan B
 // Format: Ringkasan Visual Bergambar (Ilustrasi SVG) + Teks Lengkap Tetap Tersedia
-// Untuk: Anak-Anak Asuh Peserta Outing, Pasangan Pengasuh, dan Musyrifah
+// Untuk: Anak-Anak Asuh Peserta Outing, Pengasuh Shift (Loop 10 Hari), dan Musyrifah
 // Digunakan bersama oleh libur-asrama.html dan portal/#kegiatan.
 
 export const SOP_DOC_META = {
     nomor: "SOP-OUTING/RAY-PUTRI/01/XII/2026",
     judul: "SOP & Tata Tertib Lengkap Kegiatan Outing Class",
     unit: "Rumah Anak Yatim Putri Abu Darda",
-    periode: "19 Desember 2026 – 9 Januari 2027 (9 Sesi Mingguan + Rihlah Besar)",
+    periode: "19 Desember 2026 – 10 Januari 2027 (9 Sesi Mingguan + Rihlah Besar 10 Jan)",
     manhaj: "Manhaj Salaf · Ahlus Sunnah wal Jama'ah",
-    tujuan: "Menjadi pedoman operasional baku terkait adab syar'i, keselamatan perjalanan, pembagian peran, dan alur kerja lapangan bagi anak-anak asuh, pengasuh, serta musyrifah yang mengikuti dan mendukung kegiatan Outing Class.",
-    ruangLingkup: "Berlaku wajib bagi seluruh anak asuh putri peserta Outing Class (7–8 anak stay per gelombang & 11 anak pada Rihlah Besar), pasangan pengasuh (Ibu Yeni Ramadhani & Bapak Sulistiawan), serta musyrifah (pendamping outing maupun musyrifah jaga asrama)."
+    tujuan: "Menjadi pedoman operasional baku terkait adab syar'i, keselamatan perjalanan, pembagian peran, dan alur kerja lapangan bagi anak-anak asuh, pengasuh shift (Bpk. Sulistiawan, Bpk. Guntur, Ustadz Zaidun), serta musyrifah yang mengikuti dan mendukung kegiatan Outing Class.",
+    ruangLingkup: "Berlaku wajib bagi seluruh anak asuh putri peserta Outing Class (7–8 anak stay per gelombang & 11 anak pada Rihlah Besar 10 Jan), pengasuh yang bertugas sesuai rotasi 10 hari (Bpk. Sulistiawan, Bpk. Guntur, Ustadz Zaidun), serta musyrifah (pendamping outing maupun musyrifah jaga asrama)."
 };
 
 const ILLUSTRATIONS = {
@@ -134,20 +134,20 @@ export const SOP_QUICK_SUMMARY = [
     },
     {
         icon: "pengasuh",
-        badge: "Untuk Pengasuh",
-        title: "Cek Cuaca, Armada & Privasi Syar'i",
+        badge: "Untuk Pengasuh Shift",
+        title: "Cek Cuaca, Armada & Koordinasi Aman",
         bullets: [
+            "Berlaku untuk pengasuh bertugas (Bpk. Sulistiawan, Bpk. Guntur, Ustadz Zaidun — loop 10 hari).",
             "Konfirmasi lokasi H-2, inspeksi Betor/motor H-1, cek cuaca H-1 (20.00) & Hari-H (06.00).",
-            "Ibu Yeni cek 100% privasi kolam khusus muslimah; batal segera bila ada non-mahram.",
             "Berwenang penuh menunda, mengaktifkan Plan B, atau evakuasi bila tidak aman."
         ]
     },
     {
         icon: "musyrifah",
         badge: "Untuk Musyrifah",
-        title: "Headcount 4 Titik, P3K & Asrama Anti-Kosong",
+        title: "Headcount 4 Titik, Privasi Akhwat & P3K",
         bullets: [
-            "Hitung anak 4 kali wajib (berangkat, tiba, pindah area, sebelum pulang) & jaga barisan belakang.",
+            "Hitung anak 4 kali wajib, jaga barisan belakang & verifikasi 100% privasi Kolam Renang/Akhwat.",
             "Bawa tas P3K/kontak darurat, kawal anak ke toilet/wudhu berkelompok, pandu resensi & belanja.",
             "Musyrifah jaga asrama wajib siaga penuh di asrama agar asrama tidak pernah kosong."
         ]
@@ -176,7 +176,7 @@ export const SOP_CHAPTERS = [
                 points: [
                     "Seluruh anak peserta outing wajib sudah mandi, melaksanakan ibadah pagi tepat waktu, dan berkumpul di titik kumpul asrama minimal 15 menit sebelum jadwal berangkat.",
                     "Anak wajib mengenakan pakaian muslimah syar'i yang longgar, menutup aurat sempurna, rapi, dan menggunakan alas kaki yang nyaman serta aman untuk berjalan.",
-                    "Untuk agenda Olahraga Sunnah (Kolam Renang Khusus Muslimah), anak wajib membawa baju renang muslimah longgar, handuk, baju ganti lengkap, kantong baju basah, serta pelampung lengan khusus bagi anak SD.",
+                    "Untuk agenda Olahraga Sunnah (Kolam Renang, Kisaran — khusus akhwat), anak wajib membawa baju renang muslimah longgar, handuk, baju ganti lengkap, kantong baju basah, serta pelampung lengan khusus bagi anak SD.",
                     "Setiap anak wajib membawa botol minum (tumbler) pribadi, mukena/perlengkapan shalat bila dijadwalkan, dan buku catatan/alat tulis pada agenda literasi.",
                     "Anak dilarang membawa handphone (HP), perhiasan mencolok, uang tunai pribadi di luar ketentuan Belanja Cerdas, atau barang tidak relevan selama kegiatan outing."
                 ]
@@ -189,7 +189,7 @@ export const SOP_CHAPTERS = [
                 keywords: "anak perjalanan armada betor becak motor helm sni gamis khimar rantai roda bonceng doa safar",
                 points: [
                     "Sebelum kendaraan bergerak, seluruh anak wajib merapikan dan mengikat/menyelipkan ujung gamis serta khimar agar tidak menjuntai atau tersangkut rantai maupun jari-jari roda.",
-                    "Anak jenjang SD (Nanay & Suci) wajib duduk di dalam bak Becak Motor (Betor) bersama Ibu Pengasuh, Musyrifah, atau kakak SMA pendamping.",
+                    "Anak jenjang SD (Nanay & Suci) wajib duduk di dalam bak Becak Motor (Betor) bersama Musyrifah atau kakak SMA pendamping.",
                     "Anak yang berboncengan sepeda motor wajib memakai helm SNI terkunci rapat, duduk tenang menghadap depan/samping aman sesuai arahan, dan dilarang keras bonceng tiga.",
                     "Selama di dalam Betor, anak dilarang berdiri, duduk di tepi dinding bak, menjulurkan tangan/kepala keluar, atau bercanda berlebihan yang mengganggu keseimbangan kendaraan.",
                     "Seluruh peserta membaca doa keluar rumah dan doa naik kendaraan bersama sebelum keberangkatan."
@@ -204,7 +204,7 @@ export const SOP_CHAPTERS = [
                 points: [
                     "Setibanya di lokasi, anak wajib tetap berada dalam barisan dan kelompok pendamping; dilarang keras memisahkan diri, berpindah area, atau menuju toilet sendirian tanpa izin dan pendampingan Pengasuh/Musyrifah.",
                     "Anak wajib menjaga adab islami di ruang publik: menundukkan pandangan, merendahkan suara, tidak tertawa terbahak-bahak, menjauhi ikhtilat (campur baur lawan jenis), serta menjauhi area bermusik keras.",
-                    "Anak wajib mengikuti dan menyelesaikan target kegiatan tiap sesi: Dzikir Pagi, Shalat Dhuha & Halaqah Muroja'ah di Masjid Agung; membaca 1 buku bermanfaat (45 menit) dan menulis 5 poin resensi di Perpustakaan/Museum Asahan; olahraga sunnah tertib di Kolam Khusus Muslimah; serta praktik Belanja Cerdas & Lomba Masak pada Rihlah Besar.",
+                    "Anak wajib mengikuti dan menyelesaikan target kegiatan tiap sesi: Dzikir Pagi, Shalat Dhuha & Halaqah Muroja'ah di Masjid Agung; membaca 1 buku bermanfaat (45 menit) dan menulis 5 poin resensi di Perpustakaan Kisaran; olahraga sunnah tertib di Kolam Renang/Akhwat; serta praktik Belanja Cerdas & Lomba Masak pada Rihlah Besar (Minggu, 10 Jan).",
                     "Anak wajib menjaga kebersihan lokasi (membuang sampah pada kantong sampah rombongan), menjaga fasilitas umum, serta merawat barang inventaris panti."
                 ]
             },
@@ -226,49 +226,49 @@ export const SOP_CHAPTERS = [
         id: "bab-2",
         bab: "BAB II",
         illustration: "pengasuh",
-        title: "SOP & Tanggung Jawab Pengasuh dalam Outing Class",
-        subtitle: "Pembagian peran jelas antara Pengasuh Putri (akhwat & lapangan) dan Pengasuh Putra (keamanan, armada & cuaca).",
+        title: "SOP & Tanggung Jawab Pengasuh Shift dalam Outing Class",
+        subtitle: "Berlaku untuk pengasuh yang sedang bertugas sesuai rotasi 10 hari (Bpk. Sulistiawan, Bpk. Guntur, Ustadz Zaidun).",
         quickPoints: [
-            "Ibu Yeni: briefing, cek hijab, pendampingan akhwat/SD & verifikasi 100% privasi kolam",
-            "Bapak Sulistiawan: konfirmasi H-2, inspeksi armada H-1, cek cuaca 2×, rute & RAB",
-            "Berwenang penuh menunda, mengaktifkan Plan B, atau memulangkan rombongan bila tidak aman"
+            "Konfirmasi lokasi H-2, inspeksi armada H-1, cek cuaca 2× (20.00 & 06.00), rute & kas RAB",
+            "Koordinasi langsung dengan Musyrifah untuk pendampingan akhwat, kesehatan & privasi kolam",
+            "Berwenang penuh menunda, mengaktifkan Plan B, atau evakuasi bila kondisi tidak aman"
         ],
         pasal: [
             {
                 num: "Pasal 5",
                 code: "05",
-                title: "SOP Pengasuh Putri (Ibu Yeni Ramadhani — PIC Akhwat & Lapangan)",
-                summary: "Pimpin briefing/cek fisik & hijab, dampingi santri (prioritas SD), pastikan kolam 100% tertutup bebas non-mahram sebelum anak turun, dan pandu ibadah/edukasi di lokasi.",
-                keywords: "pengasuh putri ibu yeni akhwat lapangan kolam muslimah privasi briefing hijab p3k",
+                title: "SOP Persiapan, Keamanan Armada & Cuaca (Pengasuh Shift Bertugas)",
+                summary: "Konfirmasi lokasi H-2, cek Betor/motor & BBM H-1, lakukan Cek Cuaca 2 Tahap (20.00 & 06.00), amankan rute/parkir Kisaran, dan kelola kas RAB.",
+                keywords: "pengasuh shift sulistiawan guntur zaidun keamanan armada betor motor bbm cuaca rab parkir rute",
                 points: [
-                    "Memimpin briefing singkat, pengecekan kesehatan fisik anak, kerapian hijab/gamis, serta doa keberangkatan sebelum rombongan meninggalkan asrama.",
-                    "Mendampingi langsung seluruh santri putri selama perjalanan dan di setiap titik lokasi outing, dengan perhatian khusus pada anak jenjang SD.",
-                    "Pada agenda Kolam Renang Khusus Muslimah, wajib memeriksa dan memastikan area kolam 100% tertutup dan bebas dari laki-laki non-mahram sebelum anak diizinkan turun; bila tidak memenuhi syarat syar'i, wajib segera membatalkan sesi renang.",
-                    "Memimpin kegiatan Dzikir Pagi, Halaqah Muroja'ah, pengarahan edukatif di Perpus/Museum, serta mengawasi jalannya Belanja Cerdas dan Lomba Masak pada Rihlah Besar."
+                    "Melakukan konfirmasi H-2 operasional lokasi tujuan (jam buka Perpustakaan Kisaran serta jaminan slot tertutup khusus wanita di Kolam Renang, Kisaran, terutama pada 24 Des, 31 Des, dan 5 Jan).",
+                    "Melakukan inspeksi kelayakan armada milik panti (Betor & sepeda motor) pada H-1 sore: mengisi BBM penuh, memeriksa tekanan ban, rem, lampu, rantai, ketersediaan helm SNI, terpal penutup hujan Betor, dan mantel plastik.",
+                    "Melaksanakan Cek Cuaca 2 Tahap (H-1 pukul 20.00 WIB dan Hari-H pukul 06.00 WIB untuk jendela Kisaran 09.00–13.00 WIB) lalu memutuskan status BERANGKAT atau PLAN B bersama Musyrifah.",
+                    "Mengatur keamanan rute perjalanan Kisaran (menghindari titik musik CFD dan titik macet), pengamanan area parkir, pengelolaan uang kas operasional sesuai RAB, serta memimpin evakuasi darurat bila terjadi kendala."
                 ]
             },
             {
                 num: "Pasal 6",
                 code: "06",
-                title: "SOP Pengasuh Putra (Bapak Sulistiawan — PIC Keamanan, Armada & Logistik)",
-                summary: "Konfirmasi lokasi H-2, cek Betor/motor & BBM H-1, lakukan Cek Cuaca 2 Tahap (20.00 & 06.00), amankan rute/parkir Kisaran, kelola kas RAB, dan pimpin evakuasi darurat.",
-                keywords: "pengasuh putra bapak sulistiawan keamanan armada betor motor bbm cuaca rab parkir rute",
+                title: "Koordinasi Pengasuh Shift dengan Musyrifah & Briefing Keberangkatan",
+                summary: "Pimpin briefing & doa keberangkatan, pastikan serah-terima asrama ke Musyrifah Jaga, dan pastikan Musyrifah memeriksa kesehatan anak, kerapian hijab, serta privasi 100% kolam akhwat.",
+                keywords: "pengasuh koordinasi musyrifah briefing kesehatan hijab kolam akhwat privasi",
                 points: [
-                    "Melakukan konfirmasi H-2 operasional lokasi tujuan (jam buka Perpustakaan Daerah & Museum Asahan serta jaminan slot tertutup khusus wanita pada Kolam Muslimah, terutama 24 Des, 31 Des, dan 5 Jan).",
-                    "Melakukan inspeksi kelayakan armada milik panti (Betor & sepeda motor) pada H-1 sore: mengisi BBM penuh, memeriksa tekanan ban, rem, lampu, rantai, ketersediaan helm SNI, terpal penutup hujan Betor, dan mantel plastik.",
-                    "Melaksanakan Cek Cuaca 2 Tahap (H-1 pukul 20.00 WIB dan Hari-H pukul 06.00 WIB untuk jendela Kisaran 09.00–13.00 WIB) lalu memutuskan status BERANGKAT atau PLAN B bersama Pengasuh Putri.",
-                    "Mengatur keamanan rute perjalanan Kisaran (menghindari titik musik CFD dan titik macet), pengamanan area parkir, pengelolaan uang kas operasional sesuai RAB, serta memimpin evakuasi darurat bila terjadi kendala."
+                    "Memimpin briefing singkat keselamatan dan doa keluar rumah/naik kendaraan sebelum rombongan meninggalkan asrama.",
+                    "Berkoordinasi dengan Musyrifah pendamping untuk pengecekan kesehatan fisik anak, kerapian hijab/gamis sebelum naik armada, serta penempatan anak SD di bak Betor.",
+                    "Pada agenda Kolam Renang, Kisaran, memastikan Musyrifah telah memverifikasi area kolam 100% tertutup dan bebas dari laki-laki non-mahram sebelum anak diizinkan turun; bila tidak memenuhi syarat syar'i, wajib segera membatalkan sesi renang.",
+                    "Melakukan koordinasi lintas shift pada pergantian 10 harian (Bpk. Sulistiawan → Bpk. Guntur → Ustadz Zaidun) terkait konfirmasi H-2 outing berikutnya dan sisa kas RAB."
                 ]
             },
             {
                 num: "Pasal 7",
                 code: "07",
-                title: "Wewenang Keputusan Lapangan & Evaluasi Pasca-Outing",
-                summary: "Pengasuh berwenang penuh menunda/membatalkan outing atau mengaktifkan Plan B demi keselamatan & syar'i, lalu mengevaluasi adab dan kas RAB setibanya di asrama.",
-                keywords: "pengasuh keputusan pembatalan tunda evaluasi rab laporan",
+                title: "Wewenang Keputusan Lapangan, Laporan Harian & Evaluasi",
+                summary: "Pengasuh berwenang penuh menunda/mengaktifkan Plan B demi keselamatan & syar'i, lalu mencatat hasil outing serta kas RAB di Tabel Laporan Harian Pengasuh.",
+                keywords: "pengasuh keputusan pembatalan tunda evaluasi rab laporan harian kepala ray",
                 points: [
-                    "Pasangan Pengasuh memiliki wewenang penuh untuk menunda keberangkatan, mengubah urutan kegiatan, mengaktifkan Plan B, atau memulangkan rombongan lebih awal apabila cuaca, lalu lintas, kesehatan anak, atau kondisi syar'i lokasi tidak aman.",
-                    "Setelah tiba kembali di asrama, Pengasuh melakukan evaluasi singkat bersama Musyrifah terkait kondisi anak, catatan adab, serta pencatatan realisasi biaya RAB."
+                    "Pengasuh yang bertugas memiliki wewenang penuh untuk menunda keberangkatan, mengubah urutan kegiatan, mengaktifkan Plan B, atau memulangkan rombongan lebih awal apabila cuaca, lalu lintas, kesehatan anak, atau kondisi syar'i lokasi tidak aman.",
+                    "Setelah tiba kembali di asrama, Pengasuh melakukan evaluasi singkat bersama Musyrifah, mencatat pelaksanaan kegiatan & kendala di Tabel Laporan Harian Pengasuh, serta melaporkan ke Kepala RAY bila ada kendala penting."
                 ]
             }
         ]
@@ -303,13 +303,13 @@ export const SOP_CHAPTERS = [
                 num: "Pasal 9",
                 code: "09",
                 title: "Tugas Spesifik Musyrifah per Jenis Lokasi Outing",
-                summary: "Pandu jalan sehat & sarapan (Minggu), bimbing 5 poin resensi (Perpus/Museum), awasi tepi kolam & ganti baju (Renang), serta kawal tim Belanja Cerdas & dapur (Rihlah Besar).",
-                keywords: "musyrifah masjid taman perpus museum resensi kolam renang belanja cerdas masak",
+                summary: "Pandu jalan sehat & sarapan (Minggu), bimbing 5 poin resensi (Perpustakaan), verifikasi privasi & awasi tepi kolam (Renang), serta kawal tim Belanja Cerdas & dapur (Rihlah Besar).",
+                keywords: "musyrifah masjid taman perpustakaan resensi kolam renang belanja cerdas masak",
                 points: [
                     "Outing Minggu (Taman Hutan Kota & Masjid Agung): memandu kecepatan jalan sehat agar anak SD tidak tertinggal, mengoordinasikan pembagian sarapan bekal dapur, dan mendampingi setoran/muroja'ah per kelompok kecil.",
-                    "Outing Literasi (Perpus Daerah & Museum Asahan): memastikan anak tenang di ruang baca, membantu pemilihan buku yang bermanfaat, mendampingi penulisan 5 poin resensi, serta memandu giliran presentasi lisan.",
-                    "Outing Renang (Kolam Khusus Muslimah): membantu pengawasan aktif bersama Ibu Pengasuh dari tepi kolam (khususnya anak SD), mengawal proses bilas/ganti pakaian agar tertib dan tepat waktu sebelum Dzuhur.",
-                    "Rihlah Besar (Belanja Cerdas & Lomba Masak): mendampingi tim campuran SD–SMA di pasar/swalayan agar sesuai anggaran Rp25.000/anak dan durasi maksimal 60 menit, lalu membantu pengawasan keselamatan dapur saat lomba masak."
+                    "Outing Literasi (Perpustakaan Kisaran): memastikan anak tenang di ruang baca, membantu pemilihan buku yang bermanfaat, mendampingi penulisan 5 poin resensi, serta memandu giliran presentasi lisan.",
+                    "Outing Renang (Kolam Renang, Kisaran — Khusus Akhwat): memverifikasi area kolam 100% tertutup bebas laki-laki non-mahram sebelum anak turun, mengawasi aktif dari tepi kolam (khususnya anak SD), serta mengawal proses bilas/ganti pakaian agar tertib sebelum Dzuhur.",
+                    "Rihlah Besar (Minggu, 10 Jan — Belanja Cerdas & Lomba Masak): mendampingi tim campuran SD–SMA di pasar/swalayan agar sesuai anggaran Rp25.000/anak dan durasi maksimal 60 menit, lalu membantu pengawasan keselamatan dapur saat lomba masak."
                 ]
             },
             {
@@ -415,8 +415,8 @@ export const PLAN_B_SCENARIOS = [
         detail: [
             "Outing Minggu → dialihkan menjadi Pagi Qur'ani, Halaqah Muroja'ah & Kuis Sirah di aula/ruang belajar asrama.",
             "Outing Renang → tunda/geser ke hari cerah pada gelombang yang sama atau ganti menjadi Kelas Tata Boga / Keterampilan Putri di asrama.",
-            "Outing Literasi (Perpus/Museum) → ganti menjadi Mini Perpustakaan Asrama, membaca buku bergantian, merangkum 5 poin & kisah Shahabiyah.",
-            "Rihlah Besar (9 Jan) → Pengasuh membeli bahan pokok saat hujan reda, lalu Lomba Masak Besar & Walimah Syukur tetap berjalan meriah di asrama."
+            "Outing Literasi (Perpustakaan Kisaran) → ganti menjadi Mini Perpustakaan Asrama, membaca buku bergantian, merangkum 5 poin & kisah Shahabiyah.",
+            "Rihlah Besar (Minggu, 10 Jan) → Pengasuh membeli bahan pokok saat hujan reda, lalu Lomba Masak Besar & Walimah Syukur tetap berjalan meriah di asrama."
         ]
     },
     {
@@ -429,7 +429,7 @@ export const PLAN_B_SCENARIOS = [
         chips: ["Konfirmasi H-2", "Batal Jika Non-Mahram", "Ganti Keterampilan Putri"],
         detail: [
             "Jika Kolam Renang tidak memberlakukan slot 100% khusus wanita pada hari libur/cuti bersama → WAJIB batalkan sesi renang tanpa kompromi, ganti dengan olahraga tertutup di halaman asrama (tanpa musik) + kelas keterampilan putri.",
-            "Jika Perpustakaan Daerah / Museum Asahan tutup mendadak → alihkan ke kunjungan vokasi muslimah terkonfirmasi atau praktik belanja hemat & memasak sederhana di asrama."
+            "Jika Perpustakaan Kisaran tutup mendadak → alihkan ke kunjungan vokasi muslimah terkonfirmasi atau praktik belanja hemat & memasak sederhana di asrama."
         ]
     },
     {
@@ -443,7 +443,7 @@ export const PLAN_B_SCENARIOS = [
         detail: [
             "Outing Minggu → hindari titik panggung/musik CFD Alun-Alun; langsung fokus berkegiatan di area tenang dan ruang akhwat Masjid Agung H. Achmad Bakrie.",
             "Kolam Renang → apabila kondisi lapangan tidak steril dari laki-laki non-mahram, langsung batalkan kegiatan dan kembali ke asrama.",
-            "Pasar / Swalayan (9 Jan) → berangkat pagi tiba pukul 08.30 WIB sebelum padat, batasi durasi belanja maksimal 60 menit dalam pengawasan penuh Pengasuh & Musyrifah."
+            "Pasar / Swalayan (Minggu, 10 Jan) → berangkat pagi tiba pukul 08.30 WIB sebelum padat, batasi durasi belanja maksimal 60 menit dalam pengawasan penuh Pengasuh & Musyrifah."
         ]
     },
     {
@@ -478,41 +478,30 @@ export const PLAN_B_SCENARIOS = [
 
 export const OUTING_SOP_DEFINITION = {
     nomor: "SOP-OUTING/RAY-PUTRI/01/XII/2026",
-    ringkas: "Outing Class Syar'i adalah kegiatan edukasi, olahraga sunnah, dan tadabbur di luar asrama bagi anak asuh putri yang sedang giliran stay (3× per gelombang = 9 sesi mingguan) serta seluruh 11 anak pada Rihlah Besar (9 Januari 2027), dilaksanakan oleh Anak-Anak Asuh, Pasangan Pengasuh, dan Musyrifah sesuai Manhaj Salaf dengan armada milik panti (Betor & sepeda motor), bekal dapur asrama (Rp0), dan prinsip asrama tidak pernah kosong.",
-    shortRingkas: "9 sesi outing mingguan + 1 Rihlah Besar (9 Jan) bermanhaj Salaf — pakai Betor & motor panti, bekal dapur Rp0, dan asrama tidak pernah kosong."
+    ringkas: "Outing Class Syar'i adalah kegiatan edukasi, olahraga sunnah, dan tadabbur di luar asrama bagi anak asuh putri yang sedang giliran stay (3× per gelombang = 9 sesi mingguan) serta seluruh 11 anak pada Rihlah Besar (Minggu, 10 Januari 2027), dilaksanakan oleh Anak-Anak Asuh, Pengasuh Shift (Bpk. Sulistiawan / Bpk. Guntur / Ustadz Zaidun — rotasi 10 hari), dan Musyrifah sesuai Manhaj Salaf dengan armada milik panti (Betor & sepeda motor), bekal dapur asrama (Rp0), dan prinsip asrama tidak pernah kosong.",
+    shortRingkas: "9 sesi outing mingguan + 1 Rihlah Besar (Minggu, 10 Jan) bermanhaj Salaf — dipandu Pengasuh Shift (loop 10 hari) & Musyrifah, pakai Betor/motor panti, bekal dapur Rp0, dan asrama tidak pernah kosong."
 };
 
 export const OUTING_SOP_PIC = [
     {
-        role: "Ibu Yeni Ramadhani",
-        jabatan: "Pengasuh Putri · PIC Akhwat & Lapangan",
-        shortTugas: "Briefing, cek hijab & anak SD, verifikasi 100% privasi kolam muslimah, serta pandu ibadah & edukasi.",
+        role: "Pengasuh Shift Bertugas",
+        jabatan: "Bpk. Sulistiawan (S1) · Bpk. Guntur (S2) · Ustadz Zaidun (S3) — Loop 10 Hari",
+        shortTugas: "Cek cuaca 2×, inspeksi Betor/motor & BBM, konfirmasi lokasi H-2, rute/parkir Kisaran, kas RAB, evakuasi & laporan harian.",
         tanggungJawab: [
-            "Memimpin briefing, pengecekan kesehatan & kerapian hijab/gamis, serta doa keberangkatan.",
-            "Mendampingi seluruh santri putri selama perjalanan dan di lokasi (prioritas pendampingan anak SD di bak Betor).",
-            "Memverifikasi 100% privasi ruang/kolam khusus muslimah bebas non-mahram sebelum anak turun; berwenang membatalkan sesi bila tidak syar'i.",
-            "Memimpin dzikir pagi, halaqah muroja'ah, dan penilaian target edukatif tiap sesi."
-        ]
-    },
-    {
-        role: "Bapak Sulistiawan",
-        jabatan: "Pengasuh Putra · PIC Keamanan, Armada & Logistik",
-        shortTugas: "Cek cuaca 2×, inspeksi Betor/motor & BBM, konfirmasi lokasi H-2, rute/parkir Kisaran, RAB & evakuasi.",
-        tanggungJawab: [
-            "Melakukan Cek Cuaca 2 Tahap (H-1 20.00 WIB & Hari-H 06.00 WIB) dan menetapkan keputusan berangkat atau Plan B bersama Ibu Pengasuh.",
+            "Melakukan Cek Cuaca 2 Tahap (H-1 20.00 WIB & Hari-H 06.00 WIB) dan menetapkan keputusan berangkat atau Plan B bersama Musyrifah.",
             "Memeriksa kelayakan armada panti (Betor & motor: BBM, ban, rem, lampu, rantai, helm SNI, terpal hujan).",
-            "Mengurus konfirmasi H-2 lokasi tujuan, pengamanan rute/parkir Kisaran, pengelolaan uang operasional RAB, dan komando evakuasi darurat."
+            "Mengurus konfirmasi H-2 lokasi tujuan (Perpustakaan Kisaran & Kolam Renang/Akhwat), pengamanan rute/parkir Kisaran, kas RAB, komando evakuasi, serta mengisi Tabel Laporan Harian."
         ]
     },
     {
         role: "Musyrifah Pendamping Outing",
-        jabatan: "PIC Absensi, Barisan, P3K & Teknis",
-        shortTugas: "Headcount 4 titik wajib, kawal barisan belakang & toilet berkelompok, bawa tas P3K, bantu literasi/belanja.",
+        jabatan: "PIC Akhwat, Privasi Kolam, Absensi, Barisan & P3K",
+        shortTugas: "Cek hijab & anak SD, verifikasi 100% privasi kolam akhwat, headcount 4 titik wajib, kawal toilet berkelompok & tas P3K.",
         tanggungJawab: [
+            "Memeriksa kesehatan anak & kerapian gamis/khimar sebelum naik armada serta mendampingi langsung anak SD di bak Betor.",
+            "Memverifikasi 100% privasi ruang/Kolam Renang khusus akhwat bebas laki-laki non-mahram sebelum anak turun; segera lapor Pengasuh untuk batal bila tidak syar'i.",
             "Melakukan absensi & hitung ulang (headcount) di 4 titik wajib: berangkat, tiba di lokasi, pindah area, dan sebelum pulang.",
-            "Mengawal barisan belakang/sayap (sweeper) dan mendampingi anak ke toilet, tempat wudhu, atau ruang ganti secara berkelompok.",
-            "Membawa & mengelola kotak P3K, kontak darurat, tisu/kantong sampah, serta membantu pembinaan literasi, renang, dan belanja cerdas.",
-            "Membantu dokumentasi arsip internal panti secara syar'i dan terbatas."
+            "Mengawal barisan belakang (sweeper), mendampingi ke toilet/wudhu berkelompok, membawa tas P3K/kantong sampah, serta memandu muroja'ah, resensi 5 poin, dan belanja cerdas."
         ]
     },
     {
@@ -527,7 +516,7 @@ export const OUTING_SOP_PIC = [
     },
     {
         role: "Anak-Anak Asuh Peserta Outing",
-        jabatan: "7–8 Anak Stay / 11 Anak Rihlah Besar",
+        jabatan: "7–8 Anak Stay / 11 Anak Rihlah Besar (Kakak SMA Membantu Adik SD/SMP)",
         shortTugas: "Hijab syar'i aman dari roda, SD di Betor, helm SNI di motor, tetap di barisan, tanpa HP, tuntaskan target sesi.",
         tanggungJawab: [
             "Mematuhi busana syar'i, mengikat ujung gamis/khimar di kendaraan, memakai helm SNI di motor, dan duduk tertib di bak Betor (wajib bagi anak SD).",
@@ -544,7 +533,7 @@ export const OUTING_SOP_STEPS = [
         judul: "Persiapan, Lokasi & Cek Cuaca 1",
         ringkas: "Konfirmasi lokasi H-2 → cek Betor/motor, BBM, helm, terpal & P3K H-1 sore → Cek Cuaca 20.00 & pastikan Musyrifah Jaga Asrama siap.",
         steps: [
-            "H-2 (Pengasuh): Konfirmasi jam operasional Perpus/Museum Asahan atau jaminan slot tertutup khusus wanita di Kolam Muslimah (terutama 24 Des, 31 Des, dan 5 Jan).",
+            "H-2 (Pengasuh Shift): Konfirmasi jam operasional Perpustakaan Kisaran atau jaminan slot tertutup khusus wanita di Kolam Renang, Kisaran (terutama 24 Des, 31 Des, dan 5 Jan).",
             "H-1 Sore (Pengasuh & Musyrifah): Cek armada Betor & motor (BBM penuh, ban, rem, lampu, rantai), siapkan helm SNI, terpal Betor, jas hujan, kotak P3K, kantong sampah, daftar absensi, dan uang operasional sesuai RAB.",
             "H-1 Malam 20.00 WIB (Pengasuh, Musyrifah & Anak): Lakukan Cek Cuaca Tahap 1, pastikan Musyrifah Jaga Asrama siap bertugas besok, koordinasikan piket bekal dapur asrama (Rp0), dan ingatkan anak menyiapkan pakaian syar'i, tumbler, serta perlengkapan khusus."
         ]
@@ -555,9 +544,9 @@ export const OUTING_SOP_STEPS = [
         judul: "Cek Cuaca 2, Briefing & Serah-Terima",
         ringkas: "Cek Cuaca 06.00 (Berangkat/Plan B) → absensi & muat bekal → ikat gamis/khimar, SD di Betor, helm SNI → serah-terima asrama & doa safar.",
         steps: [
-            "Pukul 06.00 WIB (Pengasuh): Lakukan Cek Cuaca Tahap 2 (prakiraan Kisaran 09.00–13.00 WIB) untuk keputusan final BERANGKAT atau AKTIFKAN PLAN B.",
-            "Persiapan & Absensi (Musyrifah & Ibu Pengasuh): Panggil absensi, cek kesehatan anak (anak kurang fit istirahat di asrama bersama Musyrifah Jaga), muat bekal dapur & galon/tumbler air minum ke Betor.",
-            "Cek Keselamatan (Pengasuh, Musyrifah & Anak): Pastikan ujung gamis & khimar anak terikat rapi aman dari rantai/roda; dudukkan anak SD di bak Betor bersama Ibu Pengasuh/Musyrifah/kakak SMA; pembonceng motor wajib helm SNI dan dilarang bonceng tiga.",
+            "Pukul 06.00 WIB (Pengasuh Shift): Lakukan Cek Cuaca Tahap 2 (prakiraan Kisaran 09.00–13.00 WIB) untuk keputusan final BERANGKAT atau AKTIFKAN PLAN B.",
+            "Persiapan & Absensi (Musyrifah & Pengasuh): Panggil absensi, cek kesehatan anak (anak kurang fit istirahat di asrama bersama Musyrifah Jaga), muat bekal dapur & galon/tumbler air minum ke Betor.",
+            "Cek Keselamatan (Pengasuh, Musyrifah & Anak): Pastikan ujung gamis & khimar anak terikat rapi aman dari rantai/roda; dudukkan anak SD di bak Betor bersama Musyrifah/kakak SMA; pembonceng motor wajib helm SNI dan dilarang bonceng tiga.",
             "Serah-Terima & Berangkat: Serahkan daftar peserta, rute, dan estimasi jam pulang ke Musyrifah Jaga Asrama, baca doa keluar rumah & doa naik kendaraan, lalu berangkat beriringan."
         ]
     },
@@ -565,24 +554,24 @@ export const OUTING_SOP_STEPS = [
         tahap: "Tahap 3",
         waktu: "Saat di Lokasi",
         judul: "Pelaksanaan Agenda Syar'i",
-        ringkas: "Headcount tiba → jalankan target (Masjid Agung / Perpus 5 resensi / Kolam 100% muslimah / Belanja Cerdas 60 mnt) dalam kawalan Pengasuh & Musyrifah.",
+        ringkas: "Headcount tiba → jalankan target (Masjid Agung / Perpustakaan 5 resensi / Kolam 100% akhwat / Belanja Cerdas 60 mnt) dalam kawalan Pengasuh & Musyrifah.",
         steps: [
             "Tiba di Lokasi: Musyrifah langsung melakukan headcount kedatangan dan menyusun barisan kelompok sebelum masuk area kegiatan.",
             "Outing Minggu (06.30–10.00): Parkir dekat Masjid Agung/Taman Hutan Kota (jauhi musik CFD), jalan sehat terkawal Musyrifah, sarapan bekal dapur, lalu Dzikir Pagi, Dhuha & Halaqah Muroja'ah di ruang akhwat Masjid Agung.",
-            "Outing Literasi (09.00–12.00 — Selasa Gel. 1 & 2, Kamis Gel. 3): Registrasi di Perpus Daerah & Museum Asahan; anak membaca 1 buku bermanfaat 45 menit, menulis 5 poin resensi dengan bimbingan Musyrifah, tur museum, dan presentasi singkat.",
-            "Outing Renang (08.30–11.30 — Kamis Gel. 1 & 2, Selasa Gel. 3): Ibu Pengasuh memastikan area 100% tertutup khusus wanita sebelum anak turun; anak memakai baju renang muslimah & pelampung SD; Ibu Pengasuh dan Musyrifah mengawasi aktif dari tepi kolam serta mengawal bilas/ganti pakaian.",
-            "Rihlah Besar Paket B (Sabtu, 9 Jan · 08.00–14.00): Tiba di pasar/swalayan pukul 08.30 (maks. 60 menit), 3 tim campur SD–SMA didampingi Pengasuh & Musyrifah praktik Belanja Cerdas (Rp25.000/anak), verifikasi belanja, lalu kembali ke asrama untuk Lomba Masak Besar & Walimah Syukur."
+            "Outing Literasi (09.00–12.00 — Selasa Gel. 1 & 2, Kamis Gel. 3): Registrasi di Perpustakaan Kisaran; anak membaca 1 buku bermanfaat 45 menit, menulis 5 poin resensi dengan bimbingan Musyrifah, dan presentasi singkat.",
+            "Outing Renang (08.30–11.30 — Kamis Gel. 1 & 2, Selasa Gel. 3): Musyrifah memastikan area Kolam Renang 100% tertutup khusus wanita sebelum anak turun; anak memakai baju renang muslimah & pelampung SD; Musyrifah mengawasi aktif dari tepi kolam serta mengawal bilas/ganti pakaian.",
+            "Rihlah Besar Paket B (Minggu, 10 Jan · 08.00–14.00): Tiba di pasar/swalayan pukul 08.30 (maks. 60 menit), 3 tim campur SD–SMA didampingi Pengasuh (Ustadz Zaidun) & Musyrifah praktik Belanja Cerdas (Rp25.000/anak), verifikasi belanja, lalu kembali ke asrama untuk Lomba Masak Besar & Walimah Syukur."
         ]
     },
     {
         tahap: "Tahap 4",
         waktu: "Pulang & Evaluasi",
-        judul: "Headcount Pulang & Catatan RAB",
-        ringkas: "Headcount & kumpulkan sampah → pulang sebelum Dzuhur (menepi jika hujan) → serah-terima asrama, shalat Dzuhur & catat RAB.",
+        judul: "Headcount Pulang & Laporan Harian",
+        ringkas: "Headcount & kumpulkan sampah → pulang sebelum Dzuhur (menepi jika hujan) → serah-terima asrama, shalat Dzuhur & isi Tabel Laporan Harian.",
         steps: [
             "Sebelum Pulang (Musyrifah & Anak): Lakukan headcount lengkap, cek kelengkapan tumbler/bekal/P3K, kumpulkan semua sampah ke kantong rombongan, dan pastikan kerapian gamis/helm sebelum kendaraan jalan.",
-            "Perjalanan Pulang (Pengasuh): Pulang beriringan sebelum Dzuhur (atau pukul 14.00 WIB saat Rihlah Besar). Bila hujan turun di jalan, segera menepi di masjid/teras aman dan pasang terpal Betor.",
-            "Tiba di Asrama (Semua): Serah-terima kembali dengan Musyrifah Jaga Asrama; anak merapikan perlengkapan & bersiap shalat Dzuhur; Pengasuh & Musyrifah mencatat evaluasi adab/keselamatan serta realisasi kas RAB."
+            "Perjalanan Pulang (Pengasuh Shift): Pulang beriringan sebelum Dzuhur (atau pukul 14.00 WIB saat Rihlah Besar). Bila hujan turun di jalan, segera menepi di masjid/teras aman dan pasang terpal Betor.",
+            "Tiba di Asrama (Semua): Serah-terima kembali dengan Musyrifah Jaga Asrama; anak merapikan perlengkapan & bersiap shalat Dzuhur; Pengasuh & Musyrifah mencatat evaluasi adab/keselamatan, kas RAB, dan mengisi Tabel Laporan Harian."
         ]
     },
     {
@@ -877,7 +866,7 @@ export function buildPrintableSopHtml(contacts = {}) {
     const namaYayasan = contacts.nama_yayasan || "Yayasan Markaz Yatim Duafa Qurani";
     const alamat = contacts.alamat || "Kisaran, Kab. Asahan, Sumatera Utara";
     const telepon = contacts.telepon || "";
-    const pengasuh = contacts.nama_pengasuh || "Sulistiawan & Yeni Ramadhani";
+    const pengasuh = contacts.nama_pengasuh || "Bpk. Sulistiawan / Bpk. Guntur / Ust. Zaidun";
     const ketua = contacts.nama_ketua || "(__________________________)";
 
     return `
@@ -949,9 +938,9 @@ export function buildPrintableSopHtml(contacts = {}) {
             </section>
 
             <footer class="sop-print-sign">
-                <div><span>Mengetahui,<br>Ketua Yayasan</span><i></i><b>${esc(ketua)}</b></div>
+                <div><span>Mengetahui,<br>Kepala RAY Putri Abu Darda</span><i></i><b>${esc(ketua)}</b></div>
                 <div><span>Perwakilan<br>Musyrifah</span><i></i><b>(__________________________)</b></div>
-                <div><span>Kisaran, Desember 2026<br>Pasangan Pengasuh Putri</span><i></i><b>${esc(pengasuh)}</b></div>
+                <div><span>Kisaran, Desember 2026<br>Tim Pengasuh Shift (Loop 10 Hari)</span><i></i><b>${esc(pengasuh)}</b></div>
             </footer>
         </div>
     `;

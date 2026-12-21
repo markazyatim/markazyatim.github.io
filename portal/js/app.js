@@ -16,7 +16,7 @@ import { initPresensi } from './modules/presensi.js';
 import { initPengaturan } from './modules/pengaturan.js?v=20261130-2';
 import { initProfilPegawai } from './modules/profil-pegawai.js';
 import { initEmailInternal } from './modules/email.js';
-import { initKegiatan } from './modules/kegiatan.js?v=20261219-7';
+import { initKegiatan } from './modules/kegiatan.js?v=20261220-8';
 import { tampilkanNotifikasi } from './utils/ui.js';
 
 // Variabel penanda agar modul tidak dipanggil/dimuat berkali-kali saat refresh menu

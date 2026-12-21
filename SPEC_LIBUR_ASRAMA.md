@@ -113,8 +113,8 @@ Gunakan koleksi `libur_asrama` (misal dokumen `libur_asrama/2026_2027_putri`):
   - Kamis, 24 Des (08.30–11.30) *[Cuti Bersama]*: Olahraga Sunnah — Berenang di Kolam Khusus Muslimah/Akhwat (tertutup, cek H-2).
 - **Gelombang 2 (8 anak stay):**
   - Minggu, 27 Des (06.30–10.00): Taman Hutan Kota & Masjid Agung H. Achmad Bakrie.
-  - Selasa, 29 Des (08.30–11.30): Kolam Khusus Muslimah/Akhwat.
-  - Kamis, 31 Des (09.00–12.00): Perpustakaan Daerah & Museum Asahan.
+  - Selasa, 29 Des (09.00–12.00) *[Tukar Hari]*: Rihlah Literasi — Perpustakaan Daerah & Museum Asahan (Jl. HOS Cokroaminoto).
+  - Kamis, 31 Des (08.30–11.30): Olahraga Sunnah — Berenang di Kolam Khusus Muslimah/Akhwat (tertutup, cek H-2).
 - **Gelombang 3 (7 anak stay):**
   - Minggu, 3 Jan (06.30–10.00): Taman Hutan Kota & Masjid Agung H. Achmad Bakrie.
   - Selasa, 5 Jan (08.30–11.30) *[Isra Mikraj]*: Kolam Khusus Muslimah (konfirmasi jam khusus wanita di tgl merah; jika ditiadakan, aktifkan Plan B).
@@ -141,3 +141,17 @@ Gunakan koleksi `libur_asrama` (misal dokumen `libur_asrama/2026_2027_putri`):
   - **Subtotal Rihlah Besar: Rp370.000**
 - **TOTAL KESELURUHAN:** **Rp1.270.000** *(atau Rp900.000 jika Rihlah Besar dibatalkan).*
 - Sertakan 10 item **Ceklis Perlengkapan Rihlah** yang bisa dicentang & tersimpan realtime di Firestore.
+
+
+---
+
+## 5. INTEGRASI DASBOR UTAMA (`index.html`) & PORTAL ADMIN (`portal/#kegiatan`)
+
+- **Dasbor Utama (`index.html`):** Tambahkan ringkasan **Libur Asrama Putri** di bagian/bab Kegiatan (`data-nav="3"` / `04 Kegiatan`) lengkap dengan tautan langsung ke `libur-asrama.html` tanpa mengubah alur kamera atau tur 3D.
+- **Portal Admin (`portal/`):** Buat halaman/menu SPA tersendiri bernama **`Kegiatan`** (`#kegiatan`) di sidebar `portal/index.html` dan routing `portal/js/app.js`, dapat diakses semua jabatan pegawai terdaftar (bukan Anak Asuh), memakai modul `portal/js/modules/kegiatan.js` yang terhubung ke Firestore `libur_asrama/2026_2027_putri` & `pengaturan/website`.
+
+- **Tampilan Jadwal ala Notion (Kalender + Timeline + Sinkron Google Calendar):** Modul bersama `js-public/libur-calendar.js` dan `assets/css/libur-calendar.css` terpasang di `libur-asrama.html` (tema *Royal Dark Emerald & Gold*) dan `portal/#kegiatan` (tema terang bersih). Pengunjung publik melihat 9 agenda gelombang/utama; pegawai terverifikasi melihat 18 agenda lengkap termasuk 9 sesi outing. Dilengkapi tombol `+ Google Calendar` per agenda dan unduh file `.ics` (RFC 5545, `Asia/Jakarta`, pengingat H-1) untuk impor seluruh jadwal sekaligus.
+- **Ikon Prakiraan Cuaca Kisaran, Asahan (09.00–13.00 WIB):** Terintegrasi pada setiap tanggal di tampilan Kalender maupun Timeline (`js-public/libur-calendar.js`). Mengambil data per jam `09:00–13:00 WIB` untuk koordinat Kisaran (`2.9845, 99.6158`) dari Open-Meteo Forecast API (prakiraan langsung hingga 16 hari + 31 hari terakhir) dan melengkapi tanggal di luar jendela 16 hari dengan referensi pola historis tanggal yang sama dari Open-Meteo Archive API. Hanya menampilkan ikon cuaca ringkas di setiap tanggal dengan detail suhu & peluang hujan saat diarahkan kursor (*tooltip*).
+- **SOP & Tata Tertib Resmi Outing Class (5 Bab · 14 Pasal — Khusus Anak-Anak, Pengasuh & Musyrifah):** Modul bersama `js-public/libur-sop.js` difokuskan 100% pada SOP kegiatan Outing Class (SOP wali tidak lagi dicantumkan karena sudah disampaikan terpisah). Memuat Nomor `SOP-OUTING/RAY-PUTRI/01/XII/2026`, 5 Bab / 14 Pasal (BAB I: Anak-Anak Peserta Outing, BAB II: Pasangan Pengasuh, BAB III: Musyrifah Pendamping & Jaga Asrama, BAB IV: Standar Cuaca/Armada/Konsumsi, BAB V: Darurat/Plan B & Disiplin), serta **Definisi, Pembagian Peran (PIC), dan Prosedur Langkah demi Langkah (5 Tahap)** di bagian Outing Class dan tombol **Cetak/Simpan PDF A4** lengkap dengan kolom pengesahan Ketua Yayasan, Perwakilan Musyrifah, dan Pasangan Pengasuh Putri.
+- **Tampilan Ringkas Bergambar (Ilustrasi SVG) + Teks Lengkap Tetap Tersedia (SOP & Plan B):** Pada halaman SOP (`panel-sop` di `libur-asrama.html` & bagian SOP di `portal/#kegiatan`) dan halaman Plan B (`panel-outing` di `libur-asrama.html` & tab Outing/Plan B di `portal/#kegiatan`), seluruh ketentuan diringkas menjadi kartu visual dengan ilustrasi vektor SVG kustom, *chip* poin cepat, dan tombol **`📖 Baca teks selengkapnya`** (serta tombol global **`Buka Semua Teks Lengkap / Ringkas Semua`**) agar nyaman dipindai tanpa menghilangkan satu pun teks formal lengkap maupun dokumen cetak PDF A4.
+- **Sinkronisasi Acuan Standar `.docx` + Loop Pengasuh 10 Hari + Tab Laporan Harian & Serah Terima (`?v=20261220-8`):** Modul baru `js-public/libur-laporan.js` menghubungkan rotasi loop 10 harian otomatis (mulai 19 Des 2026: **Bpk. Sulistiawan → Bpk. Guntur → Ustadz Zaidun**, hanya nama bapaknya saja), aturan jam hadir (**Jumat & Minggu wajib 08.00–17.00 WIB `★`**; hari lain fleksibel cek pagi & malam), **10 blok warna Tugas Umum Pengasuh** (berlaku masa sekolah & libur), serta **Tab Laporan Harian (10 Hari) & Laporan Akhir Serah Terima** yang tersimpan realtime ke Firestore (`libur_asrama/2026_2027_putri.laporan_shift`) dan siap cetak A4. Seluruh data di `libur-asrama.html`, `js-public/libur-calendar.js`, `js-public/libur-sop.js`, `js-public/libur-asrama.js`, dan `portal/js/modules/kegiatan.js` telah diselaraskan: **Masuk Sekolah Sabtu, 9 Jan 2027**, **Rihlah Besar Minggu, 10 Jan 2027**, **Vina & Vani** tanpa label *Kembar*, tanpa layanan jemput, serta lokasi **Perpustakaan Kisaran** dan **Kolam Renang, Kisaran (Akhwat)**.
