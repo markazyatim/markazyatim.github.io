@@ -1,10 +1,16 @@
 import { auth, db } from "../config/firebase.js";
 import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, setDoc, updateDoc, writeBatch } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
-import { aturIzinRole, DAFTAR_IZIN_MENU, daftarHalamanPortal } from "../auth/rbac.js?v=20261221-4";
+import { aturIzinRole, DAFTAR_IZIN_MENU, daftarHalamanPortal } from "../auth/rbac.js?v=20261221-5";
 import { setTombolLoading, tampilkanNotifikasi } from "../utils/ui.js";
-import { pasangImporEkspor, pasangImporEksporDokumen } from "../utils/data-transfer.js?v=20261221-4";
+import { pasangImporEkspor, pasangImporEksporDokumen } from "../utils/data-transfer.js?v=20261221-5";
 import { CLOUD_NAME, UPLOAD_PRESET, downloadCloudinaryImage, uploadImageToCloudinary } from "../config/cloud.js";
 import { sanitizeRichHtml } from "../../../js-public/rich-content.js";
+
+const SYSTEM_ROLES = new Set([
+    "Super Admin", "Tata Usaha", "Bendahara", "Pengasuh",
+    "Musyrif", "Security", "Anak Asuh", "Ketua Yayasan"
+]);
+let pengaturanUnsubs = [];
 
 const HALAMAN_LABEL = {
     dashboard: "Dasbor utama",
@@ -19,7 +25,7 @@ const HALAMAN_LABEL = {
     "profil-pegawai": "Profil saya",
     mikro: "Operasional harian",
     "portal-anak": "Portal anak asuh",
-    kegiatan: "Kegiatan",
+    kegiatan: "Kegiatan & Asrama Putri",
     "konten-publik": "Konten Publik"
 };
 
@@ -127,6 +133,23 @@ function bindPublicCollection({ form, list, collectionName, user, imageContext, 
     const saveButton = form.querySelector('button[type="submit"]');
     const saveLabel = saveButton.dataset.saveLabel || saveButton.textContent.trim();
     const cancelButton = form.querySelector("[data-cancel-edit]");
+    let previewEl = null;
+    if (imageInput) {
+        previewEl = document.createElement("img");
+        previewEl.className = "settings-image-preview hidden";
+        previewEl.alt = "Pratinjau gambar tersimpan";
+        imageInput.parentElement?.appendChild(previewEl);
+    }
+    const setFormPreview = (url) => {
+        if (!previewEl) return;
+        if (/^https:\/\//i.test(String(url || ""))) {
+            previewEl.src = url;
+            previewEl.classList.remove("hidden");
+        } else {
+            previewEl.removeAttribute("src");
+            previewEl.classList.add("hidden");
+        }
+    };
 
     function resetForm() {
         form.reset();
@@ -134,6 +157,7 @@ function bindPublicCollection({ form, list, collectionName, user, imageContext, 
         const dateInput = form.querySelector('input[type="date"]');
         if (dateInput) dateInput.value = new Date().toLocaleDateString("sv-SE");
         editingRecord = null;
+        setFormPreview("");
         saveButton.textContent = saveLabel;
         cancelButton.classList.add("hidden");
     }
@@ -179,6 +203,7 @@ function bindPublicCollection({ form, list, collectionName, user, imageContext, 
             else input.value = record[input.name] ?? "";
         });
         if (editor) editor.innerHTML = sanitizeRichHtml(record.isi || record.deskripsi || "");
+        if (imageFields) setFormPreview(record[imageFields.url] || "");
         saveButton.textContent = "Simpan Perubahan";
         cancelButton.classList.remove("hidden");
         form.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -287,7 +312,7 @@ function bindPublicCollection({ form, list, collectionName, user, imageContext, 
         }
     });
 
-    onSnapshot(collection(db, collectionName), (snapshot) => {
+    return onSnapshot(collection(db, collectionName), (snapshot) => {
         records = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))
             .sort((first, second) => String(second.tanggal || second.updated_at || second.created_at || "")
                 .localeCompare(String(first.tanggal || first.updated_at || first.created_at || "")));
@@ -329,6 +354,8 @@ function setupRichEditors(root) {
 }
 
 export async function initPengaturan() {
+    pengaturanUnsubs.forEach((unsub) => { try { unsub?.(); } catch {} });
+    pengaturanUnsubs = [];
     const view = document.getElementById("view-pengaturan");
     const user = auth.currentUser;
     if (!user) return;
@@ -352,7 +379,7 @@ export async function initPengaturan() {
                     <div class="presensi-location-fields">
                         <div class="form-group"><label for="presensi-latitude">Latitude kantor</label><input id="presensi-latitude" type="number" step="any" placeholder="Misal: 2.9845"></div>
                         <div class="form-group"><label for="presensi-longitude">Longitude kantor</label><input id="presensi-longitude" type="number" step="any" placeholder="Misal: 99.6158"></div>
-                        <div class="form-group"><label for="presensi-radius">Radius maksimal (meter)</label><input id="presensi-radius" type="number" min="1" max="10000" required></div>
+                        <div class="form-group"><label for="presensi-radius">Radius maksimal (meter)</label><input id="presensi-radius" type="number" min="1" max="10000" placeholder="Misal: 100"></div>
                     </div>
                     <button id="btn-simpan-pengaturan-presensi" type="submit" class="btn-primary">Simpan Pengaturan Presensi</button>
                 </form>
@@ -477,7 +504,10 @@ export async function initPengaturan() {
                     <div class="form-group"><label for="role-baru">Tambah jabatan baru</label><input id="role-baru" maxlength="60" placeholder="Contoh: Kepala Dapur"></div>
                     <button type="button" class="btn-primary" id="btn-tambah-role">Tambah Jabatan</button>
                 </div>
-                <div class="form-group"><label for="pilih-role">Jabatan yang diatur</label><select id="pilih-role"></select></div>
+                <div class="settings-role-picker-row">
+                    <div class="form-group"><label for="pilih-role">Jabatan yang diatur</label><select id="pilih-role"></select></div>
+                    <button type="button" class="btn-secondary text-danger hidden" id="btn-hapus-role"><i class="fas fa-trash"></i> Hapus Jabatan Kustom</button>
+                </div>
                 <form id="form-izin-role">
                     <div id="matriks-izin-role" class="settings-permission-grid"></div>
                     <button id="btn-simpan-izin-role" type="submit" class="btn-primary">Simpan Hak Akses</button>
@@ -722,27 +752,36 @@ export async function initPengaturan() {
             imageFields: { url: "image_url", mediaId: "image_media_id", publicId: "image_public_id" }
         }
     ].forEach((config) => {
-        bindPublicCollection({
+        pengaturanUnsubs.push(bindPublicCollection({
             ...config,
             form: publicContentView.querySelector(config.form),
             list: publicContentView.querySelector(config.list),
             user
-        });
+        }));
     });
+
+    const gpsCheckbox = document.getElementById("presensi-gps-aktif");
+    const radiusInput = document.getElementById("presensi-radius");
+    const syncRadiusRequired = () => {
+        radiusInput.required = Boolean(gpsCheckbox.checked);
+    };
+    gpsCheckbox.addEventListener("change", syncRadiusRequired);
+    syncRadiusRequired();
 
     document.getElementById("form-pengaturan-presensi").addEventListener("submit", async (event) => {
         event.preventDefault();
-        const gpsAktif = document.getElementById("presensi-gps-aktif").checked;
+        const gpsAktif = gpsCheckbox.checked;
         const latitudeValue = document.getElementById("presensi-latitude").value;
         const longitudeValue = document.getElementById("presensi-longitude").value;
+        const radiusRaw = radiusInput.value;
         const latitude = latitudeValue === "" ? null : Number(latitudeValue);
         const longitude = longitudeValue === "" ? null : Number(longitudeValue);
-        const radius = Number(document.getElementById("presensi-radius").value);
+        const radius = radiusRaw === "" ? null : Number(radiusRaw);
         if (gpsAktif && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 || !Number.isFinite(longitude) || longitude < -180 || longitude > 180)) {
             tampilkanNotifikasi("Masukkan latitude antara -90 hingga 90 dan longitude antara -180 hingga 180.", "error");
             return;
         }
-        if (!Number.isFinite(radius) || radius < 1 || radius > 10000) {
+        if ((gpsAktif || radius !== null) && (!Number.isFinite(radius) || radius < 1 || radius > 10000)) {
             tampilkanNotifikasi("Radius harus antara 1 hingga 10.000 meter.", "error");
             return;
         }
@@ -898,12 +937,13 @@ export async function initPengaturan() {
             });
         });
     }
-    onSnapshot(collection(db, "cloudinary_media"), renderImageHistory, (error) => {
+    pengaturanUnsubs.push(onSnapshot(collection(db, "cloudinary_media"), renderImageHistory, (error) => {
         console.error(error);
         document.getElementById("cloudinary-media-history").innerHTML = '<p class="text-danger">Gagal memuat histori gambar.</p>';
         tampilkanNotifikasi("Gagal memuat histori gambar. Periksa izin akses Firebase.", "error");
-    });
+    }));
     const roleSelect = document.getElementById("pilih-role");
+    const deleteRoleButton = document.getElementById("btn-hapus-role");
     const renderRoleOptions = (selectedRole = roleSelect.value) => {
         roleSelect.innerHTML = "";
         Object.keys(roles).sort((first, second) => first === "Super Admin" ? -1 : second === "Super Admin" ? 1 : first.localeCompare(second, "id")).forEach((role) => {
@@ -918,6 +958,8 @@ export async function initPengaturan() {
         const selectedRole = roleSelect.value;
         const matrix = document.getElementById("matriks-izin-role");
         const isSuperAdmin = selectedRole === "Super Admin";
+        const isCustomRole = Boolean(selectedRole) && !SYSTEM_ROLES.has(selectedRole);
+        deleteRoleButton?.classList.toggle("hidden", !isCustomRole);
         const allowed = new Set(roles[selectedRole] || ["dashboard"]);
         matrix.innerHTML = "";
         daftarHalamanPortal().forEach((page) => {
@@ -934,6 +976,29 @@ export async function initPengaturan() {
     renderRoleOptions();
     renderRolePermissions();
     roleSelect.addEventListener("change", renderRolePermissions);
+
+    deleteRoleButton?.addEventListener("click", async () => {
+        const role = roleSelect.value;
+        if (!role || SYSTEM_ROLES.has(role)) return;
+        if (!window.confirm(`Hapus jabatan kustom "${role}"? Pastikan tidak ada pegawai aktif yang masih memegang jabatan ini.`)) return;
+        deleteRoleButton.disabled = true;
+        const backup = roles[role];
+        delete roles[role];
+        try {
+            await setDoc(accessRef, { roles, updated_at: new Date().toISOString(), updated_by: user.uid });
+            aturIzinRole(roles);
+            renderRoleOptions("Super Admin");
+            renderRolePermissions();
+            window.dispatchEvent(new Event("role-permissions-updated"));
+            tampilkanNotifikasi(`Jabatan "${role}" berhasil dihapus.`, "success");
+        } catch (error) {
+            roles[role] = backup;
+            console.error(error);
+            tampilkanNotifikasi("Gagal menghapus jabatan kustom.", "error");
+        } finally {
+            deleteRoleButton.disabled = false;
+        }
+    });
 
     document.getElementById("btn-tambah-role").addEventListener("click", async () => {
         const input = document.getElementById("role-baru");

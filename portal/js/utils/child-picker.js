@@ -1,6 +1,6 @@
 import { auth, db } from "../config/firebase.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
-import { childScopeEmptyMessage, filterChildrenForEmployee } from "./child-scope.mjs?v=20261129-1";
+import { childScopeEmptyMessage, filterChildrenForEmployee } from "./child-scope.mjs?v=20261221-5";
 
 export async function loadChildPickerContext() {
     const user = auth.currentUser;

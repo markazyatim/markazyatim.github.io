@@ -18,9 +18,16 @@ function dateFromRecord(value) {
     return Number.isNaN(date.getTime()) ? null : date;
 }
 
+function isChildActive(child) {
+    const status = normalizeText(child?.status);
+    if (!status) return true;
+    return !/\b(alumni|tidak aktif|nonaktif|keluar)\b/i.test(status);
+}
+
 export function calculatePublicStatistics(children, donations, now = new Date()) {
+    const activeChildren = children.filter(isChildActive);
     const dormitories = new Set();
-    children.forEach((child) => {
+    activeChildren.forEach((child) => {
         const dormitory = normalizeText(child.asrama);
         if (dormitory) dormitories.add(dormitory);
     });
@@ -38,7 +45,7 @@ export function calculatePublicStatistics(children, donations, now = new Date())
     });
 
     return {
-        anakAsuh: children.length,
+        anakAsuh: activeChildren.length,
         asramaBinaan: dormitories.size,
         donaturAktif: activeDonors.size,
         donaturAktifPeriodeHari: ACTIVE_DONOR_DAYS

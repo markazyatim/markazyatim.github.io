@@ -1,47 +1,112 @@
 // portal/js/modules/asrama.js
 
 import { auth, db } from '../config/firebase.js';
-import { collection, addDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
+import { collection, addDoc, deleteDoc, doc, onSnapshot, query, orderBy, updateDoc } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 import { escapeHtml, tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js';
-import { pasangImporEkspor } from '../utils/data-transfer.js?v=20261221-4';
-import { getSelectedChildRadio, loadChildPickerContext, renderChildRadioPicker } from '../utils/child-picker.js?v=20261129-1';
+import { pasangImporEkspor } from '../utils/data-transfer.js?v=20261221-5';
+import { getSelectedChildRadio, loadChildPickerContext, renderChildRadioPicker } from '../utils/child-picker.js?v=20261221-5';
 
 let unsubscribeAsramaChildren;
 let unsubscribeAsramaJurnal;
+let unsubscribeHarapan;
+let unsubscribeCurhat;
 
 export async function initAsrama() {
     console.log("Modul Asrama Dimuat");
     unsubscribeAsramaChildren?.();
     unsubscribeAsramaJurnal?.();
+    unsubscribeHarapan?.();
+    unsubscribeCurhat?.();
 
     const viewAsrama = document.getElementById("view-asrama");
+    let childPickerContext = null;
+    try {
+        childPickerContext = await loadChildPickerContext();
+    } catch (error) {
+        console.error("Gagal memuat penugasan pegawai untuk daftar anak:", error);
+        tampilkanNotifikasi("Gagal memuat profil penugasan untuk daftar anak.", "error");
+    }
+    const employee = childPickerContext?.employee || {};
+    const empRoles = Array.isArray(employee.roles) ? employee.roles : [employee.role].filter(Boolean);
+    const isSuperAdmin = empRoles.includes("Super Admin");
+    const canViewRequests = isSuperAdmin || empRoles.includes("Pengasuh");
+
     if (!document.getElementById("container-asrama")) {
         viewAsrama.innerHTML = `
-            <h2>Mutaba'ah & Jurnal Asrama</h2>
-            
-            <div id="container-asrama" class="card mt-20" style="border-top: 4px solid var(--primary);">
-                <h3>Form Jurnal Pelanggaran/Kebaikan (Adab)</h3>
-                <form id="form-jurnal-adab" style="margin-top: 15px;">
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
-                        <fieldset id="input-nama-santri-asrama" class="form-group child-radio-picker"></fieldset>
-                        <div class="form-group">
-                            <label for="input-jenis-adab">Jenis Catatan</label>
-                            <select id="input-jenis-adab" required>
-                                <option value="Kebaikan">Kebaikan / Prestasi (Poin +)</option>
-                                <option value="Pelanggaran">Pelanggaran Adab (Poin -)</option>
-                                <option value="Kesehatan">Kesehatan (Sakit/Obat)</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="form-group" style="margin-top:15px;">
-                        <label for="input-deskripsi-adab">Deskripsi Kejadian</label>
-                        <input type="text" id="input-deskripsi-adab" placeholder="Misal: Membantu teman piket kamar" required>
-                    </div>
-                    <button type="submit" id="btn-simpan-adab" class="btn-primary mt-20">Catat di Jurnal Anak</button>
-                </form>
+            <div class="page-head">
+                <div>
+                    <p class="page-eyebrow">MUTABA'AH &amp; PENGASUHAN</p>
+                    <h2>Pantauan Asrama</h2>
+                    <p class="page-sub">Catat jurnal adab, prestasi, catatan kesehatan, serta tindak lanjuti pesan anak asuh.</p>
+                </div>
             </div>
 
-            <h3 style="margin-top: 30px; margin-bottom: 15px;">Buku Penghubung Asrama</h3>
+            <div class="module-split-top">
+                <div id="container-asrama" class="card accent-top-emerald">
+                    <div class="card-head-inline">
+                        <div>
+                            <h3>Form Jurnal Adab &amp; Kesehatan</h3>
+                            <p class="section-sub">Rekam kebaikan, pelanggaran, atau laporan kesehatan santri.</p>
+                        </div>
+                        <span class="kpi-icon-badge is-emerald"><i class="fas fa-book-medical"></i></span>
+                    </div>
+                    <form id="form-jurnal-adab" class="mt-14">
+                        <div class="form-grid-2">
+                            <fieldset id="input-nama-santri-asrama" class="form-group child-radio-picker"></fieldset>
+                            <div class="form-stack">
+                                <div class="form-group">
+                                    <label for="input-jenis-adab">Jenis Catatan</label>
+                                    <select id="input-jenis-adab" required>
+                                        <option value="Kebaikan">Kebaikan / Prestasi (Poin +)</option>
+                                        <option value="Pelanggaran">Pelanggaran Adab (Poin -)</option>
+                                        <option value="Kesehatan">Kesehatan (Sakit/Obat)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="input-deskripsi-adab">Deskripsi Kejadian</label>
+                                    <textarea id="input-deskripsi-adab" rows="3" placeholder="Misal: Membantu teman piket kamar pagi hari" required></textarea>
+                                </div>
+                                <button type="submit" id="btn-simpan-adab" class="btn-primary"><i class="fas fa-check"></i> Catat di Jurnal Anak</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            ${canViewRequests ? `
+            <section class="card mt-20" id="panel-aspirasi-anak">
+                <div class="card-head-inline">
+                    <div>
+                        <p class="page-eyebrow">ASPIRASI SANTRI</p>
+                        <h3>Kotak Harapan &amp; Ruang Cerita</h3>
+                    </div>
+                    <span id="asrama-requests-count" class="ui-badge ui-badge-amber">0 aktif</span>
+                </div>
+                <div class="table-filter-bar mt-12">
+                    <input type="search" id="aspirasi-filter-search" placeholder="Cari nama santri, isi pesan, atau barang harapan..." aria-label="Cari aspirasi anak">
+                    <select id="aspirasi-filter-jenis" aria-label="Filter sumber aspirasi">
+                        <option value="">Semua Sumber</option>
+                        <option value="kotak_harapan">Kotak Harapan</option>
+                        <option value="ruang_curhat">Ruang Cerita</option>
+                    </select>
+                    <select id="aspirasi-filter-status" aria-label="Filter status tindak lanjut">
+                        <option value="">Semua Status</option>
+                        <option value="open">Belum Ditindaklanjuti</option>
+                        <option value="Selesai">Sudah Ditindaklanjuti</option>
+                    </select>
+                </div>
+                <div id="daftar-aspirasi-anak" class="asrama-requests-grid">
+                    <p class="text-muted">Memuat Kotak Harapan &amp; Ruang Cerita...</p>
+                </div>
+            </section>
+            ` : ""}
+
+            <div class="section-toolbar mt-24">
+                <div>
+                    <h3>Buku Penghubung Asrama</h3>
+                    <p class="section-sub">Seluruh catatan mutaba'ah adab dan kesehatan tersimpan secara real-time.</p>
+                </div>
+            </div>
             <div class="card">
                 <div class="table-filter-bar">
                     <input type="search" id="asrama-filter-search" placeholder="Cari nama santri atau deskripsi kejadian..." aria-label="Cari jurnal asrama">
@@ -53,38 +118,37 @@ export async function initAsrama() {
                     </select>
                     <span id="asrama-filter-count" class="table-filter-count"></span>
                 </div>
-                <table class="table">
-                    <thead><tr><th>Nama & Tanggal</th><th>Jenis</th><th>Deskripsi</th></tr></thead>
-                    <tbody id="tabel-jurnal"></tbody>
-                </table>
+                <div class="table-scroll">
+                    <table class="table">
+                        <thead><tr><th>Nama &amp; Tanggal</th><th>Jenis</th><th>Deskripsi</th>${isSuperAdmin ? "<th>Aksi</th>" : ""}</tr></thead>
+                        <tbody id="tabel-jurnal"></tbody>
+                    </table>
+                </div>
             </div>
         `;
     }
+
     pasangImporEkspor({
         root: document.getElementById("tabel-jurnal").closest(".card"),
-        beforeSelector: ".table",
+        beforeSelector: ".table-filter-bar",
         collectionName: "jurnal_asrama",
         fields: ["anak_uid", "nama_santri", "jenis", "deskripsi", "tanggal"],
         required: ["nama_santri", "jenis", "deskripsi", "tanggal"],
-        fileName: "jurnal-asrama"
+        fileName: "jurnal-asrama",
+        label: "Jurnal Asrama"
     });
 
     // 1. ISI PILIHAN RADIO NAMA SANTRI
     const dropdownSantri = document.getElementById("input-nama-santri-asrama");
-    let childPickerContext = null;
-    try {
-        childPickerContext = await loadChildPickerContext();
-    } catch (error) {
-        console.error("Gagal memuat penugasan pegawai untuk daftar anak:", error);
+    if (!childPickerContext) {
         dropdownSantri.innerHTML = `<legend>Nama anak</legend><p class="child-radio-empty">Gagal memuat penugasan. Muat ulang halaman atau hubungi Super Admin.</p>`;
-        tampilkanNotifikasi("Gagal memuat profil penugasan untuk daftar anak.", "error");
     }
     unsubscribeAsramaChildren = onSnapshot(collection(db, "anak"), (snapshot) => {
         if (!childPickerContext) return;
         const children = snapshot.docs.map((childDoc) => ({ id: childDoc.id, data: childDoc.data() }));
         renderChildRadioPicker(dropdownSantri, children, childPickerContext, {
             groupName: "asrama-anak-radio",
-            legend: "Nama santri"
+            legend: "Nama santri aktif"
         });
     }, (error) => {
         console.error(error);
@@ -96,7 +160,7 @@ export async function initAsrama() {
     const formAdab = document.getElementById("form-jurnal-adab");
     formAdab.onsubmit = async (e) => {
         e.preventDefault();
-        setTombolLoading("btn-simpan-adab", true, "Catat di Jurnal Anak");
+        setTombolLoading("btn-simpan-adab", true, '<i class="fas fa-check"></i> Catat di Jurnal Anak');
 
         try {
             const userUid = auth.currentUser?.uid;
@@ -119,11 +183,108 @@ export async function initAsrama() {
             console.error(error);
             tampilkanNotifikasi(error.message || "Gagal mencatat jurnal.", "error");
         } finally {
-            setTombolLoading("btn-simpan-adab", false, "Catat di Jurnal Anak");
+            setTombolLoading("btn-simpan-adab", false, '<i class="fas fa-check"></i> Catat di Jurnal Anak');
         }
     };
 
-    // 3. TAMPILKAN TABEL JURNAL + FILTER CEPAT
+    // 3. KOTAK HARAPAN & RUANG CERITA (Pengasuh & Super Admin)
+    if (canViewRequests) {
+        const listContainer = document.getElementById("daftar-aspirasi-anak");
+        const badgeCount = document.getElementById("asrama-requests-count");
+        const searchAsp = document.getElementById("aspirasi-filter-search");
+        const sourceAsp = document.getElementById("aspirasi-filter-jenis");
+        const statusAsp = document.getElementById("aspirasi-filter-status");
+        let harapanItems = [];
+        let curhatItems = [];
+
+        const renderAspirasi = () => {
+            if (!listContainer) return;
+            const merged = [...harapanItems, ...curhatItems].sort((a, b) => {
+                const aDone = a.status === "Selesai" ? 1 : 0;
+                const bDone = b.status === "Selesai" ? 1 : 0;
+                if (aDone !== bDone) return aDone - bDone;
+                return String(b.tanggal || "").localeCompare(String(a.tanggal || ""));
+            });
+            const openCount = merged.filter((item) => item.status !== "Selesai").length;
+            if (badgeCount) badgeCount.textContent = `${openCount} belum ditindaklanjuti`;
+
+            const kw = (searchAsp?.value || "").trim().toLowerCase();
+            const src = sourceAsp?.value || "";
+            const st = statusAsp?.value || "";
+            const filtered = merged.filter((item) => {
+                if (src && item._collection !== src) return false;
+                if (st === "open" && item.status === "Selesai") return false;
+                if (st === "Selesai" && item.status !== "Selesai") return false;
+                if (kw) {
+                    const hay = `${item.nama || ""} ${item.barang || ""} ${item.pesan || ""}`.toLowerCase();
+                    if (!hay.includes(kw)) return false;
+                }
+                return true;
+            });
+
+            if (!filtered.length) {
+                listContainer.innerHTML = `<p class="text-muted">${merged.length ? "Tidak ada aspirasi yang cocok dengan filter." : "Belum ada Kotak Harapan atau Ruang Cerita."}</p>`;
+                return;
+            }
+            listContainer.innerHTML = filtered.map((item) => {
+                const isHope = item._collection === "kotak_harapan";
+                const isDone = item.status === "Selesai";
+                const dt = new Date(item.tanggal || "");
+                const tgl = Number.isNaN(dt.getTime()) ? (item.tanggal || "-") : dt.toLocaleDateString("id-ID");
+                return `
+                    <article class="asrama-request-card${isDone ? " is-done" : ""}">
+                        <div class="asrama-request-copy">
+                            <span class="asrama-request-badge ${isDone ? "is-done" : isHope ? "is-hope" : "is-story"}">
+                                ${isDone ? "Sudah Ditindaklanjuti" : isHope ? "Kotak Harapan" : "Ruang Cerita"}
+                            </span>
+                            <strong>${escapeHtml(item.nama || "Anak")}</strong>
+                            <p>${escapeHtml(isHope ? item.barang : item.pesan)}</p>
+                            <small>${escapeHtml(tgl)}</small>
+                        </div>
+                        ${!isDone ? `<button type="button" class="btn-secondary btn-sm" data-aspirasi-done="${escapeHtml(item.id)}" data-aspirasi-col="${escapeHtml(item._collection)}"><i class="fas fa-check"></i> Tandai Selesai</button>` : ""}
+                    </article>
+                `;
+            }).join("");
+
+            listContainer.querySelectorAll("[data-aspirasi-done]").forEach((btn) => {
+                btn.onclick = async () => {
+                    btn.disabled = true;
+                    try {
+                        await updateDoc(doc(db, btn.dataset.aspirasiCol, btn.dataset.aspirasiDone), {
+                            status: "Selesai",
+                            updated_by: auth.currentUser.uid
+                        });
+                        tampilkanNotifikasi("Aspirasi ditandai sudah ditindaklanjuti.", "success");
+                    } catch (error) {
+                        console.error(error);
+                        tampilkanNotifikasi("Gagal memperbarui status aspirasi.", "error");
+                        btn.disabled = false;
+                    }
+                };
+            });
+        };
+
+        searchAsp?.addEventListener("input", renderAspirasi);
+        sourceAsp?.addEventListener("change", renderAspirasi);
+        statusAsp?.addEventListener("change", renderAspirasi);
+
+        unsubscribeHarapan = onSnapshot(collection(db, "kotak_harapan"), (snap) => {
+            harapanItems = snap.docs.map((d) => ({ id: d.id, _collection: "kotak_harapan", ...d.data() }));
+            renderAspirasi();
+        }, (error) => {
+            console.error("Gagal memuat kotak harapan:", error);
+            if (listContainer) listContainer.innerHTML = `<p class="text-danger">Gagal memuat Kotak Harapan.</p>`;
+        });
+
+        unsubscribeCurhat = onSnapshot(collection(db, "ruang_curhat"), (snap) => {
+            curhatItems = snap.docs.map((d) => ({ id: d.id, _collection: "ruang_curhat", ...d.data() }));
+            renderAspirasi();
+        }, (error) => {
+            console.error("Gagal memuat ruang cerita:", error);
+        });
+    }
+
+    // 4. TAMPILKAN TABEL JURNAL + FILTER CEPAT + HAPUS SUPER ADMIN
     const tabelJurnal = document.getElementById("tabel-jurnal");
     const searchInput = document.getElementById("asrama-filter-search");
     const jenisFilter = document.getElementById("asrama-filter-jenis");
@@ -146,28 +307,47 @@ export async function initAsrama() {
                 ? `Menampilkan ${filtered.length} dari ${allJurnalRecords.length} catatan`
                 : "";
         }
+        const colspan = isSuperAdmin ? 4 : 3;
         if (!filtered.length) {
-            tabelJurnal.innerHTML = `<tr><td colspan="3" class="text-center text-muted">${allJurnalRecords.length ? "Tidak ada catatan yang cocok dengan filter." : "Belum ada data"}</td></tr>`;
+            tabelJurnal.innerHTML = `<tr><td colspan="${colspan}" class="text-center text-muted">${allJurnalRecords.length ? "Tidak ada catatan yang cocok dengan filter." : "Belum ada data"}</td></tr>`;
             return;
         }
         const rows = filtered.map((data) => {
             const dt = new Date(data.tanggal);
             const tgl = Number.isNaN(dt.getTime()) ? "-" : dt.toLocaleDateString("id-ID");
             let badge = "";
-            if (data.jenis === "Kebaikan") badge = `<span style="color:green; font-weight:bold;">[+] Prestasi</span>`;
-            else if (data.jenis === "Pelanggaran") badge = `<span style="color:red; font-weight:bold;">[-] Pelanggaran</span>`;
-            else if (data.jenis === "Kesehatan") badge = `<span style="color:orange; font-weight:bold;">[!] Medis</span>`;
-            else badge = `<span style="font-weight:bold;">${escapeHtml(data.jenis || "-")}</span>`;
+            if (data.jenis === "Kebaikan") badge = `<span class="ui-badge ui-badge-emerald"><i class="fas fa-plus"></i> Kebaikan</span>`;
+            else if (data.jenis === "Pelanggaran") badge = `<span class="ui-badge ui-badge-rose"><i class="fas fa-minus"></i> Pelanggaran</span>`;
+            else if (data.jenis === "Kesehatan") badge = `<span class="ui-badge ui-badge-amber"><i class="fas fa-notes-medical"></i> Medis</span>`;
+            else badge = `<span class="ui-badge ui-badge-slate">${escapeHtml(data.jenis || "-")}</span>`;
 
             return `
                 <tr>
-                    <td><strong>${escapeHtml(data.nama_santri || "-")}</strong><br><small style="color:gray">${escapeHtml(tgl)}</small></td>
+                    <td><strong>${escapeHtml(data.nama_santri || "-")}</strong><br><small class="cell-meta">${escapeHtml(tgl)}</small></td>
                     <td>${badge}</td>
                     <td>${escapeHtml(data.deskripsi || "-")}</td>
+                    ${isSuperAdmin ? `<td><button type="button" class="btn-icon text-danger" data-delete-jurnal="${escapeHtml(data.id)}" title="Hapus catatan"><i class="fas fa-trash"></i></button></td>` : ""}
                 </tr>
             `;
         });
         tabelJurnal.innerHTML = rows.join("");
+
+        if (isSuperAdmin) {
+            tabelJurnal.querySelectorAll("[data-delete-jurnal]").forEach((btn) => {
+                btn.onclick = async () => {
+                    if (!confirm("Hapus catatan jurnal asrama ini secara permanen?")) return;
+                    btn.disabled = true;
+                    try {
+                        await deleteDoc(doc(db, "jurnal_asrama", btn.dataset.deleteJurnal));
+                        tampilkanNotifikasi("Catatan jurnal dihapus.", "success");
+                    } catch (error) {
+                        console.error(error);
+                        tampilkanNotifikasi("Gagal menghapus catatan jurnal.", "error");
+                        btn.disabled = false;
+                    }
+                };
+            });
+        }
     };
 
     searchInput?.addEventListener("input", renderJurnalTable);
@@ -175,11 +355,11 @@ export async function initAsrama() {
 
     const qJurnal = query(collection(db, "jurnal_asrama"), orderBy("tanggal", "desc"));
     unsubscribeAsramaJurnal = onSnapshot(qJurnal, (snapshot) => {
-        allJurnalRecords = snapshot.docs.map((docSnap) => docSnap.data());
+        allJurnalRecords = snapshot.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }));
         renderJurnalTable();
     }, (error) => {
         console.error(error);
-        tabelJurnal.innerHTML = `<tr><td colspan="3" class="text-center text-danger">Gagal memuat jurnal asrama.</td></tr>`;
+        tabelJurnal.innerHTML = `<tr><td colspan="${isSuperAdmin ? 4 : 3}" class="text-center text-danger">Gagal memuat jurnal asrama.</td></tr>`;
         tampilkanNotifikasi("Gagal memuat jurnal asrama.", "error");
     });
 }

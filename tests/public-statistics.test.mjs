@@ -7,7 +7,8 @@ test("counts all child records and distinct non-empty dormitory names", () => {
         { asrama: "Putra" },
         { asrama: " putra " },
         { asrama: "Putri" },
-        { asrama: "" }
+        { asrama: "" },
+        { asrama: "Asrama Lama", status: "Alumni / Tidak Aktif" }
     ], [], new Date("2026-11-29T00:00:00.000Z")), {
         anakAsuh: 4,
         asramaBinaan: 2,

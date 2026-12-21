@@ -17,6 +17,35 @@ const PROFILE_FIELDS = [
     ["kontak_darurat", "Kontak darurat", "text"]
 ];
 
+const FIELD_LABELS = {
+    nama: "Nama Lengkap",
+    email: "Email",
+    no_wa: "No. WhatsApp",
+    nik: "NIK",
+    tempat_lahir: "Tempat Lahir",
+    tanggal_lahir: "Tanggal Lahir",
+    jenis_kelamin: "Jenis Kelamin",
+    alamat: "Alamat",
+    pendidikan: "Pendidikan Terakhir",
+    kontak_darurat: "Kontak Darurat",
+    asrama: "Asrama Binaan",
+    role: "Jabatan Utama",
+    roles: "Jabatan Aktif",
+    jenis_akun: "Jenis Akun"
+};
+
+function buildLocalAvatarDataUri(name) {
+    const initials = String(name || "MY")
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((w) => w[0]?.toUpperCase() || "")
+        .join("") || "MY";
+    const safeInitials = initials.replace(/[<>&"']/g, "");
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0b7a57"/><stop offset="100%" stop-color="#0f3d2e"/></linearGradient></defs><rect width="160" height="160" rx="80" fill="url(#g)"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#f7e3a1" font-family="Plus Jakarta Sans,sans-serif" font-size="56" font-weight="700">${safeInitials}</text></svg>`;
+    return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+}
+
 export async function initProfilPegawai() {
     const view = document.getElementById("view-profil-pegawai");
     const user = auth.currentUser;
@@ -73,7 +102,7 @@ export async function initProfilPegawai() {
     document.getElementById("employee-profile-subtitle").textContent = `${assignedRoles.join(" · ")} · ${data.email || user.email || ""}`;
     const safeProfilePhoto = /^https:\/\//i.test(String(data.profile_photo_url || "")) ? data.profile_photo_url : "";
     const safeCoverPhoto = /^https:\/\//i.test(String(data.cover_photo_url || "")) ? data.cover_photo_url : "";
-    avatar.src = safeProfilePhoto || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=087f5b&color=fff&size=240`;
+    avatar.src = safeProfilePhoto || buildLocalAvatarDataUri(name);
     if (safeCoverPhoto) {
         cover.style.backgroundImage = `linear-gradient(0deg, rgba(9,32,23,.32), rgba(9,32,23,.02)), url("${encodeURI(safeCoverPhoto)}")`;
     }
@@ -87,13 +116,22 @@ export async function initProfilPegawai() {
 
     const hiddenFields = new Set([
         "profile_photo_url", "cover_photo_url", "created_at", "updated_at",
-        "created_by", "updated_by", "auth_uid", "password", "must_change_password", "anak_uid"
+        "created_by", "updated_by", "auth_uid", "password", "must_change_password", "anak_uid", "role"
     ]);
-    const details = Object.entries(data)
-        .filter(([key, value]) => !hiddenFields.has(key) && value !== null && value !== undefined && String(value).trim() !== "" && typeof value !== "object")
-        .map(([key, value]) => `<div><span>${escapeHtml(labelFor(key))}</span><strong>${escapeHtml(String(value))}</strong></div>`)
-        .join("");
-    document.getElementById("employee-profile-details").innerHTML = details || `<p class="text-muted">Belum ada data tambahan.</p>`;
+    const detailEntries = Object.entries(data)
+        .filter(([key, value]) => {
+            if (hiddenFields.has(key) || value === null || value === undefined) return false;
+            if (key === "roles") return Array.isArray(value) && value.length > 0;
+            return typeof value !== "object" && String(value).trim() !== "";
+        })
+        .map(([key, value]) => {
+            const displayVal = key === "roles" ? value.join(" · ") : String(value);
+            return `<div><span>${escapeHtml(labelFor(key))}</span><strong>${escapeHtml(displayVal)}</strong></div>`;
+        });
+    if (!Array.isArray(data.roles) && data.role) {
+        detailEntries.unshift(`<div><span>Jabatan Aktif</span><strong>${escapeHtml(data.role)}</strong></div>`);
+    }
+    document.getElementById("employee-profile-details").innerHTML = detailEntries.join("") || `<p class="text-muted">Belum ada data tambahan.</p>`;
     const profileForm = document.getElementById("employee-profile-form");
     profileForm.innerHTML = PROFILE_FIELDS.map(([key, label, type]) => {
         const value = String(data[key] ?? "");
@@ -210,7 +248,7 @@ export async function initProfilPegawai() {
 }
 
 function labelFor(field) {
-    return field.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+    return FIELD_LABELS[field] || field.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 function escapeHtml(value) {

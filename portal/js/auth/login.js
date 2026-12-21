@@ -5,7 +5,9 @@ import { signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStat
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 
 import { tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js';
-import { aturIzinRole, terapkanHakAkses } from './rbac.js?v=20261221-4';
+import { aturIzinRole, terapkanHakAkses } from './rbac.js?v=20261221-5';
+
+let cachedSessionInfo = null;
 
 function updateHeaderAvatar(photoUrl, name = "Pegawai") {
     const headerAvatar = document.getElementById("header-avatar");
@@ -20,6 +22,26 @@ function updateHeaderAvatar(photoUrl, name = "Pegawai") {
     }
 }
 
+async function loadEmployeeSessionData(uid, useCache = false) {
+    const now = Date.now();
+    if (useCache && cachedSessionInfo && cachedSessionInfo.uid === uid && (now - cachedSessionInfo.ts) < 8000) {
+        return cachedSessionInfo;
+    }
+    const [pegawaiSnap, roleSettings] = await Promise.all([
+        getDoc(doc(db, "pegawai", uid)),
+        getDoc(doc(db, "pengaturan", "otoritas"))
+    ]);
+    const result = {
+        uid,
+        ts: now,
+        exists: pegawaiSnap.exists(),
+        pegawaiData: pegawaiSnap.exists() ? pegawaiSnap.data() : null,
+        rolesMap: roleSettings.exists() ? (roleSettings.data().roles || {}) : {}
+    };
+    cachedSessionInfo = result;
+    return result;
+}
+
 /**
  * Fungsi untuk melakukan Login
  */
@@ -31,20 +53,19 @@ export async function prosesLogin(email, password) {
         const userCredential = await signInWithEmailAndPassword(auth, email, password);
         const user = userCredential.user;
 
-        const pegawaiRef = doc(db, "pegawai", user.uid);
-        const pegawaiSnap = await getDoc(pegawaiRef);
-        if (!pegawaiSnap.exists()) {
+        const session = await loadEmployeeSessionData(user.uid, false);
+        if (!session.exists) {
+            cachedSessionInfo = null;
             await signOut(auth);
             tampilkanNotifikasi("Belum ada data pegawai untuk akun ini. Hubungi Super Admin.", "error");
             return false;
         }
-        const pegawaiData = pegawaiSnap.data();
+        const pegawaiData = session.pegawaiData;
         if (pegawaiData.jenis_akun === "anak") {
             window.location.replace("../portal-anak/");
             return false;
         }
-        const roleSettings = await getDoc(doc(db, "pengaturan", "otoritas"));
-        aturIzinRole(roleSettings.exists() ? roleSettings.data().roles : {});
+        aturIzinRole(session.rolesMap);
 
         const employeeRoles = Array.isArray(pegawaiData.roles)
             ? pegawaiData.roles
@@ -86,6 +107,7 @@ export async function kirimLinkResetPassword(email) {
  */
 export async function prosesLogoutFirebase() {
     try {
+        cachedSessionInfo = null;
         await signOut(auth);
         tampilkanNotifikasi("Anda telah berhasil keluar.", 'success');
     } catch (error) {
@@ -99,26 +121,26 @@ export async function prosesLogoutFirebase() {
 export function pantauSesiLogin(callbackSukses, callbackGagal) {
     onAuthStateChanged(auth, async (user) => {
         if (!user) {
+            cachedSessionInfo = null;
             callbackGagal();
             return;
         }
 
         try {
-            const pegawaiRef = doc(db, "pegawai", user.uid);
-            const pegawaiSnap = await getDoc(pegawaiRef);
-            if (!pegawaiSnap.exists()) {
+            const session = await loadEmployeeSessionData(user.uid, true);
+            if (!session.exists) {
+                cachedSessionInfo = null;
                 tampilkanNotifikasi("Belum ada data pegawai untuk akun ini. Hubungi Super Admin.", "error");
                 await signOut(auth);
                 callbackGagal();
                 return;
             }
-            const pegawaiData = pegawaiSnap.data();
+            const pegawaiData = session.pegawaiData;
             if (pegawaiData.jenis_akun === "anak") {
                 window.location.replace("../portal-anak/");
                 return;
             }
-            const roleSettings = await getDoc(doc(db, "pengaturan", "otoritas"));
-            aturIzinRole(roleSettings.exists() ? roleSettings.data().roles : {});
+            aturIzinRole(session.rolesMap);
             
             const employeeRoles = Array.isArray(pegawaiData.roles)
                 ? pegawaiData.roles

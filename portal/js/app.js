@@ -1,20 +1,20 @@
 // portal/js/app.js
 
-import { prosesLogin, prosesLogoutFirebase, pantauSesiLogin, kirimLinkResetPassword } from './auth/login.js?v=20261221-4';
+import { prosesLogin, prosesLogoutFirebase, pantauSesiLogin, kirimLinkResetPassword } from './auth/login.js?v=20261221-5';
 
 // Impor fungsi inisialisasi dari masing-masing modul
-import { initDashboard } from './modules/dashboard.js?v=20261221-4';
-import { initSDM } from './modules/sdm.js?v=20261221-4';
-import { initAnak } from './modules/anak.js?v=20261221-4';
-import { initKeuangan } from './modules/keuangan.js?v=20261221-4';
-import { initTahfidz } from './modules/tahfidz.js?v=20261221-4';
-import { initAsrama } from './modules/asrama.js?v=20261221-4';
-import { initInventaris } from './modules/inventaris.js?v=20261221-4';
-import { initMikro } from './modules/mikro.js?v=20261221-3';
+import { initDashboard } from './modules/dashboard.js?v=20261221-5';
+import { initSDM } from './modules/sdm.js?v=20261221-5';
+import { initAnak } from './modules/anak.js?v=20261221-5';
+import { initKeuangan } from './modules/keuangan.js?v=20261221-5';
+import { initTahfidz } from './modules/tahfidz.js?v=20261221-5';
+import { initAsrama } from './modules/asrama.js?v=20261221-5';
+import { initInventaris } from './modules/inventaris.js?v=20261221-5';
+import { initMikro } from './modules/mikro.js?v=20261221-5';
 import { initPortalAnak } from './modules/portal-anak.js?v=20261221-3';
-import { initPresensi } from './modules/presensi.js?v=20261221-4';
-import { initPengaturan } from './modules/pengaturan.js?v=20261221-4';
-import { initProfilPegawai } from './modules/profil-pegawai.js?v=20261221-3';
+import { initPresensi } from './modules/presensi.js?v=20261221-5';
+import { initPengaturan } from './modules/pengaturan.js?v=20261221-5';
+import { initProfilPegawai } from './modules/profil-pegawai.js?v=20261221-5';
 import { initEmailInternal } from './modules/email.js?v=20261221-2';
 import { initKegiatan } from './modules/kegiatan.js?v=20261221-1';
 import { tampilkanNotifikasi } from './utils/ui.js';
@@ -75,6 +75,11 @@ document.addEventListener("DOMContentLoaded", () => {
     // Pastikan tombol login punya ID agar bisa diberi efek loading oleh ui.js
     const btnLogin = formLogin.querySelector("button[type='submit']");
     if(btnLogin) btnLogin.id = "btn-login";
+    const dateChip = document.getElementById("header-date-chip");
+    if (dateChip) {
+        dateChip.innerHTML = `<i class="fas fa-calendar-day"></i> ${new Date().toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}`;
+    }
+    btnToggleSidebar.setAttribute("aria-expanded", String(window.innerWidth > 900));
     btnToggleSidebar.addEventListener("click", () => {
         if (window.innerWidth <= 900) {
             const isOpen = layarAplikasi.classList.toggle("sidebar-open");
@@ -267,9 +272,20 @@ document.addEventListener("DOMContentLoaded", () => {
         const semuaLinkMenu = document.querySelectorAll(".nav-link");
         semuaLinkMenu.forEach(link => link.classList.remove("active"));
         
-        const activeLink = document.querySelector(`.nav-link[href="${hash}"]`);
+        const activeLink = targetView
+            ? document.querySelector(`.nav-link[href="${hash}"]`)
+            : document.querySelector('.nav-link[href="#dashboard"]');
         if (activeLink) {
             activeLink.classList.add("active");
+            const pageTitleEl = document.getElementById("header-page-title");
+            if (pageTitleEl) {
+                pageTitleEl.textContent = activeLink.textContent.replace(/\s+\d+\s*$/, "").trim();
+            }
+            const groupLabel = activeLink.closest("li")?.dataset?.groupLabel;
+            const groupEl = document.getElementById("header-page-group");
+            if (groupEl) {
+                groupEl.textContent = groupLabel || "Portal Internal";
+            }
         }
 
         // d. Segarkan Dasbor otomatis setiap kali pengguna kembali ke #dashboard setelah inisialisasi

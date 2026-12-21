@@ -2,8 +2,8 @@ import { auth, db } from '../config/firebase.js';
 import {
     addDoc,
     collection,
+    deleteDoc,
     doc,
-    getCountFromServer,
     getDoc,
     getDocs,
     limit,
@@ -13,13 +13,15 @@ import {
     updateDoc,
     where
 } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
-import { tampilkanNotifikasi } from "../utils/ui.js";
-import { pasangImporEkspor } from "../utils/data-transfer.js?v=20261221-4";
+import { tampilkanNotifikasi, wireSubTabs } from "../utils/ui.js";
+import { pasangImporEkspor } from "../utils/data-transfer.js?v=20261221-5";
+import { isChildActive } from "../utils/child-scope.mjs?v=20261221-5";
+import { getTodayShiftInfo, formatShortId } from "../../../js-public/libur-laporan.js?v=20261221-1";
 
 const WIDGETS = [
-    { id: "executive", icon: "fa-chart-pie", title: "Statistik Eksekutif", description: "Total anak asuh, pegawai aktif, dan asrama binaan.", pages: ["anak", "sdm"] },
+    { id: "executive", icon: "fa-chart-pie", title: "Statistik Eksekutif", description: "Total anak asuh aktif, pegawai aktif, dan asrama binaan.", pages: ["anak", "sdm"] },
+    { id: "shift-pengasuh", icon: "fa-calendar-check", title: "Shift Pengasuh Hari Ini", description: "Pengasuh aktif (Loop 10 Hari), jam hadir, dan jadwal serah terima.", pages: ["kegiatan"] },
     { id: "finance-trend", icon: "fa-chart-line", title: "Grafik Tren Keuangan", description: "Pemasukan kas/donasi dan pengeluaran operasional bulan ini.", pages: ["keuangan"] },
-    { id: "audit-log", icon: "fa-shield-halved", title: "Log Aktivitas Kritis (Audit Trail)", description: "Lima aktivitas sensitif terakhir (memerlukan pencatatan server).", pages: ["pengaturan"] },
     { id: "reports", icon: "fa-file-lines", title: "Ringkasan Laporan Konsolidasi", description: "Status laporan evaluasi bulanan setiap asrama.", pages: ["asrama"] },
     { id: "cash-balance", icon: "fa-wallet", title: "Dompet Saldo Berjalan", description: "Saldo kas dan rincian Zakat, Wakaf, serta Infaq Operasional.", pages: ["keuangan"] },
     { id: "pending-donations", icon: "fa-hand-holding-heart", title: "Verifikasi Donasi Tertunda", description: "Bukti transfer dari website yang menunggu verifikasi.", pages: ["keuangan"] },
@@ -30,22 +32,22 @@ const WIDGETS = [
     { id: "urgent-requests", icon: "fa-heart-circle-exclamation", title: "Panggilan Darurat & Harapan", description: "Permintaan Ruang Cerita dan Kotak Harapan.", pages: ["asrama"] },
     { id: "conduct", icon: "fa-award", title: "Rapor Perilaku Mingguan", description: "Ringkasan catatan kebaikan dan pelanggaran.", pages: ["asrama"] },
     { id: "medication-duty", icon: "fa-notes-medical", title: "Jadwal Piket & Medis", description: "Catatan kesehatan dan pengingat piket hari ini.", pages: ["asrama"] },
-    { id: "halaqah-target", icon: "fa-book-quran", title: "Target Setoran Halaqoh", description: "Santri yang sudah menyetor hafalan hari ini.", pages: ["tahfidz", "anak"] },
+    { id: "halaqah-target", icon: "fa-book-quran", title: "Target Setoran Halaqoh", description: "Santri aktif yang sudah menyetor hafalan hari ini.", pages: ["tahfidz", "anak"] },
     { id: "maqbul-radar", icon: "fa-bullseye", title: "Radar Santri Tertinggal", description: "Santri dengan nilai Maqbul berulang untuk evaluasi.", pages: ["tahfidz"] },
     { id: "tasmi", icon: "fa-star", title: "Peta Prestasi Tasmi'", description: "Setoran Tasmi' atau ujian kenaikan juz terbaru.", pages: ["tahfidz"] },
-    { id: "fundraising", icon: "fa-bullseye", title: "Target Donasi Bulanan", description: "Kemajuan donasi dibanding target bulan ini.", pages: ["keuangan"] },
+    { id: "fundraising", icon: "fa-bullseye", title: "Target Donasi Bulanan", description: "Kemajuan donasi/pemasukan bulan ini dibanding target.", pages: ["keuangan"] },
     { id: "donor-followup", icon: "fa-user-clock", title: "Radar Donatur Pasif", description: "Donatur yang tidak tercatat berdonasi lebih dari 3 bulan.", pages: ["keuangan"] },
     { id: "zakat-anniversary", icon: "fa-calendar-check", title: "Kalender Haul Zakat", description: "Pengingat tahunan bagi donatur Zakat Maal.", pages: ["keuangan"] },
     { id: "daily-menu", icon: "fa-utensils", title: "Menu Hari Ini", description: "Menu masak dan jumlah porsi yang dibutuhkan.", pages: ["anak", "asrama"] },
-    { id: "allergies", icon: "fa-kit-medical", title: "Peringatan Alergi", description: "Anak yang catatan medisnya menyebut alergi.", pages: ["anak", "asrama"] },
+    { id: "allergies", icon: "fa-kit-medical", title: "Peringatan Alergi", description: "Anak aktif yang catatan medisnya menyebut alergi.", pages: ["anak", "asrama"] },
     { id: "food-stock", icon: "fa-boxes-stacked", title: "Status Stok Pangan", description: "Peringatan stok beras, gas, dan minyak.", pages: ["mikro"] },
     { id: "asset-maintenance", icon: "fa-wrench", title: "Perawatan Aset Rutin", description: "Pengingat servis aset berkala.", pages: ["mikro"] },
     { id: "visitors", icon: "fa-id-badge", title: "Monitor Tamu Aktif", description: "Tamu atau wali santri yang masih berada di area yayasan.", pages: ["mikro"] },
     { id: "courier-log", icon: "fa-box", title: "Log Paket Kurir", description: "Paket dan dokumen yang dititipkan di pos.", pages: ["mikro"] },
     { id: "memorization-tree", icon: "fa-seedling", title: "Pohon Hafalanku", description: "Visualisasi pertumbuhan setoran hafalan (khusus Anak Asuh).", pages: ["portal-anak"] },
-    { id: "savings", icon: "fa-piggy-bank", title: "Progress Tabungan Anak", description: "Saldo tabungan riil anak & target barang impian.", pages: ["portal-anak"] }
+    { id: "savings", icon: "fa-piggy-bank", title: "Progress Tabungan Anak", description: "Saldo tabungan riil anak & target barang impian.", pages: ["keuangan"] }
 ];
-const SUPER_ADMIN_DEFAULT_HIDDEN = new Set(["audit-log", "memorization-tree"]);
+const SUPER_ADMIN_DEFAULT_HIDDEN = new Set(["memorization-tree"]);
 
 const DEFAULT_ROLES = [
     "Super Admin", "Tata Usaha", "Bendahara", "Pengasuh",
@@ -106,11 +108,11 @@ const DASHBOARD_DATA_FORMS = [
         { key: "title", label: "Isi / nama paket", type: "text", required: true },
         { key: "details", label: "Nama kurir / catatan", type: "text", required: true }
     ] },
-    { type: "savings", widget: "savings", page: "portal-anak", label: "Progress tabungan", fields: [
+    { type: "savings", widget: "savings", page: "keuangan", label: "Target tabungan anak", fields: [
         { key: "name", label: "Nama anak", type: "text", required: true },
         { key: "title", label: "Barang impian", type: "text", required: true },
         { key: "amount", label: "Target tabungan (Rp)", type: "number", min: 1, required: true },
-        { key: "threshold", label: "Tabungan terkumpul (Rp)", type: "number", min: 0, required: true }
+        { key: "threshold", label: "Saldo awal manual (Rp, opsional jika pakai Transaksi Tabungan)", type: "number", min: 0, required: false }
     ] },
     { type: "zakat_haul", widget: "zakat-anniversary", page: "keuangan", label: "Jadwal haul zakat", fields: [
         { key: "name", label: "Nama donatur", type: "text", required: true },
@@ -133,6 +135,8 @@ const PAGE_LABELS = {
     mikro: "Operasional",
     asrama: "Asrama",
     tahfidz: "Tahfidz",
+    inventaris: "Inventaris Asrama",
+    kegiatan: "Kegiatan & Asrama Putri",
     "portal-anak": "Portal Anak"
 };
 function getTodayYmd() {
@@ -168,12 +172,14 @@ function filterOperationalEmployees(employees) {
     return employees.filter((emp) => {
         const roles = employeeRoles(emp);
         return emp.jenis_akun !== "anak"
+            && emp.jenis_akun !== "impor"
             && !roles.includes("Anak Asuh")
             && !roles.includes("Super Admin");
     });
 }
 
 let dashboardRefreshInFlight = false;
+let activeDashboardTab = "dash-overview";
 
 function canAccessPage(page) {
     const link = document.querySelector(`.nav-link[href="#${page}"]`);
@@ -277,24 +283,57 @@ function financeTrend(cash, donations, todayYmd, monthYmd) {
         if (day >= 0 && day < daysInMonth) incoming[day] += Number(item.nominal) || 0;
     });
     const max = Math.max(...incoming, ...outgoing, 1);
-    const toPoints = (values) => values.map((value, index) =>
-        `${(index / Math.max(1, daysInMonth - 1)) * 300},${78 - (value / max) * 68}`).join(" ");
+    const pt = (val, index) => `${((index / Math.max(1, daysInMonth - 1)) * 300).toFixed(1)},${(78 - (val / max) * 66).toFixed(1)}`;
+    const inPoints = incoming.map(pt).join(" ");
+    const outPoints = outgoing.map(pt).join(" ");
+    const inAreaPoints = `0,78 ${inPoints} 300,78`;
     const totalIn = incoming.reduce((sum, value) => sum + value, 0);
     const totalOut = outgoing.reduce((sum, value) => sum + value, 0);
     return `<svg class="dashboard-line-chart" viewBox="0 0 300 88" role="img" aria-label="Grafik pemasukan dan pengeluaran harian bulan ini">
+        <defs>
+            <linearGradient id="dashInArea" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#0f766e" stop-opacity="0.24"></stop>
+                <stop offset="100%" stop-color="#0f766e" stop-opacity="0.0"></stop>
+            </linearGradient>
+        </defs>
+        <line x1="0" y1="12" x2="300" y2="12"></line>
+        <line x1="0" y1="45" x2="300" y2="45"></line>
         <line x1="0" y1="78" x2="300" y2="78"></line>
-        <polyline class="dashboard-line-in" points="${toPoints(incoming)}"></polyline>
-        <polyline class="dashboard-line-out" points="${toPoints(outgoing)}"></polyline>
+        <polygon points="${inAreaPoints}" fill="url(#dashInArea)"></polygon>
+        <polyline class="dashboard-line-in" points="${inPoints}"></polyline>
+        <polyline class="dashboard-line-out" points="${outPoints}"></polyline>
     </svg>
     <div class="dashboard-chart-legend"><span><i class="dashboard-line-in-key"></i>Pemasukan ${money(totalIn)}</span><span><i class="dashboard-line-out-key"></i>Pengeluaran ${money(totalOut)}</span></div>
     <small class="dashboard-muted">Grafik per hari (Kas Masuk + Donasi Disetujui) · ${new Date().toLocaleDateString("id-ID", { month: "long", year: "numeric" })}</small>`;
+}
+
+function computeMonthlyFinanceTotals(cash, donations, monthYmd) {
+    const linkedDonationIds = new Set();
+    let totalIn = 0;
+    let totalOut = 0;
+    cash.filter((item) => String(item.tanggal || "").slice(0, 7) === monthYmd).forEach((item) => {
+        const nominal = Number(item.nominal) || 0;
+        if (item.jenis === "Keluar") totalOut += nominal;
+        else if (item.jenis === "Masuk") {
+            totalIn += nominal;
+            if (item.donasi_id) linkedDonationIds.add(item.donasi_id);
+        }
+    });
+    donations.filter((item) =>
+        item.status === "Disetujui"
+        && !linkedDonationIds.has(item.id)
+        && String(item.tanggal || "").slice(0, 7) === monthYmd
+    ).forEach((item) => {
+        totalIn += Number(item.nominal) || 0;
+    });
+    return { totalIn, totalOut };
 }
 
 function buildWidget(widget, data, user) {
     const TODAY = getTodayYmd();
     const MONTH = getCurrentMonthYmd();
     const WEEK_START = getWeekStartDate();
-    const children = data.children || [];
+    const children = (data.children || []).filter(isChildActive);
     const employees = filterOperationalEmployees(data.employees || []);
     const cash = data.cash || [];
     const donations = data.donations || [];
@@ -307,23 +346,29 @@ function buildWidget(widget, data, user) {
     const savingsTx = data.savingsTransactions || [];
     const currentMonthCash = cash.filter((item) => String(item.tanggal || "").slice(0, 7) === MONTH);
     const currentMonthDonations = donations.filter((item) => String(item.tanggal || "").slice(0, 7) === MONTH);
-    const approvals = currentMonthDonations.filter((item) => item.status === "Disetujui");
 
     switch (widget.id) {
         case "executive": {
             const dorms = uniqueDormitories(children);
             const childCount = children.length;
             const employeeCount = employees.length;
-            return `${metric(childCount, "Anak asuh")}${metric(employeeCount, "Pegawai aktif")}${metric(dorms.size, "Asrama terdata")}`;
+            return `${metric(childCount, "Anak asuh aktif")}${metric(employeeCount, "Pegawai aktif")}${metric(dorms.size, "Asrama terdata")}`;
+        }
+        case "shift-pengasuh": {
+            const shift = getTodayShiftInfo();
+            return `
+                ${metric(shift.name, `${shift.code} · Hari ke-${shift.dayInShift}/10`)}
+                <ul class="dashboard-list">
+                    <li><strong>Jam Hadir Hari Ini</strong><small>${escapeHtml(shift.dutyHoursLabel)}</small></li>
+                    <li><strong>Periode Shift</strong><small>${escapeHtml(formatShortId(shift.startYmd))} – ${escapeHtml(formatShortId(shift.endYmd))}</small></li>
+                    <li><strong>Serah Terima Berikutnya</strong><small>${escapeHtml(shift.nextPengasuh)} (mulai ${escapeHtml(formatShortId(shift.nextStartYmd))})</small></li>
+                </ul>
+                <a class="dashboard-shift-link" href="#kegiatan"><i class="fas fa-arrow-right"></i> Buka Jadwal &amp; Laporan Shift</a>
+            `;
         }
         case "finance-trend": {
             return financeTrend(currentMonthCash, currentMonthDonations, TODAY, MONTH);
         }
-        case "audit-log":
-            return rowList(latest(data.audit || []).map((item) => ({
-                title: item.action || item.aksi || item.event || "Aktivitas tercatat",
-                detail: [item.actor_name || item.nama, item.target, dateForRecord(item)?.toLocaleString("id-ID")].filter(Boolean).join(" · ")
-            })), "Belum ada catatan audit. Aktivitas sistem belum dicatat ke audit_logs.");
         case "reports":
         {
             const dormMap = uniqueDormitories(children);
@@ -373,7 +418,8 @@ function buildWidget(widget, data, user) {
             if (!employeeIsSuperAdmin(user)) {
                 return `${metric(todayRecords.length ? "Hadir" : "Belum", "Presensi Anda hari ini")}${todayRecords[0]?.waktu ? `<p class="dashboard-muted">Waktu presensi: ${escapeHtml(todayRecords[0].waktu)}</p>` : ""}`;
             }
-            const present = new Set(todayRecords.map((item) => item.pegawai_uid));
+            const opIds = new Set(employees.map((item) => item.id));
+            const present = new Set(todayRecords.map((item) => item.pegawai_uid).filter((uid) => opIds.has(uid)));
             const percent = employees.length ? Math.round(present.size / employees.length * 100) : 0;
             const absent = employees.filter((item) => !present.has(item.id)).slice(0, 5);
             return `${metric(`${percent}%`, `${present.size} dari ${employees.length} pegawai hadir`)}${rowList(absent.map((item) => ({ title: item.nama || item.email || "Pegawai", detail: "Belum presensi hari ini" })), "Semua pegawai sudah presensi.")}`;
@@ -486,10 +532,10 @@ function buildWidget(widget, data, user) {
         }
         case "fundraising": {
             const target = Number(data.dashboardSettings?.targets?.donationTarget) || 0;
-            const total = approvals.reduce((sum, item) => sum + (Number(item.nominal) || 0), 0);
+            const { totalIn: total } = computeMonthlyFinanceTotals(currentMonthCash, currentMonthDonations, MONTH);
             return target
-                ? `${metric(`${Math.min(100, Math.round(total / target * 100))}%`, `${money(total)} dari ${money(target)}`)}<progress max="100" value="${Math.min(100, total / target * 100)}"></progress>`
-                : `${metric(money(total), "Donasi disetujui bulan ini")}${unavailable("Target bulanan belum diatur oleh Super Admin.")}`;
+                ? `${metric(`${Math.min(100, Math.round(total / target * 100))}%`, `${money(total)} dari ${money(target)}`)}<progress max="100" value="${Math.min(100, total / target * 100)}"></progress><small class="dashboard-muted">Total kas masuk + donasi disetujui bulan ini.</small>`
+                : `${metric(money(total), "Pemasukan & donasi bulan ini")}${unavailable("Target bulanan belum diatur oleh Super Admin.")}`;
         }
         case "donor-followup": {
             const latestByDonor = new Map();
@@ -721,13 +767,14 @@ function renderSettingsPanel(root, roles, selectedRole, selectedWidgets, configu
     });
 }
 
-function renderDataEntryPanel(root, forms, employee) {
+function renderDataEntryPanel(root, forms, employee, dashboardDataMap = {}) {
     if (!forms.length) return;
+    const isSuperAdmin = employeeIsSuperAdmin(employee);
     const panel = document.createElement("section");
     panel.className = "card dashboard-data-entry";
     panel.innerHTML = `
         <div class="dashboard-settings-heading">
-            <div><p class="dashboard-eyebrow">DATA WIDGET</p><h3>Catat data operasional</h3>
+            <div><p class="dashboard-eyebrow">DATA WIDGET</p><h3>Catat &amp; kelola data operasional</h3>
                 <p class="dashboard-muted">Data yang disimpan akan dipakai untuk memperbarui widget sesuai hak akses jabatan.</p></div>
             <i class="fas fa-clipboard-list"></i>
         </div>
@@ -736,10 +783,12 @@ function renderDataEntryPanel(root, forms, employee) {
         </label>
         <form id="dashboard-data-form" class="dashboard-data-form"></form>
         <button id="dashboard-save-data" class="btn-primary" type="submit" form="dashboard-data-form">Simpan Data</button>
+        <div id="dashboard-records-list" class="dashboard-records-list"></div>
     `;
     root.appendChild(panel);
     const select = panel.querySelector("#dashboard-data-type");
     const form = panel.querySelector("#dashboard-data-form");
+    const recordsContainer = panel.querySelector("#dashboard-records-list");
     forms.forEach((definition) => {
         const option = document.createElement("option");
         option.value = definition.type;
@@ -759,7 +808,7 @@ function renderDataEntryPanel(root, forms, employee) {
         label: "Data widget dasbor",
         queryBuilder: () => {
             const constraints = [where("type", "==", select.value)];
-            if (select.value === "savings" && employee?.nama && !employeeIsSuperAdmin(employee)) {
+            if (select.value === "savings" && employee?.nama && !isSuperAdmin && !canAccessPage("keuangan")) {
                 constraints.push(where("name", "==", employee.nama));
             }
             return query(collection(db, "dashboard_data"), ...constraints);
@@ -768,11 +817,57 @@ function renderDataEntryPanel(root, forms, employee) {
             if (record.type !== select.value) {
                 throw new Error(`Jenis data pada baris ${index + 1} berbeda dengan pilihan formulir.`);
             }
-            if (record.type === "savings" && !employeeIsSuperAdmin(employee || {}) && record.name !== employee?.nama) {
+            if (record.type === "savings" && !isSuperAdmin && !canAccessPage("keuangan") && record.name !== employee?.nama) {
                 throw new Error(`Data tabungan baris ${index + 1} hanya dapat diimpor untuk nama Anda sendiri.`);
             }
         }
     });
+
+    const renderExistingRecords = () => {
+        const currentType = select.value;
+        const definition = forms.find((item) => item.type === currentType);
+        const list = latest(dashboardDataMap[currentType] || [], 12);
+        if (!list.length) {
+            recordsContainer.innerHTML = `<h4>Data tersimpan (${escapeHtml(definition?.label || currentType)})</h4><p class="dashboard-muted">Belum ada catatan untuk jenis data ini.</p>`;
+            return;
+        }
+        recordsContainer.innerHTML = `
+            <h4>Data tersimpan (${escapeHtml(definition?.label || currentType)} · ${list.length} terbaru)</h4>
+            ${list.map((item) => {
+                const heading = [item.name, item.title].filter(Boolean).join(" · ") || definition?.label || "Catatan";
+                const meta = [
+                    item.date,
+                    item.amount !== undefined ? `${item.amount}${item.category ? ` ${item.category}` : ""}` : "",
+                    item.status ? `Status: ${item.status}` : "",
+                    item.details
+                ].filter(Boolean).join(" · ");
+                return `
+                    <div class="dashboard-record-row">
+                        <div>
+                            <strong>${escapeHtml(heading)}</strong>
+                            ${meta ? `<small>${escapeHtml(meta)}</small>` : ""}
+                        </div>
+                        ${isSuperAdmin ? `<button type="button" class="btn-icon text-danger" data-delete-dash-record="${escapeHtml(item.id)}" title="Hapus data"><i class="fas fa-trash"></i></button>` : ""}
+                    </div>
+                `;
+            }).join("")}
+        `;
+        recordsContainer.querySelectorAll("[data-delete-dash-record]").forEach((btn) => {
+            btn.addEventListener("click", async () => {
+                if (!confirm("Hapus catatan operasional ini?")) return;
+                btn.disabled = true;
+                try {
+                    await deleteDoc(doc(db, "dashboard_data", btn.dataset.deleteDashRecord));
+                    tampilkanNotifikasi("Catatan operasional dihapus.", "success");
+                    await initDashboard();
+                } catch (error) {
+                    console.error("Gagal menghapus catatan operasional:", error);
+                    tampilkanNotifikasi("Gagal menghapus data. Periksa hak akses Firestore.", "error");
+                    btn.disabled = false;
+                }
+            });
+        });
+    };
 
     const renderFields = () => {
         const definition = forms.find((item) => item.type === select.value);
@@ -791,6 +886,7 @@ function renderDataEntryPanel(root, forms, employee) {
             wrapper.appendChild(input);
             form.appendChild(wrapper);
         });
+        renderExistingRecords();
     };
     select.addEventListener("change", renderFields);
     renderFields();
@@ -820,7 +916,11 @@ function renderDataEntryPanel(root, forms, employee) {
             };
             definition.fields.forEach((field) => {
                 const input = form.elements.namedItem(field.key);
-                record[field.key] = field.type === "number" ? Number(input.value) : input.value.trim();
+                if (field.type === "number") {
+                    record[field.key] = input.value === "" ? 0 : Number(input.value);
+                } else {
+                    record[field.key] = input.value.trim();
+                }
             });
             await addDoc(collection(db, "dashboard_data"), record);
             tampilkanNotifikasi("Data widget berhasil disimpan.", "success");
@@ -842,19 +942,31 @@ export async function initDashboard() {
     dashboardRefreshInFlight = true;
     dashboardView.innerHTML = `
         <div class="dashboard-heading">
-            <div><p class="dashboard-eyebrow">RINGKASAN YAYASAN</p><h2>Dasbor Pegawai</h2>
-                <p class="dashboard-muted">Informasi operasional sesuai jabatan dan hak akses Anda.</p></div>
+            <div><p class="dashboard-eyebrow">RINGKASAN YAYASAN</p><h2>Dasbor Utama</h2>
+                <p class="dashboard-muted">Pantauan operasional sesuai jabatan dan hak akses Anda.</p></div>
             <div class="dashboard-header-actions">
                 <span class="dashboard-today">${new Date().toLocaleDateString("id-ID", { dateStyle: "full" })}</span>
                 <button type="button" id="dashboard-refresh-btn" class="dashboard-refresh-btn"><i class="fas fa-rotate-right"></i> Segarkan</button>
             </div>
         </div>
-        <div id="dashboard-grid" class="dashboard-grid"><div class="card">Memuat widget...</div></div>
+        <div id="dashboard-subtabs" class="subtabs hidden" role="tablist">
+            <button type="button" class="subtab-btn is-active" data-subtab-target="dash-overview" role="tab"><i class="fas fa-grip"></i> Ringkasan</button>
+            <button type="button" class="subtab-btn hidden" id="dash-tab-btn-data" data-subtab-target="dash-data" role="tab"><i class="fas fa-clipboard-list"></i> Data Operasional</button>
+            <button type="button" class="subtab-btn hidden" id="dash-tab-btn-settings" data-subtab-target="dash-settings" role="tab"><i class="fas fa-sliders"></i> Atur Widget</button>
+        </div>
+        <div data-subtab-panel="dash-overview">
+            <div id="dashboard-grid" class="dashboard-grid"><div class="card dashboard-empty">Memuat widget...</div></div>
+        </div>
+        <div data-subtab-panel="dash-data" id="dashboard-data-slot" class="hidden"></div>
+        <div data-subtab-panel="dash-settings" id="dashboard-settings-slot" class="hidden"></div>
     `;
     dashboardView.querySelector("#dashboard-refresh-btn")?.addEventListener("click", () => {
         initDashboard();
     });
     const grid = dashboardView.querySelector("#dashboard-grid");
+    const dataSlot = dashboardView.querySelector("#dashboard-data-slot");
+    const settingsSlot = dashboardView.querySelector("#dashboard-settings-slot");
+    const subtabsBar = dashboardView.querySelector("#dashboard-subtabs");
 
     try {
         const [employeeSnapshot, widgetSettingsSnapshot, accessSettingsSnapshot] = await Promise.all([
@@ -899,11 +1011,17 @@ export async function initDashboard() {
                         ).map((widget) => widget.id);
                 }
             });
-            renderSettingsPanel(dashboardView, roleNames, employee.role, selectedByRole, configuredRoles, widgetSettings);
+            renderSettingsPanel(settingsSlot, roleNames, employee.role, selectedByRole, configuredRoles, widgetSettings);
+            dashboardView.querySelector("#dash-tab-btn-settings")?.classList.remove("hidden");
+            subtabsBar?.classList.remove("hidden");
         }
 
         if (!visibleWidgets.length) {
-            grid.innerHTML = `<div class="card dashboard-empty">Belum ada widget yang diaktifkan untuk jabatan Anda. ${isSuperAdmin ? "Centang widget pada panel pengaturan di bawah untuk menampilkannya." : "Hubungi Super Admin."}</div>`;
+            grid.innerHTML = `<div class="card dashboard-empty">Belum ada widget yang diaktifkan untuk jabatan Anda. ${isSuperAdmin ? "Buka tab Atur Widget untuk menampilkan widget." : "Hubungi Super Admin."}</div>`;
+            wireSubTabs(dashboardView, { defaultTab: activeDashboardTab });
+            dashboardView.querySelectorAll("[data-subtab-target]").forEach((btn) => {
+                btn.addEventListener("click", () => { activeDashboardTab = btn.dataset.subtabTarget; });
+            });
             return;
         }
 
@@ -922,8 +1040,7 @@ export async function initDashboard() {
             journals: [],
             tahfidz: [],
             requests: [],
-            savingsTransactions: [],
-            audit: []
+            savingsTransactions: []
         };
         const jobs = [];
         const load = (key, collectionName, allowed, ownAttendance = false) => {
@@ -965,15 +1082,12 @@ export async function initDashboard() {
             })
                 .catch((error) => { data.errors = { ...data.errors, requests: error }; }));
         }
-        if (isSuperAdmin && visibleWidgets.some((widget) => widget.id === "audit-log")) {
-            load("audit", "audit_logs", true);
-        }
         const enabledForms = DASHBOARD_DATA_FORMS.filter((definition) =>
             visibleWidgets.some((widget) => widget.id === definition.widget)
             && (isSuperAdmin || canAccessPage(definition.page)));
         const enabledTypes = [...new Set(enabledForms.map((definition) => definition.type))];
         enabledTypes.forEach((type) => {
-            const ownOnly = type === "savings" && !isSuperAdmin;
+            const ownOnly = type === "savings" && !isSuperAdmin && !canAccessPage("keuangan");
             jobs.push(loadDashboardData(type, employee, ownOnly)
                 .then((records) => { data.dashboardData[type] = records; })
                 .catch((error) => { data.errors = { ...data.errors, [`dashboard_data:${type}`]: error }; }));
@@ -989,12 +1103,49 @@ export async function initDashboard() {
             mikro: ["passes", "repairs"],
             asrama: ["journals", "requests"],
             tahfidz: ["tahfidz"],
-            pengaturan: ["audit"],
             "portal-anak": ["tahfidz"]
+        };
+        const featuredIds = new Set(["executive", "finance-trend", "shift-pengasuh"]);
+        const wideIds = new Set(["finance-trend", "executive", "cash-balance", "conduct", "savings"]);
+        const toneMap = {
+            executive: "is-emerald",
+            "shift-pengasuh": "is-gold",
+            "finance-trend": "is-emerald",
+            "cash-balance": "is-gold",
+            "pending-donations": "is-amber",
+            "low-balance": "is-rose",
+            attendance: "is-sky",
+            "gate-pass": "is-amber",
+            "repair-queue": "is-rose",
+            "urgent-requests": "is-rose",
+            conduct: "is-emerald",
+            "medication-duty": "is-sky",
+            "halaqah-target": "is-emerald",
+            "maqbul-radar": "is-rose",
+            tasmi: "is-gold",
+            fundraising: "is-gold",
+            "donor-followup": "is-amber",
+            "zakat-anniversary": "is-gold",
+            "daily-menu": "is-amber",
+            allergies: "is-rose",
+            "food-stock": "is-amber",
+            "asset-maintenance": "is-sky",
+            visitors: "is-sky",
+            "courier-log": "is-slate",
+            "memorization-tree": "is-emerald",
+            savings: "is-gold",
+            reports: "is-sky"
         };
         visibleWidgets.forEach((widget) => {
             const card = document.createElement("article");
-            card.className = "card dashboard-widget";
+            const extraClasses = [
+                "card",
+                "dashboard-widget",
+                `widget-${widget.id}`,
+                featuredIds.has(widget.id) ? "is-featured" : "",
+                wideIds.has(widget.id) ? "is-wide" : ""
+            ].filter(Boolean).join(" ");
+            card.className = extraClasses;
             const failedSource = widget.pages.find((page) =>
                 (pageSources[page] || []).some((source) => data.errors?.[source]));
             const failedForm = enabledForms.find((definition) =>
@@ -1004,7 +1155,8 @@ export async function initDashboard() {
                 : failedForm
                     ? unavailable("Gagal memuat data widget. Periksa Rules Firestore untuk dashboard_data.")
                     : buildWidget(widget, data, employee);
-            card.innerHTML = `<div class="dashboard-widget-heading"><div><h3>${escapeHtml(widget.title)}</h3><p>${escapeHtml(widget.description)}</p></div><i class="fas ${escapeHtml(widget.icon || "fa-chart-simple")}"></i></div><div class="dashboard-widget-content">${content}</div>`;
+            const tone = toneMap[widget.id] || "is-emerald";
+            card.innerHTML = `<div class="dashboard-widget-heading"><div><h3>${escapeHtml(widget.title)}</h3><p>${escapeHtml(widget.description)}</p></div><span class="widget-icon-pill ${tone}"><i class="fas ${escapeHtml(widget.icon || "fa-chart-simple")}"></i></span></div><div class="dashboard-widget-content">${content}</div>`;
             card.querySelectorAll("[data-dashboard-id]").forEach((button) => {
                 button.addEventListener("click", async () => {
                     button.disabled = true;
@@ -1024,7 +1176,19 @@ export async function initDashboard() {
             });
             grid.appendChild(card);
         });
-        renderDataEntryPanel(dashboardView, enabledForms, employee);
+        renderDataEntryPanel(dataSlot, enabledForms, employee, data.dashboardData);
+        if (enabledForms.length) {
+            dashboardView.querySelector("#dash-tab-btn-data")?.classList.remove("hidden");
+            subtabsBar?.classList.remove("hidden");
+        }
+        const safeTab = (activeDashboardTab === "dash-data" && !enabledForms.length)
+            || (activeDashboardTab === "dash-settings" && !isSuperAdmin)
+            ? "dash-overview"
+            : activeDashboardTab;
+        wireSubTabs(dashboardView, { defaultTab: safeTab });
+        dashboardView.querySelectorAll("[data-subtab-target]").forEach((btn) => {
+            btn.addEventListener("click", () => { activeDashboardTab = btn.dataset.subtabTarget; });
+        });
     } catch (error) {
         console.error("Gagal memuat dasbor:", error);
         grid.innerHTML = `<div class="card dashboard-empty">Dasbor gagal dimuat. Periksa koneksi dan izin akses Firebase.</div>`;

@@ -82,9 +82,11 @@ function mountCollectionToolbar(root, beforeSelector) {
             <span>Pilih data</span>
             <select data-transfer-collection></select>
         </label>
-        <button type="button" class="btn-primary" data-export-json>Ekspor JSON</button>
-        <button type="button" class="btn-primary" data-export-xlsx>Ekspor Excel</button>
-        <label class="btn-primary data-import-label" for="${groupId}-file">Impor JSON / Excel</label>
+        <div class="data-transfer-actions">
+            <button type="button" class="btn-secondary btn-sm" data-export-json><i class="fas fa-file-code"></i> Ekspor JSON</button>
+            <button type="button" class="btn-secondary btn-sm" data-export-xlsx><i class="fas fa-file-excel"></i> Ekspor Excel</button>
+            <label class="btn-secondary btn-sm data-import-label" for="${groupId}-file"><i class="fas fa-file-arrow-up"></i> Impor JSON / Excel</label>
+        </div>
         <input id="${groupId}-file" type="file" accept=".json,.xlsx,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-import hidden>
     `;
 
@@ -233,6 +235,13 @@ async function importCollectionFile(config, file) {
             sanitized.created_at = config.serverTimestampFields?.includes("created_at")
                 ? serverTimestamp()
                 : new Date();
+            if (config.defaultFields && typeof config.defaultFields === "object") {
+                Object.entries(config.defaultFields).forEach(([key, val]) => {
+                    if (sanitized[key] === undefined || sanitized[key] === "") {
+                        sanitized[key] = val;
+                    }
+                });
+            }
             if (config.ownerField) sanitized[config.ownerField] = auth.currentUser.uid;
             for (const field of config.numberFields || []) {
                 if (typeof sanitized[field] === "string" && !sanitized[field].trim()) {
@@ -493,8 +502,10 @@ export function pasangEksporSaja({
     toolbar.className = "data-transfer-toolbar";
     toolbar.innerHTML = `
         <strong class="data-transfer-title">Ekspor — ${label}</strong>
-        <button type="button" class="btn-primary" data-export-json>Ekspor JSON</button>
-        <button type="button" class="btn-primary" data-export-xlsx>Ekspor Excel</button>
+        <div class="data-transfer-actions">
+            <button type="button" class="btn-secondary btn-sm" data-export-json><i class="fas fa-file-code"></i> Ekspor JSON</button>
+            <button type="button" class="btn-secondary btn-sm" data-export-xlsx><i class="fas fa-file-excel"></i> Ekspor Excel</button>
+        </div>
     `;
     const insertBefore = beforeSelector ? root.querySelector(beforeSelector) : root.children[1] || null;
     const parent = insertBefore?.parentElement || root;

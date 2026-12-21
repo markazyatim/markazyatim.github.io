@@ -6,6 +6,12 @@ function normalizeAssignment(value) {
         .toLocaleLowerCase("id-ID");
 }
 
+export function isChildActive(childData = {}) {
+    const status = normalizeAssignment(childData?.status);
+    if (!status) return true;
+    return !/\b(alumni|tidak aktif|nonaktif|keluar)\b/i.test(status);
+}
+
 function assignmentNames(value) {
     return String(value || "")
         .split(/[;,]/)
@@ -19,14 +25,17 @@ export function isChildScopeRestricted(context) {
     return !roles.includes("Super Admin") && roles.some((role) => role === "Musyrif" || role === "Pengasuh");
 }
 
-export function filterChildrenForEmployee(children, context) {
+export function filterChildrenForEmployee(children, context, { includeInactive = false } = {}) {
+    const activeChildren = includeInactive
+        ? children
+        : children.filter(({ data = {} }) => isChildActive(data));
     const employee = context?.employee || {};
     const roles = Array.isArray(employee.roles) ? employee.roles : [employee.role].filter(Boolean);
-    if (!isChildScopeRestricted(context)) return children;
+    if (!isChildScopeRestricted(context)) return activeChildren;
 
     const employeeName = normalizeAssignment(employee.nama);
     const employeeDorm = normalizeAssignment(employee.asrama);
-    return children.filter(({ data = {} }) => {
+    return activeChildren.filter(({ data = {} }) => {
         const assignedMusyrifs = assignmentNames(data.musyrif || data.halaqoh);
         const isAssignedMusyrif = roles.includes("Musyrif")
             && (data.musyrif_uid === context.uid

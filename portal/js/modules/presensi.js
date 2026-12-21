@@ -12,7 +12,7 @@ import {
 import { uploadImageToCloudinary } from "../config/cloud.js";
 import { ambilLokasiGPS } from "../utils/hardware.js";
 import { setTombolLoading, tampilkanNotifikasi } from "../utils/ui.js";
-import { pasangEksporSaja } from "../utils/data-transfer.js?v=20261221-4";
+import { pasangEksporSaja } from "../utils/data-transfer.js?v=20261221-5";
 
 const KUNCI_KONFIGURASI = "presensi";
 const KOLEKSI_PRESENSI = "presensi_pegawai";
@@ -39,7 +39,7 @@ export async function initPresensi() {
         <div class="presensi-heading">
             <div>
                 <p class="presensi-eyebrow">KEHADIRAN PEGAWAI</p>
-                <h2>Presensi Harian</h2>
+                <h2>Presensi Pegawai</h2>
                 <p class="text-muted">Catat kehadiran dengan waktu dan verifikasi lokasi/kamera sesuai pengaturan yayasan.</p>
             </div>
             <div class="presensi-date"><i class="fas fa-calendar-day"></i> ${new Date().toLocaleDateString("id-ID", { dateStyle: "full" })}</div>

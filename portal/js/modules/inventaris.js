@@ -8,7 +8,7 @@ import {
     writeBatch
 } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 import { escapeHtml, tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js';
-import { pasangEksporSaja } from '../utils/data-transfer.js?v=20261221-4';
+import { pasangEksporSaja } from '../utils/data-transfer.js?v=20261221-5';
 
 const INVENTORY_COLLECTION = "inventaris";
 const PUBLIC_INVENTORY_COLLECTION = "inventaris_publik";

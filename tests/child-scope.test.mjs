@@ -43,3 +43,18 @@ test("missing Pengasuh assignment returns no children, while unrestricted roles 
         employee: { roles: ["Super Admin"] }
     }), children);
 });
+
+test("excludes Alumni / Tidak Aktif children by default unless includeInactive is true", () => {
+    const withInactive = [
+        ...children,
+        { id: "child-5", data: { nama: "Eka", asrama: "Putri", status: "Alumni / Tidak Aktif" } }
+    ];
+    assert.deepEqual(filterChildrenForEmployee(withInactive, {
+        uid: "admin-1",
+        employee: { roles: ["Super Admin"] }
+    }).map(({ id }) => id), ["child-1", "child-2", "child-3", "child-4"]);
+    assert.deepEqual(filterChildrenForEmployee(withInactive, {
+        uid: "admin-1",
+        employee: { roles: ["Super Admin"] }
+    }, { includeInactive: true }).map(({ id }) => id), ["child-1", "child-2", "child-3", "child-4", "child-5"]);
+});

@@ -29,7 +29,8 @@ export function daftarJabatanPortal() {
 
 /**
  * Fungsi untuk menyembunyikan menu di Sidebar yang tidak sesuai jabatan
- * @param {string} roleUser - Jabatan pegawai yang sedang login
+ * serta otomatis menyembunyikan label grup bila seluruh item di dalamnya tersembunyi.
+ * @param {string|string[]} roleUser - Jabatan pegawai yang sedang login
  */
 export function terapkanHakAkses(roleUser) {
     const roles = (Array.isArray(roleUser) ? roleUser : [roleUser]).filter(Boolean);
@@ -45,28 +46,38 @@ export function terapkanHakAkses(roleUser) {
                     : DAFTAR_IZIN_MENU[role] || ["dashboard"])
             ])].filter((page) => page !== "pengaturan" && page !== "konten-publik");
 
-    // 2. Ambil semua link menu di Sidebar
+    const groupVisibility = new Map();
     const semuaMenu = document.querySelectorAll(".nav-menu li");
 
     semuaMenu.forEach((liElement) => {
+        if (liElement.classList.contains("nav-group-label")) return;
         const link = liElement.querySelector("a");
-        // Ambil nama menu dari href, contoh "#sdm" menjadi "sdm"
-        const namaMenu = link.getAttribute("href").substring(1);
-
-        // Jangan sembunyikan tombol logout
+        if (!link) return;
+        const href = link.getAttribute("href") || "";
+        const namaMenu = href.startsWith("#") ? href.substring(1) : "";
         if (namaMenu === "logout") return;
 
-        // 3. Jika nama menu TIDAK ADA di dalam daftar izin, sembunyikan!
-        if (!menuDiizinkan.includes(namaMenu)) {
-            liElement.style.display = "none";
-        } else {
-            liElement.style.display = "block";
+        const isAllowed = menuDiizinkan.includes(namaMenu);
+        liElement.style.display = isAllowed ? "block" : "none";
+
+        const group = liElement.dataset.group;
+        if (group && isAllowed) {
+            groupVisibility.set(group, true);
         }
     });
 
-    // 4. Sinkronkan tombol Kotak Masuk di header dengan izin menu email
+    document.querySelectorAll(".nav-menu li.nav-group-label").forEach((labelEl) => {
+        const group = labelEl.dataset.group;
+        labelEl.style.display = groupVisibility.get(group) ? "block" : "none";
+    });
+
+    // Sinkronkan tombol Kotak Masuk & link Profil di header dengan izin menu
     const headerInboxBtn = document.getElementById("header-inbox-button");
     if (headerInboxBtn) {
         headerInboxBtn.classList.toggle("hidden", !menuDiizinkan.includes("email"));
+    }
+    const headerProfileLink = document.querySelector("a.user-profile");
+    if (headerProfileLink) {
+        headerProfileLink.style.pointerEvents = menuDiizinkan.includes("profil-pegawai") ? "auto" : "none";
     }
 }

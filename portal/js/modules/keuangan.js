@@ -1,53 +1,82 @@
 // portal/js/modules/keuangan.js
 
 import { auth, db } from '../config/firebase.js';
-import { collection, addDoc, onSnapshot, query, orderBy, updateDoc, doc, serverTimestamp, limit } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
+import { collection, addDoc, deleteDoc, onSnapshot, query, orderBy, updateDoc, doc, serverTimestamp, limit } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 import { tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js';
-import { pasangImporEkspor } from '../utils/data-transfer.js?v=20261221-4';
-import { getSelectedChildRadio, loadChildPickerContext, renderChildRadioPicker } from '../utils/child-picker.js?v=20261129-1';
-import { filterChildrenForEmployee, isChildScopeRestricted } from '../utils/child-scope.mjs?v=20261129-1';
-import { updatePublicStatisticsFromDonations } from '../utils/public-statistics.js?v=20261129-1';
+import { pasangImporEkspor } from '../utils/data-transfer.js?v=20261221-5';
+import { getSelectedChildRadio, loadChildPickerContext, renderChildRadioPicker } from '../utils/child-picker.js?v=20261221-5';
+import { filterChildrenForEmployee, isChildScopeRestricted } from '../utils/child-scope.mjs?v=20261221-5';
+import { updatePublicStatisticsFromDonations } from '../utils/public-statistics.js?v=20261221-5';
+
+let unsubscribeKas;
+let unsubscribeDonasi;
+let unsubscribeTabungan;
+let unsubscribeTabunganKontak;
+let unsubscribeTabunganAnak;
 
 export async function initKeuangan() {
     console.log("Modul Keuangan Dimuat");
+    unsubscribeKas?.();
+    unsubscribeDonasi?.();
+    unsubscribeTabungan?.();
+    unsubscribeTabunganKontak?.();
+    unsubscribeTabunganAnak?.();
 
     const viewKeuangan = document.getElementById("view-keuangan");
+    let childPickerContext = null;
+    let childAssignmentLoadError = "";
+    try {
+        childPickerContext = await loadChildPickerContext();
+    } catch (error) {
+        console.error("Gagal memuat profil penugasan untuk daftar akun anak:", error);
+        childAssignmentLoadError = "Gagal memuat profil penugasan. Muat ulang halaman atau hubungi Super Admin.";
+        tampilkanNotifikasi("Gagal memuat profil penugasan untuk daftar anak.", "error");
+    }
+    const isSuperAdmin = Boolean(
+        childPickerContext?.employee?.role === "Super Admin"
+        || childPickerContext?.employee?.roles?.includes("Super Admin")
+    );
 
     // 1. INJEKSI UI KEUANGAN KE HTML
     if (!document.getElementById("container-keuangan")) {
         const uiHTML = `
             <div id="container-keuangan">
-                <div class="flex-between" style="margin-bottom: 20px;">
-                    <h3>Arus Kas Operasional</h3>
-                    <button id="btn-tambah-kas" class="btn-primary"><i class="fas fa-plus"></i> Input Kas Baru</button>
-                </div>
-                
                 <div class="finance-summary-grid" id="ringkasan-kas">
-                    <div class="finance-summary-card is-in"><small>Total Pemasukan</small><strong id="kas-total-masuk">Rp0</strong></div>
-                    <div class="finance-summary-card is-out"><small>Total Pengeluaran</small><strong id="kas-total-keluar">Rp0</strong></div>
-                    <div class="finance-summary-card" id="kas-saldo-card"><small>Saldo Kas Berjalan</small><strong id="kas-total-saldo">Rp0</strong></div>
+                    <div class="finance-summary-card is-in"><div class="kpi-card-top"><small>Total Pemasukan</small><span class="kpi-icon-badge is-emerald"><i class="fas fa-arrow-trend-up"></i></span></div><strong id="kas-total-masuk">Rp0</strong></div>
+                    <div class="finance-summary-card is-out"><div class="kpi-card-top"><small>Total Pengeluaran</small><span class="kpi-icon-badge is-rose"><i class="fas fa-arrow-trend-down"></i></span></div><strong id="kas-total-keluar">Rp0</strong></div>
+                    <div class="finance-summary-card is-balance" id="kas-saldo-card"><div class="kpi-card-top"><small>Saldo Kas Berjalan</small><span class="kpi-icon-badge is-gold"><i class="fas fa-wallet"></i></span></div><strong id="kas-total-saldo">Rp0</strong></div>
                 </div>
 
-                <div id="form-kas-container" class="card hidden" style="margin-bottom: 20px; border-left: 4px solid var(--secondary);">
+                <div class="section-toolbar">
+                    <div>
+                        <h3>Arus Kas Operasional</h3>
+                        <p class="section-sub">Catat pemasukan infaq, zakat, wakaf, dan pengeluaran harian yayasan.</p>
+                    </div>
+                    <button id="btn-tambah-kas" class="btn-primary"><i class="fas fa-plus"></i> Input Kas Baru</button>
+                </div>
+
+                <div id="form-kas-container" class="card form-drawer-card hidden">
+                    <h4 id="form-kas-heading" class="form-drawer-title">Catat Transaksi Kas</h4>
                     <form id="form-tambah-kas">
+                        <input type="hidden" id="edit-kas-id" value="">
                         <div class="finance-form-grid">
                             <div class="form-group">
-                                <label>Jenis Kas</label>
+                                <label for="input-jenis-kas">Jenis Kas</label>
                                 <select id="input-jenis-kas" required>
                                     <option value="Masuk">Pemasukan (Infaq/Usaha)</option>
                                     <option value="Keluar">Pengeluaran (Beli Barang/Gaji)</option>
                                 </select>
                             </div>
                             <div class="form-group">
-                                <label>Nominal (Rp)</label>
+                                <label for="input-nominal-kas">Nominal (Rp)</label>
                                 <input type="number" id="input-nominal-kas" min="1000" required>
                             </div>
                             <div class="form-group">
-                                <label>Keterangan</label>
+                                <label for="input-ket-kas">Keterangan</label>
                                 <input type="text" id="input-ket-kas" placeholder="Misal: Beli beras 50kg" required>
                             </div>
                             <div class="form-group">
-                                <label>Kategori saldo</label>
+                                <label for="input-kategori-kas">Kategori saldo</label>
                                 <select id="input-kategori-kas">
                                     <option value="Umum">Umum / belum dikategorikan</option>
                                     <option value="Zakat">Zakat</option>
@@ -58,8 +87,8 @@ export async function initKeuangan() {
                                 </select>
                             </div>
                         </div>
-                        <div style="text-align: right; margin-top: 15px;">
-                            <button type="button" id="btn-batal-kas" class="btn-icon text-muted" style="margin-right: 15px;">Batal</button>
+                        <div class="form-drawer-actions">
+                            <button type="button" id="btn-batal-kas" class="btn-secondary">Batal</button>
                             <button type="submit" id="btn-simpan-kas" class="btn-primary">Simpan Kas</button>
                         </div>
                     </form>
@@ -84,38 +113,45 @@ export async function initKeuangan() {
                         </select>
                         <span id="kas-filter-count" class="table-filter-count"></span>
                     </div>
-                    <table class="table">
-                        <thead>
-                            <tr>
-                                <th>Tanggal</th>
-                                <th>Jenis</th>
-                                <th>Keterangan</th>
-                                <th style="text-align: right;">Nominal (Rp)</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tabel-kas">
-                            <tr><td colspan="4" class="text-center text-muted">Memuat data kas...</td></tr>
-                        </tbody>
-                    </table>
+                    <div class="table-scroll">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>Tanggal</th>
+                                    <th>Jenis</th>
+                                    <th>Keterangan</th>
+                                    <th style="text-align: right;">Nominal (Rp)</th>
+                                    ${isSuperAdmin ? "<th>Aksi</th>" : ""}
+                                </tr>
+                            </thead>
+                            <tbody id="tabel-kas">
+                                <tr><td colspan="${isSuperAdmin ? 5 : 4}" class="text-center text-muted">Memuat data kas...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         `;
         
-        // Hapus teks default bawaan HTML, lalu masukkan UI baru
-        viewKeuangan.innerHTML = `<h2>Keuangan & Arus Kas</h2>` + uiHTML;
+        viewKeuangan.innerHTML = `<div class="page-head"><div><p class="page-eyebrow">FINANSIAL &amp; DONASI</p><h2>Keuangan &amp; Donasi</h2><p class="page-sub">Kelola arus kas operasional, verifikasi transfer donatur publik, dan saldo tabungan anak asuh.</p></div></div>` + uiHTML;
     }
     const containerKeuangan = document.getElementById("container-keuangan");
     if (!document.getElementById("tabel-donasi")) {
         containerKeuangan.insertAdjacentHTML("beforeend", `
             <section class="card finance-donations">
-                <h3>Verifikasi Donasi Publik</h3>
-                <label class="finance-auto-cash">
-                    <input type="checkbox" id="donasi-auto-kas" checked>
-                    <span>Catat otomatis sebagai Pemasukan di Arus Kas saat donasi disetujui</span>
-                </label>
+                <div class="card-head-inline">
+                    <div>
+                        <p class="page-eyebrow">TRANSFER MASUK</p>
+                        <h3>Verifikasi Donasi Publik</h3>
+                    </div>
+                    <label class="finance-auto-cash">
+                        <input type="checkbox" id="donasi-auto-kas" checked>
+                        <span>Catat otomatis ke Arus Kas saat disetujui</span>
+                    </label>
+                </div>
                 <div class="table-scroll">
                     <table class="table">
-                        <thead><tr><th>Donatur</th><th>Nominal & Peruntukan</th><th>Bukti</th><th>Status</th><th>Aksi</th></tr></thead>
+                        <thead><tr><th>Donatur</th><th>Nominal &amp; Peruntukan</th><th>Bukti</th><th>Status</th><th>Aksi</th></tr></thead>
                         <tbody id="tabel-donasi"><tr><td colspan="5" class="text-center text-muted">Memuat konfirmasi donasi...</td></tr></tbody>
                     </table>
                 </div>
@@ -125,14 +161,35 @@ export async function initKeuangan() {
     if (!document.getElementById("form-tabungan-anak")) {
         containerKeuangan.insertAdjacentHTML("beforeend", `
             <section class="card finance-donations">
-                <h3>Transaksi tabungan anak</h3>
-                <form id="form-tabungan-anak" class="child-record-grid">
+                <div class="card-head-inline">
+                    <div>
+                        <p class="page-eyebrow">TABUNGAN SANTRI</p>
+                        <h3>Transaksi &amp; Rekap Tabungan Anak</h3>
+                    </div>
+                </div>
+                <form id="form-tabungan-anak" class="child-record-grid mt-12">
                     <fieldset id="tabungan-anak-select" class="form-group child-radio-picker"></fieldset>
                     <div class="form-group"><label for="tabungan-jenis">Jenis transaksi</label><select id="tabungan-jenis" required><option value="masuk">Setoran</option><option value="keluar">Penarikan</option></select></div>
                     <div class="form-group"><label for="tabungan-nominal">Nominal (Rp)</label><input id="tabungan-nominal" type="number" min="1" max="100000000" required></div>
                     <div class="form-group"><label for="tabungan-keterangan">Keterangan</label><input id="tabungan-keterangan" maxlength="300" required></div>
                     <button id="btn-simpan-tabungan" type="submit" class="btn-primary">Simpan Transaksi</button>
                 </form>
+                <div id="tabungan-saldo-ringkasan" class="savings-chip-grid"></div>
+                <div class="table-filter-bar">
+                    <input type="search" id="tabungan-filter-search" placeholder="Cari nama anak atau keterangan tabungan..." aria-label="Cari transaksi tabungan">
+                    <select id="tabungan-filter-jenis" aria-label="Filter jenis tabungan">
+                        <option value="">Semua Jenis</option>
+                        <option value="masuk">Setoran</option>
+                        <option value="keluar">Penarikan</option>
+                    </select>
+                    <span id="tabungan-filter-count" class="table-filter-count"></span>
+                </div>
+                <div class="table-scroll">
+                    <table class="table">
+                        <thead><tr><th>Tanggal</th><th>Nama Anak</th><th>Jenis</th><th>Keterangan</th><th style="text-align:right;">Nominal</th>${isSuperAdmin ? "<th>Aksi</th>" : ""}</tr></thead>
+                        <tbody id="tabel-tabungan"><tr><td colspan="${isSuperAdmin ? 6 : 5}" class="text-center text-muted">Memuat riwayat tabungan...</td></tr></tbody>
+                    </table>
+                </div>
             </section>
         `);
     }
@@ -171,23 +228,24 @@ export async function initKeuangan() {
     // 2. LOGIKA FORM KAS
     const btnTambah = document.getElementById("btn-tambah-kas");
     const formContainer = document.getElementById("form-kas-container");
+    const formKasHeading = document.getElementById("form-kas-heading");
+    const editKasIdInput = document.getElementById("edit-kas-id");
     const formKas = document.getElementById("form-tambah-kas");
     const btnBatal = document.getElementById("btn-batal-kas");
+    const btnSimpanKas = document.getElementById("btn-simpan-kas");
     const tabelKas = document.getElementById("tabel-kas");
     const savingForm = document.getElementById("form-tabungan-anak");
     const savingChildSelect = document.getElementById("tabungan-anak-select");
-    let childPickerContext = null;
     let childContacts = [];
     let assignedChildren = [];
-    let childAssignmentLoadError = "";
     let childContactLoadError = "";
-    try {
-        childPickerContext = await loadChildPickerContext();
-    } catch (error) {
-        console.error("Gagal memuat profil penugasan untuk daftar akun anak:", error);
-        childAssignmentLoadError = "Gagal memuat profil penugasan. Muat ulang halaman atau hubungi Super Admin.";
-        tampilkanNotifikasi("Gagal memuat profil penugasan untuk daftar anak.", "error");
-    }
+
+    const resetKasFormMode = () => {
+        formKas.reset();
+        if (editKasIdInput) editKasIdInput.value = "";
+        if (formKasHeading) formKasHeading.textContent = "Catat Transaksi Kas";
+        if (btnSimpanKas) btnSimpanKas.textContent = "Simpan Kas";
+    };
 
     const renderSavingChildPicker = () => {
         if (!childPickerContext) {
@@ -218,7 +276,7 @@ export async function initKeuangan() {
         });
     };
 
-    onSnapshot(query(collection(db, "anak_kontak"), orderBy("nama"), limit(500)), (snapshot) => {
+    unsubscribeTabunganKontak = onSnapshot(query(collection(db, "anak_kontak"), orderBy("nama"), limit(500)), (snapshot) => {
         childContacts = snapshot.docs;
         childContactLoadError = "";
         renderSavingChildPicker();
@@ -230,7 +288,7 @@ export async function initKeuangan() {
         tampilkanNotifikasi("Gagal memuat daftar akun anak untuk transaksi tabungan.", "error");
     });
     if (childPickerContext && isChildScopeRestricted(childPickerContext)) {
-        onSnapshot(collection(db, "anak"), (snapshot) => {
+        unsubscribeTabunganAnak = onSnapshot(collection(db, "anak"), (snapshot) => {
             assignedChildren = filterChildrenForEmployee(
                 snapshot.docs.map((childDoc) => ({ id: childDoc.id, data: childDoc.data() })),
                 childPickerContext
@@ -245,14 +303,14 @@ export async function initKeuangan() {
             tampilkanNotifikasi("Gagal memuat data penugasan anak untuk transaksi tabungan.", "error");
         });
     }
-    savingForm.addEventListener("submit", async (event) => {
+    savingForm.onsubmit = async (event) => {
         event.preventDefault();
         const selected = getSelectedChildRadio(savingChildSelect);
         if (!selected?.value || !selected.childId) {
             tampilkanNotifikasi("Pilih akun anak yang aktif.", "error");
             return;
         }
-        setTombolLoading("btn-simpan-tabungan", true, "Menyimpan...");
+        setTombolLoading("btn-simpan-tabungan", true, "Simpan Transaksi");
         try {
             await addDoc(collection(db, "tabungan_transaksi"), {
                 anak_uid: selected.childId,
@@ -272,36 +330,54 @@ export async function initKeuangan() {
         } finally {
             setTombolLoading("btn-simpan-tabungan", false, "Simpan Transaksi");
         }
-    });
+    };
 
-    btnTambah.onclick = () => formContainer.classList.remove("hidden");
+    btnTambah.onclick = () => {
+        resetKasFormMode();
+        formContainer.classList.remove("hidden");
+    };
     btnBatal.onclick = () => {
         formContainer.classList.add("hidden");
-        formKas.reset();
+        resetKasFormMode();
     };
 
     formKas.onsubmit = async (e) => {
         e.preventDefault();
-        setTombolLoading("btn-simpan-kas", true, "Menyimpan...");
+        const editingKasId = (editKasIdInput?.value || "").trim();
+        const btnLabel = editingKasId ? "Simpan Perubahan" : "Simpan Kas";
+        setTombolLoading("btn-simpan-kas", true, btnLabel);
 
         try {
-            await addDoc(collection(db, "arus_kas"), {
+            const payload = {
                 jenis: document.getElementById("input-jenis-kas").value,
                 nominal: Number(document.getElementById("input-nominal-kas").value),
                 keterangan: document.getElementById("input-ket-kas").value.trim(),
-                kategori: document.getElementById("input-kategori-kas").value,
-                created_by: auth.currentUser.uid,
-                tanggal: new Date().toISOString()
-            });
+                kategori: document.getElementById("input-kategori-kas").value
+            };
+            if (!payload.keterangan) throw new Error("Keterangan kas wajib diisi.");
+            if (editingKasId) {
+                await updateDoc(doc(db, "arus_kas", editingKasId), {
+                    ...payload,
+                    updated_by: auth.currentUser.uid,
+                    updated_at: new Date().toISOString()
+                });
+                tampilkanNotifikasi("Data kas berhasil diperbarui!", "success");
+            } else {
+                await addDoc(collection(db, "arus_kas"), {
+                    ...payload,
+                    created_by: auth.currentUser.uid,
+                    tanggal: new Date().toISOString()
+                });
+                tampilkanNotifikasi("Data kas berhasil dicatat!", "success");
+            }
 
-            tampilkanNotifikasi("Data kas berhasil dicatat!", "success");
-            formKas.reset();
+            resetKasFormMode();
             formContainer.classList.add("hidden");
         } catch (error) {
             console.error(error);
-            tampilkanNotifikasi("Gagal mencatat kas.", "error");
+            tampilkanNotifikasi(error.message || "Gagal mencatat kas.", "error");
         } finally {
-            setTombolLoading("btn-simpan-kas", false, "Simpan Kas");
+            setTombolLoading("btn-simpan-kas", false, editKasIdInput?.value ? "Simpan Perubahan" : "Simpan Kas");
         }
     };
 
@@ -345,8 +421,9 @@ export async function initKeuangan() {
                 : "";
         }
         tabelKas.innerHTML = "";
+        const kasColspan = isSuperAdmin ? 5 : 4;
         if (!filtered.length) {
-            tabelKas.innerHTML = `<tr><td colspan="4" class="text-center text-muted">${allCashRecords.length ? "Tidak ada transaksi yang cocok dengan filter." : "Belum ada data"}</td></tr>`;
+            tabelKas.innerHTML = `<tr><td colspan="${kasColspan}" class="text-center text-muted">${allCashRecords.length ? "Tidak ada transaksi yang cocok dengan filter." : "Belum ada data"}</td></tr>`;
             return;
         }
         const fragment = document.createDocumentFragment();
@@ -355,26 +432,66 @@ export async function initKeuangan() {
             const tgl = Number.isNaN(date.getTime()) ? "Tanggal tidak valid" : date.toLocaleDateString("id-ID");
             const nominalNum = Number(data.nominal) || 0;
             const nominalRp = fmtIdr(nominalNum);
-            const badgeWarna = data.jenis === "Masuk" ? "background: #d1fae5; color: #065f46;" : "background: #fee2e2; color: #991b1b;";
+            const badgeClass = data.jenis === "Masuk" ? "ui-badge-emerald" : "ui-badge-rose";
             const simbol = data.jenis === "Masuk" ? "+" : "-";
 
             const tr = document.createElement("tr");
             tr.innerHTML = `
-                <td>${tgl}</td>
-                <td><span style="${badgeWarna} padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold;">${escapeHtml(data.jenis)}</span></td>
-                <td>${escapeHtml(data.keterangan)}${data.kategori ? `<br><small>${escapeHtml(data.kategori)}</small>` : ""}</td>
-                <td style="text-align: right; font-weight: bold;">${simbol} ${nominalRp}</td>
+                <td class="cell-num">${tgl}</td>
+                <td><span class="ui-badge ${badgeClass}">${escapeHtml(data.jenis)}</span></td>
+                <td>${escapeHtml(data.keterangan)}${data.kategori ? `<br><small class="cell-meta">${escapeHtml(data.kategori)}</small>` : ""}</td>
+                <td class="cell-num" style="text-align: right; font-weight: 700;">${simbol} ${nominalRp}</td>
+                ${isSuperAdmin ? `<td><div class="action-btn-group">
+                    <button type="button" class="btn-secondary btn-sm" data-kas-edit="${escapeHtml(data.id)}" title="Edit kas">Edit</button>
+                    <button type="button" class="btn-icon text-danger" data-kas-delete="${escapeHtml(data.id)}" title="Hapus kas"><i class="fas fa-trash"></i></button>
+                </div></td>` : ""}
             `;
             fragment.appendChild(tr);
         });
         tabelKas.appendChild(fragment);
+
+        if (isSuperAdmin) {
+            tabelKas.querySelectorAll("[data-kas-edit]").forEach((btn) => {
+                btn.onclick = () => {
+                    const rec = allCashRecords.find((item) => item.id === btn.dataset.kasEdit);
+                    if (!rec) return;
+                    editKasIdInput.value = rec.id;
+                    document.getElementById("input-jenis-kas").value = rec.jenis || "Masuk";
+                    document.getElementById("input-nominal-kas").value = Number(rec.nominal) || 1000;
+                    document.getElementById("input-ket-kas").value = rec.keterangan || "";
+                    document.getElementById("input-kategori-kas").value = rec.kategori || "Umum";
+                    if (formKasHeading) formKasHeading.textContent = "Edit Transaksi Kas";
+                    if (btnSimpanKas) btnSimpanKas.textContent = "Simpan Perubahan";
+                    formContainer.classList.remove("hidden");
+                    formContainer.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                };
+            });
+            tabelKas.querySelectorAll("[data-kas-delete]").forEach((btn) => {
+                btn.onclick = async () => {
+                    if (!confirm("Hapus transaksi kas ini secara permanen?")) return;
+                    btn.disabled = true;
+                    try {
+                        await deleteDoc(doc(db, "arus_kas", btn.dataset.kasDelete));
+                        if (editKasIdInput?.value === btn.dataset.kasDelete) {
+                            resetKasFormMode();
+                            formContainer.classList.add("hidden");
+                        }
+                        tampilkanNotifikasi("Transaksi kas dihapus.", "success");
+                    } catch (error) {
+                        console.error(error);
+                        tampilkanNotifikasi("Gagal menghapus transaksi kas.", "error");
+                        btn.disabled = false;
+                    }
+                };
+            });
+        }
     };
 
     [kasSearch, kasJenis, kasKategori].forEach((el) => el?.addEventListener("input", renderCashTable));
     [kasJenis, kasKategori].forEach((el) => el?.addEventListener("change", renderCashTable));
 
     const qKas = query(collection(db, "arus_kas"), orderBy("tanggal", "desc"));
-    onSnapshot(qKas, (snapshot) => {
+    unsubscribeKas = onSnapshot(qKas, (snapshot) => {
         allCashRecords = [];
         linkedDonationIds.clear();
         let totalMasuk = 0;
@@ -392,8 +509,110 @@ export async function initKeuangan() {
         renderCashTable();
     }, (error) => {
         console.error(error);
-        tabelKas.innerHTML = `<tr><td colspan="4" class="text-center text-danger">Gagal memuat data kas.</td></tr>`;
+        tabelKas.innerHTML = `<tr><td colspan="${isSuperAdmin ? 5 : 4}" class="text-center text-danger">Gagal memuat data kas.</td></tr>`;
         tampilkanNotifikasi("Gagal memuat data kas. Periksa koneksi dan izin akses.", "error");
+    });
+
+    // 4. REKAP SALDO & RIWAYAT TABUNGAN ANAK
+    let allTabunganRecords = [];
+    const tabunganSummary = document.getElementById("tabungan-saldo-ringkasan");
+    const tabunganTable = document.getElementById("tabel-tabungan");
+    const tabunganSearch = document.getElementById("tabungan-filter-search");
+    const tabunganJenis = document.getElementById("tabungan-filter-jenis");
+    const tabunganCount = document.getElementById("tabungan-filter-count");
+
+    const renderTabunganSection = () => {
+        if (!tabunganTable) return;
+        const saldoMap = new Map();
+        allTabunganRecords.forEach((rec) => {
+            const key = rec.anak_uid || rec.nama_anak || "anon";
+            const entry = saldoMap.get(key) || { nama: rec.nama_anak || "Anak", saldo: 0 };
+            const nominal = Number(rec.nominal) || 0;
+            entry.saldo += rec.jenis === "masuk" ? nominal : -nominal;
+            saldoMap.set(key, entry);
+        });
+        if (tabunganSummary) {
+            const balances = [...saldoMap.values()].sort((a, b) => a.nama.localeCompare(b.nama, "id"));
+            tabunganSummary.innerHTML = balances.length
+                ? balances.map((b) => `
+                    <div class="savings-chip-card${b.saldo < 0 ? " is-neg" : ""}">
+                        <small>${escapeHtml(b.nama)}</small>
+                        <strong>${fmtIdr(b.saldo)}</strong>
+                    </div>
+                `).join("")
+                : `<p class="text-muted" style="grid-column:1/-1;font-size:13px;">Belum ada saldo tabungan tercatat.</p>`;
+        }
+
+        const keyword = (tabunganSearch?.value || "").trim().toLowerCase();
+        const jenisVal = tabunganJenis?.value || "";
+        const filtered = allTabunganRecords.filter((rec) => {
+            if (jenisVal && rec.jenis !== jenisVal) return false;
+            if (keyword) {
+                const hay = `${rec.nama_anak || ""} ${rec.keterangan || ""} ${rec.jenis || ""}`.toLowerCase();
+                if (!hay.includes(keyword)) return false;
+            }
+            return true;
+        });
+        if (tabunganCount) {
+            tabunganCount.textContent = allTabunganRecords.length
+                ? `Menampilkan ${filtered.length} dari ${allTabunganRecords.length} transaksi`
+                : "";
+        }
+        const colspan = isSuperAdmin ? 6 : 5;
+        if (!filtered.length) {
+            tabunganTable.innerHTML = `<tr><td colspan="${colspan}" class="text-center text-muted">${allTabunganRecords.length ? "Tidak ada transaksi yang cocok." : "Belum ada transaksi tabungan."}</td></tr>`;
+            return;
+        }
+        tabunganTable.innerHTML = filtered.map((rec) => {
+            const dt = rec.created_at?.toDate ? rec.created_at.toDate() : new Date(rec.created_at || "");
+            const tgl = Number.isNaN(dt.getTime()) ? "Baru saja" : dt.toLocaleDateString("id-ID");
+            const isSetor = rec.jenis === "masuk";
+            const badge = isSetor
+                ? `<span class="ui-badge ui-badge-emerald">Setoran</span>`
+                : `<span class="ui-badge ui-badge-rose">Penarikan</span>`;
+            return `
+                <tr>
+                    <td class="cell-num">${escapeHtml(tgl)}</td>
+                    <td><strong>${escapeHtml(rec.nama_anak || "-")}</strong></td>
+                    <td>${badge}</td>
+                    <td>${escapeHtml(rec.keterangan || "-")}</td>
+                    <td class="cell-num" style="text-align:right;font-weight:700;">${isSetor ? "+" : "-"} ${fmtIdr(rec.nominal)}</td>
+                    ${isSuperAdmin ? `<td><button type="button" class="btn-icon text-danger" data-tabungan-delete="${escapeHtml(rec.id)}" title="Hapus transaksi tabungan"><i class="fas fa-trash"></i></button></td>` : ""}
+                </tr>
+            `;
+        }).join("");
+
+        if (isSuperAdmin) {
+            tabunganTable.querySelectorAll("[data-tabungan-delete]").forEach((btn) => {
+                btn.onclick = async () => {
+                    if (!confirm("Hapus transaksi tabungan ini? Saldo tabungan anak akan ikut berubah.")) return;
+                    btn.disabled = true;
+                    try {
+                        await deleteDoc(doc(db, "tabungan_transaksi", btn.dataset.tabunganDelete));
+                        tampilkanNotifikasi("Transaksi tabungan dihapus.", "success");
+                    } catch (error) {
+                        console.error(error);
+                        tampilkanNotifikasi("Gagal menghapus transaksi tabungan.", "error");
+                        btn.disabled = false;
+                    }
+                };
+            });
+        }
+    };
+
+    tabunganSearch?.addEventListener("input", renderTabunganSection);
+    tabunganJenis?.addEventListener("change", renderTabunganSection);
+
+    unsubscribeTabungan = onSnapshot(collection(db, "tabungan_transaksi"), (snapshot) => {
+        allTabunganRecords = snapshot.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (b.created_at?.seconds || Number.MAX_SAFE_INTEGER) - (a.created_at?.seconds || Number.MAX_SAFE_INTEGER));
+        renderTabunganSection();
+    }, (error) => {
+        console.error("Gagal memuat riwayat tabungan anak:", error);
+        if (tabunganTable) {
+            tabunganTable.innerHTML = `<tr><td colspan="${isSuperAdmin ? 6 : 5}" class="text-center text-danger">Gagal memuat riwayat tabungan.</td></tr>`;
+        }
     });
 
     const mapDonationCategory = (peruntukan) => {
@@ -405,7 +624,7 @@ export async function initKeuangan() {
         return "Infaq Operasional";
     };
 
-    onSnapshot(query(collection(db, "donasi_masuk"), orderBy("tanggal", "desc")), { includeMetadataChanges: true }, (snapshot) => {
+    unsubscribeDonasi = onSnapshot(query(collection(db, "donasi_masuk"), orderBy("tanggal", "desc")), { includeMetadataChanges: true }, (snapshot) => {
         updatePublicStatisticsFromDonations(snapshot).catch((error) => {
             console.error("Gagal memperbarui statistik publik dari donasi:", error);
             tampilkanNotifikasi("Statistik donatur publik gagal diperbarui.", "error");

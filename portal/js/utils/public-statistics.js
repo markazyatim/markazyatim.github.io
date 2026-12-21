@@ -5,7 +5,7 @@ import {
     serverTimestamp,
     setDoc
 } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
-import { calculatePublicStatistics } from "./public-statistics-logic.mjs?v=20261129-1";
+import { calculatePublicStatistics } from "./public-statistics-logic.mjs?v=20261221-5";
 import { tampilkanNotifikasi } from "./ui.js";
 
 const REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000;

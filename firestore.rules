@@ -152,13 +152,11 @@ service cloud.firestore {
         ? 'asrama'
         : dataType in ['food_stock', 'asset_maintenance', 'visitor', 'courier']
           ? 'mikro'
-          : dataType == 'savings'
-            ? 'portal-anak'
-            : dataType == 'zakat_haul'
-              ? 'keuangan'
-              : dataType == 'tasmi_target'
-                ? 'tahfidz'
-                : 'none';
+          : dataType in ['savings', 'zakat_haul']
+            ? 'keuangan'
+            : dataType == 'tasmi_target'
+              ? 'tahfidz'
+              : 'none';
     }
 
     function validDashboardData() {
@@ -219,7 +217,7 @@ service cloud.firestore {
             && data.title is string && data.title.size() > 0 && data.title.size() <= 160
             && data.amount is number && data.amount > 0 && data.amount <= 1000000000
             && data.threshold is number && data.threshold >= 0 && data.threshold <= data.amount
-            && (isSuperAdmin() || data.name == employee().get('nama', ''))
+            && (isSuperAdmin() || hasPage('keuangan') || data.name == employee().get('nama', ''))
           || data.type == 'zakat_haul'
             && data.status == 'scheduled'
             && data.name is string && data.name.size() > 0 && data.name.size() <= 120
@@ -514,8 +512,9 @@ service cloud.firestore {
         && (isSuperAdmin()
           || dashboardDataPage(resource.data.get('type', '')) != 'none'
             && hasPage(dashboardDataPage(resource.data.get('type', '')))
-            && (resource.data.type != 'savings'
-              || resource.data.name == employee().get('nama', '')));
+          || resource.data.get('type', '') == 'savings'
+            && hasPage('portal-anak')
+            && resource.data.name == employee().get('nama', ''));
       allow create: if employeeExists()
         && dashboardDataPage(request.resource.data.get('type', '')) != 'none'
         && hasPage(dashboardDataPage(request.resource.data.type))

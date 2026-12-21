@@ -12,19 +12,21 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-auth.js";
 import { collection, onSnapshot, deleteDoc, doc, getDoc, serverTimestamp, setDoc } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 import { escapeHtml, tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js';
-import { pasangImporEkspor } from '../utils/data-transfer.js?v=20261221-4';
-import { daftarJabatanPortal } from '../auth/rbac.js?v=20261221-4';
+import { pasangImporEkspor } from '../utils/data-transfer.js?v=20261221-5';
+import { daftarJabatanPortal } from '../auth/rbac.js?v=20261221-5';
 import { roleCanUseInternalMail } from '../utils/mail-directory.js';
 
 let unsubscribeEmployeeSnapshot;
 let unsubscribeDormSnapshot;
 let rolePermissionsListener;
+let roleFilterListener;
 
 export async function initSDM() {
     console.log("Modul SDM Dimuat");
     unsubscribeEmployeeSnapshot?.();
     unsubscribeDormSnapshot?.();
     if (rolePermissionsListener) window.removeEventListener("role-permissions-updated", rolePermissionsListener);
+    if (roleFilterListener) window.removeEventListener("role-permissions-updated", roleFilterListener);
 
     const currentUser = auth.currentUser;
     const currentEmployee = currentUser
@@ -42,6 +44,7 @@ export async function initSDM() {
         fields: ["nama", "email", "no_wa", "role", "roles", "asrama", "nik", "tempat_lahir", "tanggal_lahir", "jenis_kelamin", "alamat", "pendidikan", "kontak_darurat", "created_at"],
         required: ["nama", "email", "role"],
         arrayFields: ["roles"],
+        defaultFields: { jenis_akun: "impor" },
         fileName: "data-pegawai"
     });
     if (!viewSdm.querySelector("[data-employee-import-note]")) {
@@ -291,7 +294,8 @@ export async function initSDM() {
         if (prev && list.includes(prev)) sdmRoleFilter.value = prev;
     };
     populateRoleFilter();
-    window.addEventListener("role-permissions-updated", populateRoleFilter);
+    roleFilterListener = populateRoleFilter;
+    window.addEventListener("role-permissions-updated", roleFilterListener);
 
     const renderEmployeesTable = () => {
         const keyword = (sdmSearch?.value || "").trim().toLowerCase();
@@ -336,6 +340,7 @@ export async function initSDM() {
                 <td>
                     <strong>${escapeHtml(data.nama)}</strong><br>
                     <span style="font-size: 12px; color: gray;">${escapeHtml(data.email)} | ${escapeHtml(data.no_wa || "-")}</span>
+                    ${data.jenis_akun === "impor" ? `<br><span class="badge-soft-warn">Data impor (belum punya akun login)</span>` : ""}
                 </td>
                 <td>
                     <span style="background: #e5e7eb; padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold;">
