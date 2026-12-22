@@ -100,7 +100,24 @@ async function main() {
 
     await authAdmin.updateUser(userRecord.uid, { password: newPassword });
     console.log(`Berhasil! Password untuk ${userRecord.email || userRecord.uid} (UID: ${userRecord.uid}) telah diperbarui.`);
-    console.log("Sampaikan password baru secara pribadi dan minta pegawai segera menggantinya lewat menu Profil Saya.");
+
+    if (!args["no-force-change"]) {
+        try {
+            const employeeRef = admin.firestore().collection("pegawai").doc(userRecord.uid);
+            const employeeSnap = await employeeRef.get();
+            if (employeeSnap.exists) {
+                await employeeRef.update({ must_change_password: true });
+                console.log("Status must_change_password diset ke true: pegawai wajib mengganti password saat login berikutnya.");
+            } else {
+                console.log("Catatan: dokumen pegawai belum ditemukan di Firestore, sehingga status must_change_password tidak diubah.");
+            }
+        } catch (fsError) {
+            console.error("Peringatan: password Auth berhasil diperbarui, tetapi status must_change_password di Firestore gagal diperbarui:", fsError?.message || fsError);
+        }
+    } else {
+        console.log("Opsi --no-force-change aktif: pegawai tidak dipaksa mengganti password.");
+    }
+    console.log("Sampaikan password baru secara pribadi dan minta pegawai segera menggantinya.");
     process.exit(0);
 }
 

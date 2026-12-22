@@ -278,13 +278,15 @@ service cloud.firestore {
       allow update: if isSuperAdmin()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'nama', 'email', 'no_wa', 'role', 'roles', 'asrama', 'nik', 'tempat_lahir', 'tanggal_lahir',
-            'jenis_kelamin', 'alamat', 'pendidikan', 'kontak_darurat', 'updated_by'
+            'jenis_kelamin', 'alamat', 'pendidikan', 'kontak_darurat', 'must_change_password', 'updated_by'
           ])
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['roles'])
             || request.resource.data.roles is list
               && request.resource.data.roles.size() > 0
               && request.resource.data.roles.size() <= 3
               && request.resource.data.roles.hasAny([request.resource.data.role]))
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['must_change_password'])
+            || request.resource.data.must_change_password is bool)
         || employeeExists()
           && uid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -295,8 +297,7 @@ service cloud.firestore {
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['updated_by'])
             || request.resource.data.updated_by == request.auth.uid)
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['must_change_password'])
-            || employeeHasRole(uid, 'Anak Asuh')
-              && resource.data.get('must_change_password', false) == true
+            || resource.data.get('must_change_password', false) == true
               && request.resource.data.must_change_password == false);
       allow delete: if isSuperAdmin() && uid != request.auth.uid;
     }

@@ -1,10 +1,16 @@
 // portal/js/app.js
 
-import { prosesLogin, prosesLogoutFirebase, pantauSesiLogin, kirimLinkResetPassword } from './auth/login.js?v=20261221-5';
+import {
+    prosesLogin,
+    prosesLogoutFirebase,
+    pantauSesiLogin,
+    kirimLinkResetPassword,
+    gantiPasswordWajib
+} from './auth/login.js?v=20261222-3';
 
 // Impor fungsi inisialisasi dari masing-masing modul
 import { initDashboard } from './modules/dashboard.js?v=20261222-2';
-import { initSDM } from './modules/sdm.js?v=20261222-2';
+import { initSDM } from './modules/sdm.js?v=20261222-3';
 import { initAnak } from './modules/anak.js?v=20261222-2';
 import { initKeuangan } from './modules/keuangan.js?v=20261222-2';
 import { initTahfidz } from './modules/tahfidz.js?v=20261221-5';
@@ -17,21 +23,146 @@ import { initPengaturan } from './modules/pengaturan.js?v=20261221-5';
 import { initProfilPegawai } from './modules/profil-pegawai.js?v=20261222-1';
 import { initEmailInternal } from './modules/email.js?v=20261221-2';
 import { initKegiatan } from './modules/kegiatan.js?v=20261221-1';
-import { tampilkanNotifikasi } from './utils/ui.js?v=20261221-5';
+import { setTombolLoading, tampilkanNotifikasi } from './utils/ui.js?v=20261221-5';
 
 // Variabel penanda agar modul tidak dipanggil/dimuat berkali-kali saat refresh menu
 let isModulesInitialized = false;
 let initializedUserId = null;
+let isPasswordChangeRequired = false;
+let activeUserIdForPwdChange = null;
 
 document.addEventListener("DOMContentLoaded", () => {
     const formLogin = document.getElementById("form-login");
     const layarLogin = document.getElementById("layar-login");
+    const layarGantiPassword = document.getElementById("layar-ganti-password");
+    const formGantiPasswordAwal = document.getElementById("form-ganti-password-awal");
+    const forcePwdError = document.getElementById("force-pwd-error");
     const layarAplikasi = document.getElementById("layar-aplikasi");
     const btnToggleSidebar = document.getElementById("btn-toggle-sidebar");
     const hasPageAccess = (page) => {
         const link = document.querySelector(`.nav-link[href="#${page}"]`);
         return Boolean(link) && link.parentElement.style.display !== "none";
     };
+
+    const resetForcePasswordForm = () => {
+        formGantiPasswordAwal?.reset();
+        if (forcePwdError) {
+            forcePwdError.textContent = "";
+            forcePwdError.classList.add("hidden");
+        }
+        layarGantiPassword?.querySelectorAll("[data-password-toggle]").forEach((toggle) => {
+            const input = toggle.parentElement?.querySelector("input");
+            if (input) input.type = "password";
+            toggle.setAttribute("aria-label", "Tampilkan password");
+            toggle.setAttribute("aria-pressed", "false");
+            toggle.innerHTML = '<i class="fas fa-eye"></i>';
+        });
+    };
+
+    const showForcePasswordScreen = (userId, pegawaiData) => {
+        isPasswordChangeRequired = true;
+        activeUserIdForPwdChange = userId;
+        layarLogin.classList.add("hidden");
+        layarLogin.classList.remove("active-view");
+        layarAplikasi.classList.add("hidden");
+        layarGantiPassword?.classList.remove("hidden");
+        layarGantiPassword?.classList.add("active-view");
+        resetForcePasswordForm();
+
+        const roles = Array.isArray(pegawaiData?.roles) && pegawaiData.roles.length
+            ? pegawaiData.roles
+            : [pegawaiData?.role || "Pegawai"].filter(Boolean);
+        const nameEl = document.getElementById("force-pwd-name");
+        const emailEl = document.getElementById("force-pwd-email");
+        const roleEl = document.getElementById("force-pwd-role");
+        if (nameEl) nameEl.textContent = pegawaiData?.nama || "Pegawai";
+        if (emailEl) emailEl.textContent = pegawaiData?.email || "-";
+        if (roleEl) roleEl.textContent = roles.join(" · ");
+        setTimeout(() => document.getElementById("force-pwd-new")?.focus(), 80);
+    };
+
+    const bukaPortalSetelahAutentikasi = (userId) => {
+        isPasswordChangeRequired = false;
+        activeUserIdForPwdChange = null;
+        layarLogin.classList.add("hidden");
+        layarLogin.classList.remove("active-view");
+        layarGantiPassword?.classList.add("hidden");
+        layarGantiPassword?.classList.remove("active-view");
+        layarAplikasi.classList.remove("hidden");
+
+        handleRouting();
+
+        if (!isModulesInitialized) {
+            initDashboard();
+            if (hasPageAccess("kegiatan")) {
+                initKegiatan().catch((error) => {
+                    console.error(error);
+                    tampilkanNotifikasi("Gagal memuat modul kegiatan.", "error");
+                });
+            }
+            if (hasPageAccess("sdm")) {
+                initSDM().catch((error) => {
+                    console.error(error);
+                    tampilkanNotifikasi("Gagal memuat data pegawai.", "error");
+                });
+            }
+            if (hasPageAccess("anak")) {
+                initAnak().catch((error) => {
+                    console.error(error);
+                    tampilkanNotifikasi("Gagal memuat buku induk anak.", "error");
+                });
+            }
+            if (hasPageAccess("keuangan")) {
+                initKeuangan().catch((error) => {
+                    console.error(error);
+                    tampilkanNotifikasi("Gagal memuat modul keuangan.", "error");
+                });
+            }
+            if (hasPageAccess("tahfidz")) {
+                initTahfidz().catch((error) => {
+                    console.error(error);
+                    tampilkanNotifikasi("Gagal memuat modul tahfidz.", "error");
+                });
+            }
+            if (hasPageAccess("asrama")) {
+                initAsrama().catch((error) => {
+                    console.error(error);
+                    tampilkanNotifikasi("Gagal memuat modul asrama.", "error");
+                });
+            }
+            if (hasPageAccess("inventaris")) {
+                initInventaris().catch((error) => {
+                    console.error(error);
+                    tampilkanNotifikasi("Gagal memuat modul inventaris.", "error");
+                });
+            }
+            if (hasPageAccess("pengaturan") || hasPageAccess("konten-publik")) {
+                initPengaturan().catch((error) => {
+                    console.error(error);
+                    tampilkanNotifikasi("Gagal memuat halaman pengaturan.", "error");
+                });
+            }
+            if (hasPageAccess("presensi")) {
+                initPresensi().catch((error) => {
+                    console.error(error);
+                    tampilkanNotifikasi("Gagal memuat modul presensi.", "error");
+                });
+            }
+            if (hasPageAccess("mikro")) initMikro();
+            if (hasPageAccess("portal-anak")) initPortalAnak();
+            if (hasPageAccess("profil-pegawai")) {
+                initProfilPegawai().catch((error) => {
+                    console.error(error);
+                    tampilkanNotifikasi("Gagal memuat profil pegawai.", "error");
+                });
+            }
+            if (hasPageAccess("email")) initEmailInternal();
+
+            isModulesInitialized = true;
+            initializedUserId = userId;
+        }
+    };
+
     document.getElementById("btn-reset-password").addEventListener("click", async () => {
         const email = document.getElementById("login-email").value.trim();
         if (!email) {
@@ -58,6 +189,66 @@ document.addEventListener("DOMContentLoaded", () => {
             button.disabled = false;
         }
     });
+
+    formGantiPasswordAwal?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const newPassword = document.getElementById("force-pwd-new").value;
+        const confirmPassword = document.getElementById("force-pwd-confirm").value;
+        const showError = (message) => {
+            if (forcePwdError) {
+                forcePwdError.textContent = message;
+                forcePwdError.classList.remove("hidden");
+            } else {
+                tampilkanNotifikasi(message, "error");
+            }
+        };
+        if (forcePwdError) {
+            forcePwdError.textContent = "";
+            forcePwdError.classList.add("hidden");
+        }
+        if (newPassword.length < 8) {
+            showError("Password baru minimal 8 karakter.");
+            document.getElementById("force-pwd-new")?.focus();
+            return;
+        }
+        if (newPassword !== confirmPassword) {
+            showError("Konfirmasi password baru belum cocok.");
+            document.getElementById("force-pwd-confirm")?.focus();
+            return;
+        }
+
+        setTombolLoading("btn-simpan-password-awal", true, "Simpan Password & Masuk");
+        try {
+            const uid = await gantiPasswordWajib(newPassword);
+            resetForcePasswordForm();
+            window.history.replaceState(null, "", "#dashboard");
+            bukaPortalSetelahAutentikasi(uid || activeUserIdForPwdChange);
+            tampilkanNotifikasi("Password berhasil diganti. Selamat datang di portal!", "success");
+        } catch (error) {
+            console.error("Gagal mengganti password awal pegawai:", error);
+            if (error.stage === "firestore") {
+                showError("Password login Anda sudah berhasil diubah, tetapi status akun gagal diperbarui. Muat ulang halaman atau hubungi Super Admin.");
+            } else if (error.code === "auth/requires-recent-login") {
+                showError("Sesi login Anda sudah terlalu lama. Klik Keluar, masuk kembali dengan password lama, lalu segera ganti password.");
+            } else if (error.code === "auth/weak-password") {
+                showError("Password terlalu lemah. Gunakan minimal 8 karakter kombinasi huruf dan angka.");
+            } else if (error.code === "auth/network-request-failed") {
+                showError("Koneksi internet terputus. Periksa jaringan Anda lalu coba lagi.");
+            } else {
+                showError(error.message || "Gagal memperbarui password. Silakan coba lagi.");
+            }
+        } finally {
+            setTombolLoading("btn-simpan-password-awal", false, "Simpan Password & Masuk");
+        }
+    });
+
+    document.getElementById("btn-logout-ganti-password")?.addEventListener("click", async () => {
+        resetForcePasswordForm();
+        await prosesLogoutFirebase();
+        document.getElementById("login-email").value = "";
+        document.getElementById("login-password").value = "";
+    });
+
     document.getElementById("header-inbox-button").addEventListener("click", () => {
         window.location.hash = "email";
     });
@@ -107,108 +298,33 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // 1. CEK SESI LOGIN (Bekerja otomatis saat web baru dibuka atau di-refresh)
     pantauSesiLogin(
-        (userId) => {
+        (userId, pegawaiData) => {
             if (isModulesInitialized && initializedUserId !== userId) {
                 window.location.reload();
                 return;
             }
-            // JIKA SUDAH LOGIN:
-            
-            // a. Buka kunci tampilan
-            layarLogin.classList.add("hidden");
-            layarLogin.classList.remove("active-view");
-            layarAplikasi.classList.remove("hidden");
-            
-            // b. Arahkan ke menu sesuai URL terakhir
-            handleRouting(); 
-            
-            // c. Hidupkan semua modul operasional (CRUD) HANYA jika belum pernah dihidupkan
-            if (!isModulesInitialized) {
-                initDashboard();
-                if (hasPageAccess("kegiatan")) {
-                    initKegiatan().catch((error) => {
-                        console.error(error);
-                        tampilkanNotifikasi("Gagal memuat modul kegiatan.", "error");
-                    });
-                }
-                if (hasPageAccess("sdm")) {
-                    initSDM().catch((error) => {
-                        console.error(error);
-                        tampilkanNotifikasi("Gagal memuat data pegawai.", "error");
-                    });
-                }
-                if (hasPageAccess("anak")) {
-                    initAnak().catch((error) => {
-                        console.error(error);
-                        tampilkanNotifikasi("Gagal memuat buku induk anak.", "error");
-                    });
-                }
-                if (hasPageAccess("keuangan")) {
-                    initKeuangan().catch((error) => {
-                        console.error(error);
-                        tampilkanNotifikasi("Gagal memuat modul keuangan.", "error");
-                    });
-                }
-                if (hasPageAccess("tahfidz")) {
-                    initTahfidz().catch((error) => {
-                        console.error(error);
-                        tampilkanNotifikasi("Gagal memuat modul tahfidz.", "error");
-                    });
-                }
-                if (hasPageAccess("asrama")) {
-                    initAsrama().catch((error) => {
-                        console.error(error);
-                        tampilkanNotifikasi("Gagal memuat modul asrama.", "error");
-                    });
-                }
-                if (hasPageAccess("inventaris")) {
-                    initInventaris().catch((error) => {
-                        console.error(error);
-                        tampilkanNotifikasi("Gagal memuat modul inventaris.", "error");
-                    });
-                }
-                if (hasPageAccess("pengaturan") || hasPageAccess("konten-publik")) {
-                    initPengaturan().catch((error) => {
-                        console.error(error);
-                        tampilkanNotifikasi("Gagal memuat halaman pengaturan.", "error");
-                    });
-                }
-                if (hasPageAccess("presensi")) {
-                    initPresensi().catch((error) => {
-                        console.error(error);
-                        tampilkanNotifikasi("Gagal memuat modul presensi.", "error");
-                    });
-                }
-                if (hasPageAccess("mikro")) initMikro();
-                if (hasPageAccess("portal-anak")) initPortalAnak();
-                if (hasPageAccess("profil-pegawai")) {
-                    initProfilPegawai().catch((error) => {
-                        console.error(error);
-                        tampilkanNotifikasi("Gagal memuat profil pegawai.", "error");
-                    });
-                }
-                if (hasPageAccess("email")) initEmailInternal();
-                
-                isModulesInitialized = true;
-                initializedUserId = userId;
+            if (pegawaiData?.must_change_password === true) {
+                showForcePasswordScreen(userId, pegawaiData);
+                return;
             }
+            bukaPortalSetelahAutentikasi(userId);
         },
         () => {
             if (initializedUserId) {
                 window.location.reload();
                 return;
             }
-            // JIKA BELUM LOGIN (Atau sudah logout):
-            
-            // a. Paksa kembali ke layar login
+            isPasswordChangeRequired = false;
+            activeUserIdForPwdChange = null;
+            resetForcePasswordForm();
+            layarGantiPassword?.classList.add("hidden");
+            layarGantiPassword?.classList.remove("active-view");
             layarAplikasi.classList.add("hidden");
             layarLogin.classList.remove("hidden");
             layarLogin.classList.add("active-view");
-            
-            // b. Bersihkan hash URL agar tidak "nyangkut" di menu internal
-            window.location.hash = ""; 
-            
-            // c. Reset penanda modul
+
+            window.location.hash = "";
+
             isModulesInitialized = false;
             initializedUserId = null;
         }
@@ -217,29 +333,28 @@ document.addEventListener("DOMContentLoaded", () => {
     // 2. EVENT SAAT TOMBOL LOGIN DIKLIK
     formLogin.addEventListener("submit", async (e) => {
         e.preventDefault();
-        
+
         const email = document.getElementById("login-email").value;
         const password = document.getElementById("login-password").value;
 
-        // Panggil fungsi Firebase dari auth/login.js
-        const sukses = await prosesLogin(email, password);
-        
-        if (sukses) {
-            window.location.hash = "dashboard"; // Arahkan otomatis ke menu Dasbor
+        const hasil = await prosesLogin(email, password);
+        if (hasil?.ok && !hasil.mustChangePassword && !isPasswordChangeRequired) {
+            window.location.hash = "dashboard";
         }
     });
 
     // 3. FUNGSI ROUTING (NAVIGASI SPA)
-    // Berfungsi menyembunyikan layar yang tidak relevan dan menampilkan layar yang dituju
     function handleRouting() {
         let hash = window.location.hash || "#dashboard";
-        let viewName = hash.substring(1); // Hilangkan tanda '#'
+        let viewName = hash.substring(1);
 
-        // Jika user mengklik menu logout
-        if(viewName === "logout") {
+        if (viewName === "logout") {
             prosesLogout();
             return;
         }
+
+        // Kunci navigasi bila pegawai belum mengganti password awal
+        if (isPasswordChangeRequired) return;
 
         const targetLink = document.querySelector(`.nav-link[href="${hash}"]`);
         if (targetLink && targetLink.parentElement.style.display === "none") {
@@ -247,20 +362,17 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        // a. Sembunyikan semua <section> konten
         const semuaView = document.querySelectorAll(".view-section");
         semuaView.forEach(view => {
             view.classList.add("hidden");
             view.classList.remove("active-view");
         });
 
-        // b. Tampilkan <section> yang sesuai dengan URL
         const targetView = document.getElementById(`view-${viewName}`);
         if (targetView) {
             targetView.classList.remove("hidden");
             targetView.classList.add("active-view");
         } else {
-            // Jika ID tidak ditemukan (misal user mengetik URL asal), paksa ke dashboard
             const defaultView = document.getElementById("view-dashboard");
             if(defaultView) {
                 defaultView.classList.remove("hidden");
@@ -268,10 +380,9 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
 
-        // c. Beri penanda visual (warna) pada menu Sidebar yang sedang aktif
         const semuaLinkMenu = document.querySelectorAll(".nav-link");
         semuaLinkMenu.forEach(link => link.classList.remove("active"));
-        
+
         const activeLink = targetView
             ? document.querySelector(`.nav-link[href="${hash}"]`)
             : document.querySelector('.nav-link[href="#dashboard"]');
@@ -288,12 +399,10 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
 
-        // d. Segarkan Dasbor otomatis setiap kali pengguna kembali ke #dashboard setelah inisialisasi
         if (isModulesInitialized && (viewName === "dashboard" || !targetView)) {
             initDashboard();
         }
 
-        // e. Buka sub-tab Master Asrama secara langsung jika navigasi berasal dari tombol pintas
         if ((viewName === "asrama" || viewName === "anak") && window.sessionStorage.getItem("portal_open_asrama_master") === "1") {
             const tabBtn = targetView?.querySelector('[data-subtab-target="master-asrama"]');
             if (tabBtn) {
@@ -303,21 +412,17 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    // Dengarkan kejadian setiap kali pengguna mengklik menu (hash berubah)
     window.addEventListener("hashchange", handleRouting);
 
     // 4. FUNGSI LOGOUT (KONFIRMASI)
     async function prosesLogout() {
         const konfirmasi = confirm("Apakah Anda yakin ingin keluar dari sistem?");
         if (konfirmasi) {
-            await prosesLogoutFirebase(); // Putus koneksi dari server Firebase
-            
-            // Bersihkan inputan password untuk keamanan
+            await prosesLogoutFirebase();
             document.getElementById("login-email").value = "";
             document.getElementById("login-password").value = "";
         } else {
-            // Jika batal keluar, kembalikan posisi menu ke dashboard
-            window.location.hash = "dashboard";
+            window.location.hash = isPasswordChangeRequired ? "" : "dashboard";
         }
     }
 });

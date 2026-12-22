@@ -11,7 +11,7 @@ import {
     setPersistence,
     signOut
 } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-auth.js";
-import { collection, onSnapshot, deleteDoc, doc, getDoc, serverTimestamp, setDoc } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
+import { collection, onSnapshot, deleteDoc, doc, getDoc, serverTimestamp, setDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 import { escapeHtml, tampilkanNotifikasi, setTombolLoading, setupSlideDrawer } from '../utils/ui.js?v=20261221-5';
 import { pasangImporEkspor } from '../utils/data-transfer.js?v=20261221-5';
 import { daftarJabatanPortal } from '../auth/rbac.js?v=20261221-5';
@@ -162,7 +162,7 @@ export async function initSDM() {
                                     <button type="button" class="password-toggle" data-password-toggle aria-label="Tampilkan password" aria-pressed="false"><i class="fas fa-eye"></i></button>
                                 </div>
                                 <div class="sdm-inline-meta-actions">
-                                    <small id="emp-form-password-hint">Otomatis mengikuti Password Default yang Anda atur.</small>
+                                    <small id="emp-form-password-hint">Otomatis dari Password Default. Pegawai wajib mengganti password saat login pertama.</small>
                                     <button type="button" id="btn-apply-default-password" class="link-action-btn">Pakai Default</button>
                                 </div>
                             </div>
@@ -276,6 +276,14 @@ export async function initSDM() {
 
                     <div id="reset-active-controls">
                         <div class="drawer-section mt-14">
+                            <h4 class="drawer-section-title"><i class="fas fa-shield-halved"></i> Kebijakan Login Pertama</h4>
+                            <p class="page-sub" id="reset-must-change-desc">Tandai akun agar pegawai langsung diarahkan mengganti password saat login berikutnya (misalnya untuk akun lama atau setelah reset manual di Firebase Console).</p>
+                            <button type="button" id="btn-flag-must-change" class="btn-secondary w-100 mt-12">
+                                <i class="fas fa-lock"></i> Wajibkan Ganti Password di Login Berikutnya
+                            </button>
+                        </div>
+
+                        <div class="drawer-section mt-14">
                             <h4 class="drawer-section-title"><i class="fas fa-envelope-open-text"></i> Cara 1 — Kirim Link Reset ke Email (Langsung Aktif)</h4>
                             <p class="page-sub">Firebase mengirim tautan resmi ke email pegawai sehingga pegawai dapat langsung membuat password baru tanpa backend tambahan.</p>
                             <button type="button" id="btn-send-reset-email" class="btn-primary w-100 mt-12">
@@ -288,7 +296,7 @@ export async function initSDM() {
                             <div class="sdm-notice-box is-info">
                                 <i class="fas fa-circle-info"></i>
                                 <div>
-                                    <p>Keamanan Firebase Authentication memblokir perubahan password akun lain langsung dari browser. Untuk menimpa password akun menjadi password default Anda, jalankan perintah Admin SDK di bawah lewat PowerShell.</p>
+                                    <p>Keamanan Firebase Authentication memblokir perubahan password akun lain langsung dari browser. Untuk menimpa password akun menjadi password default Anda, jalankan perintah Admin SDK di bawah lewat PowerShell. Skrip juga otomatis menandai akun wajib mengganti password saat login berikutnya.</p>
                                 </div>
                             </div>
                             <div class="form-group mt-12">
@@ -453,8 +461,8 @@ export async function initSDM() {
         passwordInput.type = "password";
         passwordInput.value = adminDefaultPassword || "";
         passwordHint.textContent = adminDefaultPassword
-            ? "Terisi otomatis dari Password Default admin. Bisa Anda ubah untuk pegawai ini."
-            : "Belum ada Password Default. Isi manual atau atur lewat tombol Password Default.";
+            ? "Terisi dari Password Default admin. Pegawai wajib mengganti password saat login pertama."
+            : "Belum ada Password Default. Isi manual atau atur lewat tombol Password Default. Pegawai wajib menggantinya saat login pertama.";
         populateRoles([]);
         renderPengasuhDormSelect("");
     };
@@ -523,6 +531,7 @@ export async function initSDM() {
                     <div class="sdm-detail-badges">
                         <span class="ui-badge ui-badge-emerald">${escapeHtml(roles.join(" · ") || "Pegawai")}</span>
                         ${isImported ? `<span class="ui-badge ui-badge-amber">Belum Punya Akun Login</span>` : `<span class="ui-badge ui-badge-sky">Akun Aktif</span>`}
+                        ${!isImported && data.must_change_password === true ? `<span class="ui-badge ui-badge-amber">Wajib Ganti Password</span>` : ""}
                     </div>
                 </div>
             </div>
@@ -556,6 +565,21 @@ export async function initSDM() {
             : base;
     };
 
+    const btnFlagMustChange = document.getElementById("btn-flag-must-change");
+    const resetMustChangeDesc = document.getElementById("reset-must-change-desc");
+
+    const syncMustChangeButton = (employeeData) => {
+        if (!btnFlagMustChange || !resetMustChangeDesc) return;
+        const alreadyRequired = employeeData?.must_change_password === true;
+        btnFlagMustChange.disabled = alreadyRequired;
+        btnFlagMustChange.innerHTML = alreadyRequired
+            ? '<i class="fas fa-circle-check"></i> Sudah Wajib Ganti Password saat Login Berikutnya'
+            : '<i class="fas fa-lock"></i> Wajibkan Ganti Password di Login Berikutnya';
+        resetMustChangeDesc.textContent = alreadyRequired
+            ? "Status aktif: begitu pegawai ini login, portal langsung mengarahkan ke layar Ganti Password Awal."
+            : "Tandai akun agar pegawai langsung diarahkan mengganti password saat login berikutnya (misalnya untuk akun lama atau setelah reset manual di Firebase Console).";
+    };
+
     const openResetPasswordDrawer = (empId, data) => {
         if (!canManageEmployees) return;
         activeResetEmployee = { id: empId, data };
@@ -563,10 +587,15 @@ export async function initSDM() {
         document.getElementById("reset-target-name").textContent = data.nama || "Pegawai";
         document.getElementById("reset-target-email").textContent = data.email || "-";
         const statusEl = document.getElementById("reset-target-status");
-        statusEl.className = `ui-badge ${isImported ? "ui-badge-amber" : "ui-badge-emerald"}`;
-        statusEl.textContent = isImported ? "Data Impor (Tanpa Auth)" : "Akun Login Aktif";
+        statusEl.className = `ui-badge ${isImported ? "ui-badge-amber" : data.must_change_password === true ? "ui-badge-amber" : "ui-badge-emerald"}`;
+        statusEl.textContent = isImported
+            ? "Data Impor (Tanpa Auth)"
+            : data.must_change_password === true
+                ? "Wajib Ganti Password"
+                : "Akun Login Aktif";
         document.getElementById("reset-impor-warning").classList.toggle("hidden", !isImported);
         document.getElementById("reset-active-controls").classList.toggle("hidden", isImported);
+        syncMustChangeButton(data);
         resetTargetPwdInput.type = "password";
         resetTargetPwdInput.value = adminDefaultPassword || "";
         document.getElementById("reset-default-hint").textContent = adminDefaultPassword
@@ -575,6 +604,31 @@ export async function initSDM() {
         updateResetCliPreview();
         resetPwdDrawer.open();
     };
+
+    btnFlagMustChange?.addEventListener("click", async () => {
+        if (!activeResetEmployee || !canManageEmployees || !auth.currentUser) return;
+        const { id, data } = activeResetEmployee;
+        if (data.jenis_akun === "impor" || data.must_change_password === true) return;
+        btnFlagMustChange.disabled = true;
+        try {
+            await updateDoc(doc(db, "pegawai", id), {
+                must_change_password: true,
+                updated_by: auth.currentUser.uid
+            });
+            activeResetEmployee.data = { ...data, must_change_password: true };
+            const statusEl = document.getElementById("reset-target-status");
+            if (statusEl) {
+                statusEl.className = "ui-badge ui-badge-amber";
+                statusEl.textContent = "Wajib Ganti Password";
+            }
+            syncMustChangeButton(activeResetEmployee.data);
+            tampilkanNotifikasi(`Akun ${data.nama || "pegawai"} ditandai wajib mengganti password saat login berikutnya.`, "success");
+        } catch (error) {
+            console.error("Gagal menandai wajib ganti password:", error);
+            tampilkanNotifikasi("Gagal memperbarui status wajib ganti password. Pastikan firestore.rules terbaru sudah di-deploy.", "error");
+            btnFlagMustChange.disabled = false;
+        }
+    });
 
     resetTargetPwdInput?.addEventListener("input", updateResetCliPreview);
     document.getElementById("btn-copy-reset-password")?.addEventListener("click", () => {
@@ -731,6 +785,7 @@ export async function initSDM() {
                         role,
                         roles,
                         ...(roles.includes("Pengasuh") ? { asrama } : {}),
+                        must_change_password: true,
                         created_at: serverTimestamp(),
                         created_by: auth.currentUser.uid,
                         profile_photo_url: "",
@@ -751,7 +806,7 @@ export async function initSDM() {
                     try { await signOut(secondaryAuth); } catch (error) { console.error("Gagal mengakhiri sesi pembuatan akun sementara:", error); }
                     try { await deleteApp(secondaryApp); } catch (error) { console.error("Gagal membersihkan aplikasi Firebase sementara:", error); }
                 }
-                tampilkanNotifikasi("Akun dan data pegawai lengkap berhasil ditambahkan dengan Password Awal yang Anda tentukan.", "success");
+                tampilkanNotifikasi("Akun dan data pegawai berhasil ditambahkan. Pegawai wajib mengganti password saat login pertama.", "success");
             }
 
             sdmDrawer.close();
@@ -839,7 +894,11 @@ export async function initSDM() {
                         <div class="sdm-emp-copy">
                             <strong>${escapeHtml(data.nama || "-")}</strong>
                             <small class="cell-meta">${escapeHtml(data.email || "-")}</small>
-                            ${isImported ? `<span class="badge-soft-warn">Data impor (belum punya akun login)</span>` : ""}
+                            ${isImported
+                                ? `<span class="badge-soft-warn">Data impor (belum punya akun login)</span>`
+                                : data.must_change_password === true
+                                    ? `<span class="badge-soft-warn">Wajib ganti password</span>`
+                                    : ""}
                         </div>
                     </div>
                 </td>

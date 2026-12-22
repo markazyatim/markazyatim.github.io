@@ -1,8 +1,14 @@
 // portal/js/auth/login.js
 
 import { auth, db } from '../config/firebase.js';
-import { signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-auth.js";
-import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
+import {
+    signInWithEmailAndPassword,
+    sendPasswordResetEmail,
+    signOut,
+    onAuthStateChanged,
+    updatePassword
+} from "https://www.gstatic.com/firebasejs/10.5.0/firebase-auth.js";
+import { doc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 
 import { tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js?v=20261221-5';
 import { aturIzinRole, terapkanHakAkses } from './rbac.js?v=20261221-5';
@@ -58,12 +64,12 @@ export async function prosesLogin(email, password) {
             cachedSessionInfo = null;
             await signOut(auth);
             tampilkanNotifikasi("Belum ada data pegawai untuk akun ini. Hubungi Super Admin.", "error");
-            return false;
+            return { ok: false, mustChangePassword: false };
         }
         const pegawaiData = session.pegawaiData;
         if (pegawaiData.jenis_akun === "anak") {
             window.location.replace("../portal-anak/");
-            return false;
+            return { ok: false, mustChangePassword: false };
         }
         aturIzinRole(session.rolesMap);
 
@@ -71,6 +77,7 @@ export async function prosesLogin(email, password) {
             ? pegawaiData.roles
             : [pegawaiData.role];
         const nama = pegawaiData.nama;
+        const mustChangePassword = pegawaiData.must_change_password === true;
 
         terapkanHakAkses(employeeRoles);
 
@@ -79,8 +86,13 @@ export async function prosesLogin(email, password) {
         document.getElementById("user-role-badge").textContent = employeeRoles.join(" · ");
         updateHeaderAvatar(pegawaiData.profile_photo_url, nama);
 
-        tampilkanNotifikasi(`Selamat datang, ${nama}!`, 'success');
-        return true; // Berhasil
+        tampilkanNotifikasi(
+            mustChangePassword
+                ? "Login berhasil. Silakan ganti password awal Anda terlebih dahulu."
+                : `Selamat datang, ${nama}!`,
+            'success'
+        );
+        return { ok: true, mustChangePassword };
 
     } catch (error) {
         console.error(error);
@@ -92,10 +104,39 @@ export async function prosesLogin(email, password) {
         } else {
             tampilkanNotifikasi("Terjadi kesalahan sistem. Hubungi Admin.", 'error');
         }
-        return false; // Gagal
+        return { ok: false, mustChangePassword: false };
     } finally {
         setTombolLoading("btn-login", false, "Masuk Aplikasi");
     }
+}
+
+export async function gantiPasswordWajib(newPassword) {
+    const user = auth.currentUser;
+    if (!user) throw new Error("Sesi login berakhir. Silakan masuk kembali.");
+    if (String(newPassword || "").length < 8) {
+        throw new Error("Password baru minimal 8 karakter.");
+    }
+
+    await updatePassword(user, newPassword);
+    try {
+        await updateDoc(doc(db, "pegawai", user.uid), {
+            must_change_password: false,
+            updated_by: user.uid
+        });
+    } catch (error) {
+        error.stage = "firestore";
+        throw error;
+    }
+
+    if (cachedSessionInfo && cachedSessionInfo.uid === user.uid && cachedSessionInfo.pegawaiData) {
+        cachedSessionInfo.pegawaiData = {
+            ...cachedSessionInfo.pegawaiData,
+            must_change_password: false
+        };
+    } else {
+        cachedSessionInfo = null;
+    }
+    return user.uid;
 }
 
 export async function kirimLinkResetPassword(email) {
@@ -126,6 +167,7 @@ export function pantauSesiLogin(callbackSukses, callbackGagal) {
             return;
         }
 
+        let pegawaiData = null;
         try {
             const session = await loadEmployeeSessionData(user.uid, true);
             if (!session.exists) {
@@ -135,13 +177,13 @@ export function pantauSesiLogin(callbackSukses, callbackGagal) {
                 callbackGagal();
                 return;
             }
-            const pegawaiData = session.pegawaiData;
+            pegawaiData = session.pegawaiData;
             if (pegawaiData.jenis_akun === "anak") {
                 window.location.replace("../portal-anak/");
                 return;
             }
             aturIzinRole(session.rolesMap);
-            
+
             const employeeRoles = Array.isArray(pegawaiData.roles)
                 ? pegawaiData.roles
                 : [pegawaiData.role];
@@ -162,6 +204,6 @@ export function pantauSesiLogin(callbackSukses, callbackGagal) {
             callbackGagal();
             return;
         }
-        callbackSukses(user.uid);
+        callbackSukses(user.uid, pegawaiData);
     });
 }

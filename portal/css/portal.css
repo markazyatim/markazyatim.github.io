@@ -1215,3 +1215,36 @@ body.drawer-lock { overflow: hidden; }
     .page-header-actions { width: 100%; display: grid; grid-template-columns: 1fr; }
     .sdm-copy-row { display: grid; grid-template-columns: 1fr; }
 }
+
+/* LAYAR WAJIB GANTI PASSWORD AWAL */
+.force-pwd-identity {
+    display: grid;
+    gap: 3px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--bg-subtle);
+}
+.force-pwd-identity strong { font-size: 14px; color: var(--text-dark); }
+.force-pwd-identity .ui-badge { width: fit-content; margin-top: 5px; }
+.force-pwd-error {
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(220, 38, 38, 0.25);
+    background: var(--danger-soft);
+    color: #991b1b;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.45;
+}
+.force-pwd-logout {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    color: var(--text-light);
+}
+.force-pwd-logout:hover { color: var(--danger); }

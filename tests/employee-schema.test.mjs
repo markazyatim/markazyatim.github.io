@@ -62,3 +62,29 @@ test("buildLocalAvatarDataUri returns self-contained SVG data URI with initials"
     assert.ok(uri.startsWith("data:image/svg+xml;charset=UTF-8,"));
     assert.ok(decodeURIComponent(uri).includes(">AF<"));
 });
+
+test("first-login mandatory password change is allowed for all employees in firestore.rules and wired in SDM/login", () => {
+    const pegawaiSection = rulesText.match(/match \/pegawai\/\{uid\}([\s\S]*?)match \/anak\/\{id\}/)?.[1] || "";
+    assert.ok(pegawaiSection.includes("'must_change_password'"), "pegawai rules must mention must_change_password");
+    assert.ok(
+        !pegawaiSection.includes("employeeHasRole(uid, 'Anak Asuh')\n              && resource.data.get('must_change_password', false) == true"),
+        "self-clear of must_change_password must not be restricted to Anak Asuh only"
+    );
+    assert.ok(
+        /resource\.data\.get\('must_change_password',\s*false\)\s*==\s*true\s*&&\s*request\.resource\.data\.must_change_password\s*==\s*false/.test(pegawaiSection),
+        "owner must be allowed to change must_change_password from true to false"
+    );
+
+    const superAdminUpdateBlock = pegawaiSection.match(/allow update: if isSuperAdmin\(\)[\s\S]*?affectedKeys\(\)\.hasOnly\(\[([\s\S]*?)\]\)/);
+    assert.ok(superAdminUpdateBlock?.[1]?.includes("'must_change_password'"), "Super Admin update must allow must_change_password");
+
+    const sdmText = fs.readFileSync("portal/js/modules/sdm.js", "utf8");
+    assert.ok(sdmText.includes("must_change_password: true"), "new employees created in SDM must have must_change_password: true");
+
+    const loginText = fs.readFileSync("portal/js/auth/login.js", "utf8");
+    assert.ok(loginText.includes("export async function gantiPasswordWajib"), "login.js must export gantiPasswordWajib");
+    assert.ok(loginText.includes("must_change_password: false"), "gantiPasswordWajib must clear must_change_password");
+
+    const appText = fs.readFileSync("portal/js/app.js", "utf8");
+    assert.ok(appText.includes("layar-ganti-password") && appText.includes("showForcePasswordScreen"), "app.js must gate login with mandatory password screen");
+});
