@@ -6,7 +6,7 @@ import { escapeHtml, tampilkanNotifikasi, setTombolLoading, setupSlideDrawer, wi
 import { pasangImporEkspor } from '../utils/data-transfer.js?v=20261221-5';
 import { getSelectedChildRadio, loadChildPickerContext, renderChildRadioPicker } from '../utils/child-picker.js?v=20261221-5';
 import { filterChildrenForEmployee, isChildScopeRestricted } from '../utils/child-scope.mjs?v=20261221-5';
-import { updatePublicStatisticsFromDonations } from '../utils/public-statistics.js?v=20261221-5';
+import { updatePublicStatisticsFromDonations } from '../utils/public-statistics.js?v=20261222-2';
 
 let unsubscribeKas;
 let unsubscribeDonasi;

@@ -743,6 +743,50 @@ service cloud.firestore {
       allow read, write: if employeeExists() && !isChildAccount(request.auth.uid);
     }
 
+    function validAsrama(data) {
+      return data.keys().hasOnly([
+          'nama', 'kategori', 'kapasitas', 'lokasi', 'keterangan', 'status',
+          'created_at', 'updated_at', 'created_by', 'updated_by'
+        ])
+        && data.keys().hasAll([
+          'nama', 'kategori', 'status', 'created_at', 'updated_at', 'created_by', 'updated_by'
+        ])
+        && data.nama is string && data.nama.size() >= 2 && data.nama.size() <= 100
+        && data.kategori in ['Putra', 'Putri', 'Campuran / Umum']
+        && data.status in ['Aktif', 'Nonaktif']
+        && data.get('kapasitas', 0) is int && data.get('kapasitas', 0) >= 0 && data.get('kapasitas', 0) <= 500
+        && data.get('lokasi', '') is string && data.get('lokasi', '').size() <= 200
+        && data.get('keterangan', '') is string && data.get('keterangan', '').size() <= 500
+        && data.created_at is string && data.created_at.size() <= 40
+        && data.updated_at is string && data.updated_at.size() <= 40
+        && data.created_by is string && data.updated_by == request.auth.uid;
+    }
+
+    match /asrama/{id} {
+      allow read: if employeeExists() && !isChildAccount(request.auth.uid);
+      allow create: if (isSuperAdmin() || hasPage('anak') || hasPage('asrama'))
+        && validAsrama(request.resource.data)
+        && request.resource.data.created_by == request.auth.uid;
+      allow update: if (isSuperAdmin() || hasPage('anak') || hasPage('asrama'))
+        && validAsrama(request.resource.data)
+        && request.resource.data.created_by == resource.data.created_by
+        && request.resource.data.created_at == resource.data.created_at;
+      allow delete: if isSuperAdmin();
+    }
+
+    match /musyrif_direktori/{uid} {
+      allow read: if employeeExists() && !isChildAccount(request.auth.uid);
+      allow create, update: if isSuperAdmin()
+        && exists(/databases/$(database)/documents/pegawai/$(uid))
+        && employeeHasRole(uid, 'Musyrif')
+        && request.resource.data.keys().hasOnly(['nama', 'asrama', 'updated_at'])
+        && request.resource.data.keys().hasAll(['nama', 'asrama', 'updated_at'])
+        && request.resource.data.nama == get(/databases/$(database)/documents/pegawai/$(uid)).data.get('nama', '')
+        && request.resource.data.asrama == get(/databases/$(database)/documents/pegawai/$(uid)).data.get('asrama', '')
+        && request.resource.data.updated_at == request.time;
+      allow delete: if isSuperAdmin();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

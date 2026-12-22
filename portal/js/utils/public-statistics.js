@@ -5,8 +5,8 @@ import {
     serverTimestamp,
     setDoc
 } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
-import { calculatePublicStatistics } from "./public-statistics-logic.mjs?v=20261221-5";
-import { tampilkanNotifikasi } from "./ui.js";
+import { calculatePublicStatistics } from "./public-statistics-logic.mjs?v=20261222-2";
+import { tampilkanNotifikasi } from "./ui.js?v=20261221-5";
 
 const REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const STAT_FIELDS = ["anakAsuh", "asramaBinaan", "donaturAktif", "donaturAktifPeriodeHari"];
@@ -15,6 +15,7 @@ let currentUserId = null;
 let profileCheck = null;
 let children = null;
 let donations = null;
+let masterDorms = null;
 let lastPublished = null;
 let publishQueued = false;
 let activePublish = null;
@@ -31,6 +32,7 @@ async function userIsSuperAdmin(userId) {
         profileCheck = null;
         children = null;
         donations = null;
+        masterDorms = null;
         lastPublished = null;
         publishQueued = false;
         activePublish = null;
@@ -54,7 +56,7 @@ async function publishStatistics() {
     if (!user || user.uid !== currentUserId || children === null || donations === null) return;
     if (!await userIsSuperAdmin(user.uid)) return;
 
-    const statistics = calculatePublicStatistics(children, donations);
+    const statistics = calculatePublicStatistics(children, donations, new Date(), masterDorms);
     if (sameStatistics(lastPublished, statistics)) return;
 
     await setDoc(doc(db, "statistik_publik", "website"), {
@@ -105,7 +107,8 @@ async function updateSourceStatistics(source, snapshot) {
 
     const records = snapshot.docs.map((item) => item.data());
     if (source === "children") children = records;
-    else donations = records;
+    else if (source === "donations") donations = records;
+    else if (source === "dorms") masterDorms = records;
 
     if (children !== null && donations !== null && !expiryTimer) {
         expiryTimer = window.setInterval(requestPublish, REFRESH_INTERVAL_MS);
@@ -119,4 +122,8 @@ export function updatePublicStatisticsFromChildren(snapshot) {
 
 export function updatePublicStatisticsFromDonations(snapshot) {
     return updateSourceStatistics("donations", snapshot);
+}
+
+export function updatePublicStatisticsFromDorms(snapshot) {
+    return updateSourceStatistics("dorms", snapshot);
 }

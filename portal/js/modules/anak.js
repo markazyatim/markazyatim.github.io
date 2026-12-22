@@ -13,7 +13,14 @@ import { escapeHtml, tampilkanNotifikasi, setTombolLoading, setupSlideDrawer, wi
 import { pasangImporEkspor } from '../utils/data-transfer.js?v=20261221-5';
 import { uploadImageToCloudinary } from '../config/cloud.js';
 import { getSelectedChildRadio, renderChildRadioPicker } from '../utils/child-picker.js?v=20261221-5';
-import { updatePublicStatisticsFromChildren } from '../utils/public-statistics.js?v=20261221-5';
+import { updatePublicStatisticsFromChildren, updatePublicStatisticsFromDorms } from '../utils/public-statistics.js?v=20261222-2';
+import { mountMasterAsramaPanel } from '../utils/asrama-manager.js?v=20261222-2';
+import {
+    extractMusyrifOptions,
+    getSelectableAsrama,
+    isAsramaAktif,
+    normalizeMasterKey
+} from '../utils/master-data.mjs?v=20261222-2';
 
 const FIELD_LABELS = {
     nama: "Nama Anak",
@@ -42,6 +49,9 @@ const FIELD_LABELS = {
 const CHILD_FIELDS = Object.keys(FIELD_LABELS);
 let unsubscribeChildrenSnapshot;
 let unsubscribePrestasiSnapshot;
+let unsubscribeMusyrifPegawai;
+let unsubscribeMusyrifDirectory;
+let cleanupMasterAsramaAnak;
 let activeAnakTab = "data-anak";
 
 function ensureSelectValue(selectEl, value) {
@@ -66,6 +76,9 @@ export async function initAnak() {
     console.log("Modul Anak Dimuat");
     unsubscribeChildrenSnapshot?.();
     unsubscribePrestasiSnapshot?.();
+    unsubscribeMusyrifPegawai?.();
+    unsubscribeMusyrifDirectory?.();
+    cleanupMasterAsramaAnak?.();
     const currentProfile = auth.currentUser
         ? await getDoc(doc(db, "pegawai", auth.currentUser.uid))
         : null;
@@ -73,9 +86,11 @@ export async function initAnak() {
         uid: auth.currentUser?.uid || "",
         employee: currentProfile?.exists() ? currentProfile.data() : {}
     };
-    const canProvisionChildAccounts = currentProfile?.exists()
-        && (currentProfile.data().role === "Super Admin"
-            || currentProfile.data().roles?.includes("Super Admin"));
+    const empData = childPickerContext.employee || {};
+    const empRoles = Array.isArray(empData.roles) ? empData.roles : [empData.role].filter(Boolean);
+    const canProvisionChildAccounts = currentProfile?.exists() && empRoles.includes("Super Admin");
+    const canReadSdm = canProvisionChildAccounts
+        || document.querySelector('.nav-link[href="#sdm"]')?.parentElement?.style.display !== "none";
 
     const tabelAnak = document.getElementById("tabel-anak");
     const viewAnak = document.getElementById("view-anak");
@@ -91,6 +106,7 @@ export async function initAnak() {
         tabsBar.innerHTML = `
             <button type="button" class="subtab-btn is-active" data-subtab-target="data-anak" role="tab"><i class="fas fa-child-reaching"></i> Data Anak <span id="anak-total-badge" class="subtab-badge hidden">0</span></button>
             <button type="button" class="subtab-btn" data-subtab-target="prestasi-anak" role="tab"><i class="fas fa-trophy"></i> Prestasi Anak <span id="prestasi-total-badge" class="subtab-badge hidden">0</span></button>
+            <button type="button" class="subtab-btn" data-subtab-target="master-asrama" role="tab"><i class="fas fa-building"></i> Master Asrama <span id="anak-asrama-tab-badge" class="subtab-badge hidden">0</span></button>
         `;
         const dataPanel = document.createElement("div");
         dataPanel.id = "anak-panel-data";
@@ -99,8 +115,12 @@ export async function initAnak() {
         prestasiPanel.id = "anak-panel-prestasi";
         prestasiPanel.dataset.subtabPanel = "prestasi-anak";
         prestasiPanel.className = "hidden";
+        const masterAsramaPanel = document.createElement("div");
+        masterAsramaPanel.id = "anak-panel-master-asrama";
+        masterAsramaPanel.dataset.subtabPanel = "master-asrama";
+        masterAsramaPanel.className = "hidden";
 
-        headerEl.after(tabsBar, dataPanel, prestasiPanel);
+        headerEl.after(tabsBar, dataPanel, prestasiPanel, masterAsramaPanel);
         if (tableCard) {
             tableCard.classList.remove("mt-20");
             dataPanel.appendChild(tableCard);
@@ -133,12 +153,17 @@ export async function initAnak() {
             </section>
         `;
     }
+    const activateAnakTab = wireSubTabs(viewAnak, { defaultTab: activeAnakTab });
     if (!viewAnak.dataset.subtabsWired) {
         viewAnak.dataset.subtabsWired = "1";
-        wireSubTabs(viewAnak, { defaultTab: activeAnakTab });
         viewAnak.querySelectorAll("[data-subtab-target]").forEach((btn) => {
             btn.addEventListener("click", () => { activeAnakTab = btn.dataset.subtabTarget; });
         });
+    }
+    if (window.sessionStorage.getItem("portal_open_asrama_master") === "1") {
+        window.sessionStorage.removeItem("portal_open_asrama_master");
+        activeAnakTab = "master-asrama";
+        activateAnakTab("master-asrama");
     }
 
     const dataPanelEl = document.getElementById("anak-panel-data");
@@ -194,8 +219,26 @@ export async function initAnak() {
                             <div class="form-group"><label for="input-anak-ke-anak">Anak ke</label><input id="input-anak-ke-anak" name="anak_ke" type="number" min="1"></div>
                             <div class="form-group"><label for="input-jumlah-saudara-anak">Jlh Saudara</label><input id="input-jumlah-saudara-anak" name="jumlah_saudara" type="number" min="0"></div>
                             <div class="form-group"><label for="input-status-anak">Status</label><select id="input-status-anak" name="status" required><option value="">Pilih status</option><option value="Yatim">Yatim</option><option value="Piatu">Piatu</option><option value="Yatim Piatu">Yatim Piatu</option><option value="Dhuafa">Dhuafa</option><option value="Alumni / Tidak Aktif">Alumni / Tidak Aktif</option></select></div>
-                            <div class="form-group"><label for="input-asrama-anak">Asrama</label><input id="input-asrama-anak" name="asrama" required></div>
-                            <div class="form-group"><label for="input-musyrif-anak">Musyrif</label><input id="input-musyrif-anak" name="musyrif" required></div>
+                            <div class="form-group">
+                                <label for="input-asrama-anak">Asrama <span class="req-mark" aria-hidden="true">*</span></label>
+                                <select id="input-asrama-anak" name="asrama" required>
+                                    <option value="">Memuat daftar asrama...</option>
+                                </select>
+                                <div class="sdm-inline-meta-actions">
+                                    <small id="input-asrama-anak-hint">Wajib memilih dari Master Data Asrama aktif.</small>
+                                    <button type="button" id="btn-go-master-asrama-anak" class="link-action-btn"><i class="fas fa-plus"></i> Daftarkan</button>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="input-musyrif-anak">Musyrif <span class="req-mark" aria-hidden="true">*</span></label>
+                                <select id="input-musyrif-anak" name="musyrif" required>
+                                    <option value="">Memuat daftar musyrif...</option>
+                                </select>
+                                <div class="sdm-inline-meta-actions">
+                                    <small id="input-musyrif-anak-hint">Diambil dari pegawai berjabatan Musyrif.</small>
+                                    <button type="button" id="btn-go-sdm-musyrif" class="link-action-btn"><i class="fas fa-user-plus"></i> Atur Pegawai</button>
+                                </div>
+                            </div>
                             <div class="form-group"><label for="input-foto-anak">Foto wajah (otomatis dikompres)</label><input type="file" id="input-foto-anak" accept="image/*"></div>
                             <div class="form-group" style="grid-column: 1 / -1;"><label for="input-riwayat-medis-anak">Riwayat Medis</label><textarea id="input-riwayat-medis-anak" name="riwayat_medis" rows="2"></textarea></div>
                         </div>
@@ -272,7 +315,101 @@ export async function initAnak() {
     const achievementChildSelect = document.getElementById("prestasi-anak-select");
     const nicknameInput = document.getElementById("input-nama-panggilan-anak");
     const usernameInput = document.getElementById("input-username-anak");
+    const asramaSelect = document.getElementById("input-asrama-anak");
+    const asramaHint = document.getElementById("input-asrama-anak-hint");
+    const musyrifSelect = document.getElementById("input-musyrif-anak");
+    const musyrifHint = document.getElementById("input-musyrif-anak-hint");
+    const btnGoMasterAsrama = document.getElementById("btn-go-master-asrama-anak");
+    const btnGoSdmMusyrif = document.getElementById("btn-go-sdm-musyrif");
     let latestChildDocs = [];
+    let masterDorms = [];
+    let musyrifPegawaiList = [];
+    let musyrifDirList = [];
+
+    if (btnGoSdmMusyrif) btnGoSdmMusyrif.hidden = !canReadSdm;
+
+    const renderAsramaSelect = (preferredValue = asramaSelect?.value || "", preferredId = "") => {
+        if (!asramaSelect) return;
+        const activeDorms = getSelectableAsrama(masterDorms);
+        const cleanPref = String(preferredValue || "").trim();
+        const prefKey = normalizeMasterKey(cleanPref);
+        const matchedActive = activeDorms.find((d) =>
+            (preferredId && d.id === preferredId)
+            || (prefKey && normalizeMasterKey(d.nama) === prefKey)
+        );
+        const options = [];
+        if (activeDorms.length) {
+            options.push(`<option value="">Pilih asrama terdaftar</option>`);
+            activeDorms.forEach((dorm) => {
+                options.push(`<option value="${escapeHtml(dorm.nama)}" data-asrama-id="${escapeHtml(dorm.id)}">${escapeHtml(dorm.nama)} · ${escapeHtml(dorm.kategori)}</option>`);
+            });
+        } else {
+            options.push(`<option value="">Belum ada asrama aktif terdaftar</option>`);
+        }
+        if (cleanPref && !matchedActive) {
+            options.push(`<option value="${escapeHtml(cleanPref)}" data-asrama-id="" data-legacy-option="1">${escapeHtml(cleanPref)} (belum di Master / nonaktif)</option>`);
+        }
+        asramaSelect.innerHTML = options.join("");
+        asramaSelect.value = matchedActive ? matchedActive.nama : cleanPref;
+        if (asramaHint) {
+            asramaHint.textContent = activeDorms.length
+                ? "Pilih dari Master Data Asrama yang berstatus Aktif."
+                : "Belum ada asrama aktif. Klik Daftarkan untuk membuka Master Asrama.";
+        }
+    };
+
+    const renderMusyrifSelect = (preferredName = musyrifSelect?.value || "", preferredUid = "") => {
+        if (!musyrifSelect) return;
+        const eligibleMusyrifs = extractMusyrifOptions(musyrifPegawaiList, musyrifDirList);
+        const cleanPref = String(preferredName || "").trim();
+        const prefKey = normalizeMasterKey(cleanPref);
+        const matched = eligibleMusyrifs.find((m) =>
+            (preferredUid && m.uid === preferredUid)
+            || (prefKey && normalizeMasterKey(m.nama) === prefKey)
+        );
+        const options = [];
+        if (eligibleMusyrifs.length) {
+            options.push(`<option value="">Pilih Musyrif</option>`);
+            eligibleMusyrifs.forEach((m) => {
+                const suffix = m.isImported ? " (impor - belum login)" : "";
+                options.push(`<option value="${escapeHtml(m.nama)}" data-uid="${escapeHtml(m.uid)}">${escapeHtml(m.nama)}${suffix}</option>`);
+            });
+        } else {
+            options.push(`<option value="">Belum ada pegawai berjabatan Musyrif</option>`);
+        }
+        if (cleanPref && !matched) {
+            options.push(`<option value="${escapeHtml(cleanPref)}" data-uid="${escapeHtml(preferredUid || "")}" data-legacy-option="1">${escapeHtml(cleanPref)} (data lama / bukan Musyrif)</option>`);
+        }
+        musyrifSelect.innerHTML = options.join("");
+        musyrifSelect.value = matched ? matched.nama : cleanPref;
+        if (musyrifHint) {
+            musyrifHint.textContent = eligibleMusyrifs.length
+                ? "Diambil dari pegawai aktif berjabatan Musyrif."
+                : "Belum ada pegawai berjabatan Musyrif. Tambahkan jabatan Musyrif di Data Pegawai.";
+        }
+    };
+
+    const refreshDormFilter = () => {
+        const dormFilterEl = document.getElementById("anak-filter-asrama");
+        if (!dormFilterEl) return;
+        const prevDorm = dormFilterEl.value;
+        const dormMap = new Map();
+        masterDorms.forEach((d) => {
+            const clean = String(d.nama || "").trim();
+            const key = normalizeMasterKey(clean);
+            if (key && !dormMap.has(key)) dormMap.set(key, clean);
+        });
+        latestChildDocs.forEach((docSnap) => {
+            const clean = String(docSnap.data().asrama || "").trim();
+            const key = normalizeMasterKey(clean);
+            if (key && !dormMap.has(key)) dormMap.set(key, clean);
+        });
+        const dormOptions = [...dormMap.values()].sort((a, b) => a.localeCompare(b, "id"));
+        dormFilterEl.innerHTML = `<option value="">Semua Asrama</option>${dormOptions.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join("")}`;
+        if (prevDorm && [...dormMap.keys()].includes(normalizeMasterKey(prevDorm))) {
+            dormFilterEl.value = dormOptions.find((d) => normalizeMasterKey(d) === normalizeMasterKey(prevDorm)) || prevDorm;
+        }
+    };
 
     nicknameInput.oninput = () => { usernameInput.value = nicknameInput.value.trim(); };
 
@@ -288,11 +425,27 @@ export async function initAnak() {
         emailInput.required = true;
         nicknameInput.required = true;
         usernameInput.required = true;
+        renderAsramaSelect("", "");
+        renderMusyrifSelect("", "");
         if (emailHint) {
             emailHint.textContent = "Password awal menggunakan tanggal lahir format ddmmyy dan akan diminta untuk diganti saat login pertama.";
         }
     };
     const anakDrawer = setupSlideDrawer(formContainer, { onClose: resetChildFormMode });
+
+    if (btnGoMasterAsrama) {
+        btnGoMasterAsrama.onclick = () => {
+            anakDrawer.close();
+            activeAnakTab = "master-asrama";
+            activateAnakTab("master-asrama");
+        };
+    }
+    if (btnGoSdmMusyrif) {
+        btnGoSdmMusyrif.onclick = () => {
+            anakDrawer.close();
+            window.location.hash = "sdm";
+        };
+    }
 
     const openEditChildForm = (childId, data) => {
         resetChildFormMode();
@@ -300,16 +453,17 @@ export async function initAnak() {
         formHeading.textContent = `Edit Data Anak — ${data.nama || ""}`;
         btnSimpanAnak.textContent = "Simpan Perubahan";
         CHILD_FIELDS.forEach((field) => {
+            if (field === "asrama" || field === "musyrif") return;
             const input = formAnak.elements.namedItem(field);
             if (!input) return;
-            if (field === "musyrif") {
-                input.value = data.musyrif || data.halaqoh || "";
-            } else if (input instanceof HTMLSelectElement) {
+            if (input instanceof HTMLSelectElement) {
                 ensureSelectValue(input, data[field] ?? "");
             } else {
                 input.value = data[field] ?? "";
             }
         });
+        renderAsramaSelect(data.asrama || "", data.asrama_id || "");
+        renderMusyrifSelect(data.musyrif || data.halaqoh || "", data.musyrif_uid || "");
         if (!usernameInput.value && nicknameInput.value) {
             usernameInput.value = nicknameInput.value.trim();
         }
@@ -364,12 +518,25 @@ export async function initAnak() {
             childRecord.username = childRecord.nama_panggilan || childRecord.username;
             if (childRecord.anak_ke) childRecord.anak_ke = Number(childRecord.anak_ke);
             if (childRecord.jumlah_saudara) childRecord.jumlah_saudara = Number(childRecord.jumlah_saudara);
+            if (!childRecord.asrama) {
+                throw new Error("Pilih Asrama dari Master Data Asrama terlebih dahulu.");
+            }
+            if (!childRecord.musyrif) {
+                throw new Error("Pilih Musyrif dari daftar pegawai berjabatan Musyrif.");
+            }
+            const selectedAsramaOpt = asramaSelect?.selectedOptions?.[0];
+            const selectedMusyrifOpt = musyrifSelect?.selectedOptions?.[0];
+            const relationFields = {
+                asrama_id: selectedAsramaOpt?.dataset?.asramaId || "",
+                musyrif_uid: selectedMusyrifOpt?.dataset?.uid || ""
+            };
             if (!auth.currentUser) throw new Error("Sesi login berakhir. Silakan masuk kembali.");
 
             if (editingId) {
                 const existingDoc = latestChildDocs.find((item) => item.id === editingId)?.data();
                 const updatePayload = {
                     ...childRecord,
+                    ...relationFields,
                     halaqoh: childRecord.musyrif,
                     updated_by: auth.currentUser.uid,
                     updated_at: new Date().toISOString()
@@ -394,7 +561,7 @@ export async function initAnak() {
                 }
                 tampilkanNotifikasi("Data anak berhasil diperbarui.", "success");
             } else if (canProvisionChildAccounts) {
-                await buatAkunPortalAnak(childRecord, {
+                await buatAkunPortalAnak({ ...childRecord, ...relationFields }, {
                     createdBy: auth.currentUser.uid,
                     foto,
                     createRecord: true
@@ -403,6 +570,7 @@ export async function initAnak() {
             } else {
                 await addDoc(collection(db, "anak"), {
                     ...childRecord,
+                    ...relationFields,
                     halaqoh: childRecord.musyrif,
                     foto_url: foto?.url || "",
                     foto_media_id: foto?.id || "",
@@ -601,6 +769,66 @@ export async function initAnak() {
     dormFilter?.addEventListener("change", renderChildrenTable);
     statusFilter?.addEventListener("change", renderChildrenTable);
 
+    const masterAsramaContainer = document.getElementById("anak-panel-master-asrama");
+    cleanupMasterAsramaAnak = mountMasterAsramaPanel(masterAsramaContainer, {
+        instanceId: "anak-view",
+        isSuperAdmin: canProvisionChildAccounts,
+        onDormsUpdate: (dorms, snapshot) => {
+            masterDorms = dorms;
+            const activeCount = dorms.filter(isAsramaAktif).length;
+            const tabBadge = document.getElementById("anak-asrama-tab-badge");
+            if (tabBadge) {
+                tabBadge.textContent = String(activeCount);
+                tabBadge.classList.toggle("hidden", activeCount === 0);
+            }
+            const curEditing = editIdInput.value.trim()
+                ? latestChildDocs.find((item) => item.id === editIdInput.value.trim())?.data()
+                : null;
+            renderAsramaSelect(
+                asramaSelect?.value || curEditing?.asrama || "",
+                asramaSelect?.selectedOptions?.[0]?.dataset?.asramaId || curEditing?.asrama_id || ""
+            );
+            refreshDormFilter();
+            if (snapshot) {
+                updatePublicStatisticsFromDorms(snapshot).catch((error) => {
+                    console.error("Gagal memperbarui statistik publik dari Master Asrama:", error);
+                });
+            }
+        }
+    });
+
+    unsubscribeMusyrifDirectory = onSnapshot(collection(db, "musyrif_direktori"), (snapshot) => {
+        musyrifDirList = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        const curEditing = editIdInput.value.trim()
+            ? latestChildDocs.find((item) => item.id === editIdInput.value.trim())?.data()
+            : null;
+        renderMusyrifSelect(
+            musyrifSelect?.value || curEditing?.musyrif || curEditing?.halaqoh || "",
+            musyrifSelect?.selectedOptions?.[0]?.dataset?.uid || curEditing?.musyrif_uid || ""
+        );
+    }, (error) => {
+        console.error("Gagal memuat direktori musyrif:", error);
+        musyrifDirList = [];
+        renderMusyrifSelect();
+    });
+
+    if (canReadSdm) {
+        unsubscribeMusyrifPegawai = onSnapshot(collection(db, "pegawai"), (snapshot) => {
+            musyrifPegawaiList = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+            const curEditing = editIdInput.value.trim()
+                ? latestChildDocs.find((item) => item.id === editIdInput.value.trim())?.data()
+                : null;
+            renderMusyrifSelect(
+                musyrifSelect?.value || curEditing?.musyrif || curEditing?.halaqoh || "",
+                musyrifSelect?.selectedOptions?.[0]?.dataset?.uid || curEditing?.musyrif_uid || ""
+            );
+        }, (error) => {
+            console.error("Gagal memuat daftar pegawai Musyrif:", error);
+            musyrifPegawaiList = [];
+            renderMusyrifSelect();
+        });
+    }
+
     const anakRef = collection(db, "anak");
     unsubscribeChildrenSnapshot = onSnapshot(anakRef, { includeMetadataChanges: true }, (snapshot) => {
         updatePublicStatisticsFromChildren(snapshot).catch((error) => {
@@ -619,18 +847,7 @@ export async function initAnak() {
             legend: "Nama anak"
         });
 
-        if (dormFilter) {
-            const prevDorm = dormFilter.value;
-            const dormMap = new Map();
-            children.forEach(({ data }) => {
-                const clean = String(data.asrama || "").trim();
-                const key = clean.toLowerCase();
-                if (key && !dormMap.has(key)) dormMap.set(key, clean);
-            });
-            const dormOptions = [...dormMap.values()].sort((a, b) => a.localeCompare(b, "id"));
-            dormFilter.innerHTML = `<option value="">Semua Asrama</option>${dormOptions.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join("")}`;
-            if (prevDorm && [...dormMap.keys()].includes(prevDorm.toLowerCase())) dormFilter.value = prevDorm;
-        }
+        refreshDormFilter();
 
         if (snapshot.empty) {
             renderChildrenTable();

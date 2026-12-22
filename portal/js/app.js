@@ -3,18 +3,18 @@
 import { prosesLogin, prosesLogoutFirebase, pantauSesiLogin, kirimLinkResetPassword } from './auth/login.js?v=20261221-5';
 
 // Impor fungsi inisialisasi dari masing-masing modul
-import { initDashboard } from './modules/dashboard.js?v=20261221-5';
-import { initSDM } from './modules/sdm.js?v=20261221-5';
-import { initAnak } from './modules/anak.js?v=20261221-5';
-import { initKeuangan } from './modules/keuangan.js?v=20261221-5';
+import { initDashboard } from './modules/dashboard.js?v=20261222-2';
+import { initSDM } from './modules/sdm.js?v=20261222-2';
+import { initAnak } from './modules/anak.js?v=20261222-2';
+import { initKeuangan } from './modules/keuangan.js?v=20261222-2';
 import { initTahfidz } from './modules/tahfidz.js?v=20261221-5';
-import { initAsrama } from './modules/asrama.js?v=20261221-5';
-import { initInventaris } from './modules/inventaris.js?v=20261221-5';
+import { initAsrama } from './modules/asrama.js?v=20261222-2';
+import { initInventaris } from './modules/inventaris.js?v=20261222-2';
 import { initMikro } from './modules/mikro.js?v=20261221-5';
 import { initPortalAnak } from './modules/portal-anak.js?v=20261221-3';
 import { initPresensi } from './modules/presensi.js?v=20261221-5';
 import { initPengaturan } from './modules/pengaturan.js?v=20261221-5';
-import { initProfilPegawai } from './modules/profil-pegawai.js?v=20261221-5';
+import { initProfilPegawai } from './modules/profil-pegawai.js?v=20261222-1';
 import { initEmailInternal } from './modules/email.js?v=20261221-2';
 import { initKegiatan } from './modules/kegiatan.js?v=20261221-1';
 import { tampilkanNotifikasi } from './utils/ui.js?v=20261221-5';
@@ -291,6 +291,15 @@ document.addEventListener("DOMContentLoaded", () => {
         // d. Segarkan Dasbor otomatis setiap kali pengguna kembali ke #dashboard setelah inisialisasi
         if (isModulesInitialized && (viewName === "dashboard" || !targetView)) {
             initDashboard();
+        }
+
+        // e. Buka sub-tab Master Asrama secara langsung jika navigasi berasal dari tombol pintas
+        if ((viewName === "asrama" || viewName === "anak") && window.sessionStorage.getItem("portal_open_asrama_master") === "1") {
+            const tabBtn = targetView?.querySelector('[data-subtab-target="master-asrama"]');
+            if (tabBtn) {
+                window.sessionStorage.removeItem("portal_open_asrama_master");
+                tabBtn.click();
+            }
         }
     }
 

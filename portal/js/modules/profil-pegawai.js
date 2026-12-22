@@ -2,49 +2,16 @@ import { auth, db } from "../config/firebase.js";
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword, updateProfile } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-auth.js";
 import { doc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 import { uploadImageToCloudinary } from "../config/cloud.js";
-import { tampilkanNotifikasi } from "../utils/ui.js?v=20261221-5";
+import { escapeHtml, tampilkanNotifikasi } from "../utils/ui.js?v=20261221-5";
 import { syncEmployeeMailDirectory } from "../utils/mail-directory.js";
-
-const PROFILE_FIELDS = [
-    ["nama", "Nama lengkap", "text"],
-    ["no_wa", "Nomor WhatsApp", "tel"],
-    ["nik", "NIK", "text"],
-    ["tempat_lahir", "Tempat lahir", "text"],
-    ["tanggal_lahir", "Tanggal lahir", "date"],
-    ["jenis_kelamin", "Jenis kelamin", "text"],
-    ["alamat", "Alamat", "textarea"],
-    ["pendidikan", "Pendidikan terakhir", "text"],
-    ["kontak_darurat", "Kontak darurat", "text"]
-];
-
-const FIELD_LABELS = {
-    nama: "Nama Lengkap",
-    email: "Email",
-    no_wa: "No. WhatsApp",
-    nik: "NIK",
-    tempat_lahir: "Tempat Lahir",
-    tanggal_lahir: "Tanggal Lahir",
-    jenis_kelamin: "Jenis Kelamin",
-    alamat: "Alamat",
-    pendidikan: "Pendidikan Terakhir",
-    kontak_darurat: "Kontak Darurat",
-    asrama: "Asrama Binaan",
-    role: "Jabatan Utama",
-    roles: "Jabatan Aktif",
-    jenis_akun: "Jenis Akun"
-};
-
-function buildLocalAvatarDataUri(name) {
-    const initials = String(name || "MY")
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((w) => w[0]?.toUpperCase() || "")
-        .join("") || "MY";
-    const safeInitials = initials.replace(/[<>&"']/g, "");
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0b7a57"/><stop offset="100%" stop-color="#0f3d2e"/></linearGradient></defs><rect width="160" height="160" rx="80" fill="url(#g)"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#f7e3a1" font-family="Plus Jakarta Sans,sans-serif" font-size="56" font-weight="700">${safeInitials}</text></svg>`;
-    return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
-}
+import {
+    EMPLOYEE_BIODATA_FIELDS,
+    EMPLOYEE_DETAIL_ORDER,
+    buildLocalAvatarDataUri,
+    employeeLabelFor,
+    normalizeEmployeeBiodataValues,
+    renderBiodataFieldHtml
+} from "../utils/employee-schema.mjs?v=20261222-1";
 
 export async function initProfilPegawai() {
     const view = document.getElementById("view-profil-pegawai");
@@ -74,7 +41,7 @@ export async function initProfilPegawai() {
             </section>
             <section class="card employee-password-card">
                 <h3>Keamanan akun</h3>
-                <p class="text-muted">Password awal akun adalah nama lengkap Anda. Demi keamanan, segera ganti dengan password pribadi yang kuat.</p>
+                <p class="text-muted">Password awal akun ditentukan oleh administrator. Demi keamanan, segera ganti dengan password pribadi yang kuat.</p>
                 <form id="employee-password-form">
                     <div class="form-group"><label for="employee-current-password">Password saat ini</label><div class="password-input-wrap"><input id="employee-current-password" type="password" autocomplete="current-password" required><button type="button" class="password-toggle" data-password-toggle aria-label="Tampilkan password" aria-pressed="false"><i class="fas fa-eye"></i></button></div></div>
                     <div class="form-group"><label for="employee-new-password">Password baru</label><div class="password-input-wrap"><input id="employee-new-password" type="password" minlength="8" autocomplete="new-password" required><button type="button" class="password-toggle" data-password-toggle aria-label="Tampilkan password" aria-pressed="false"><i class="fas fa-eye"></i></button></div><small>Minimal 8 karakter.</small></div>
@@ -98,11 +65,11 @@ export async function initProfilPegawai() {
     const cover = document.getElementById("employee-cover");
     const name = data.nama || user.displayName || user.email || "Pegawai";
     document.getElementById("employee-profile-name").textContent = name;
-    const assignedRoles = Array.isArray(data.roles) ? data.roles : [data.role || "Pegawai"];
+    const assignedRoles = Array.isArray(data.roles) && data.roles.length ? data.roles : [data.role || "Pegawai"];
     document.getElementById("employee-profile-subtitle").textContent = `${assignedRoles.join(" · ")} · ${data.email || user.email || ""}`;
     const safeProfilePhoto = /^https:\/\//i.test(String(data.profile_photo_url || "")) ? data.profile_photo_url : "";
     const safeCoverPhoto = /^https:\/\//i.test(String(data.cover_photo_url || "")) ? data.cover_photo_url : "";
-    avatar.src = safeProfilePhoto || buildLocalAvatarDataUri(name);
+    avatar.src = safeProfilePhoto || buildLocalAvatarDataUri(name, 160);
     if (safeCoverPhoto) {
         cover.style.backgroundImage = `linear-gradient(0deg, rgba(9,32,23,.32), rgba(9,32,23,.02)), url("${encodeURI(safeCoverPhoto)}")`;
     }
@@ -114,56 +81,34 @@ export async function initProfilPegawai() {
         headerAvatar.replaceChildren(image);
     }
 
-    const hiddenFields = new Set([
-        "profile_photo_url", "cover_photo_url", "created_at", "updated_at",
-        "created_by", "updated_by", "auth_uid", "password", "must_change_password", "anak_uid", "role"
-    ]);
-    const detailEntries = Object.entries(data)
-        .filter(([key, value]) => {
-            if (hiddenFields.has(key) || value === null || value === undefined) return false;
-            if (key === "roles") return Array.isArray(value) && value.length > 0;
-            return typeof value !== "object" && String(value).trim() !== "";
+    const detailEntries = EMPLOYEE_DETAIL_ORDER
+        .filter((key) => key !== "asrama" || assignedRoles.includes("Pengasuh") || data.asrama)
+        .map((key) => {
+            let value = data[key];
+            if (key === "roles") value = assignedRoles.join(" · ");
+            else if (key === "jenis_akun") value = data.jenis_akun === "impor" ? "Data Impor" : "Pegawai";
+            const text = String(value ?? "").trim();
+            if (!text) return "";
+            return `<div class="${key === "alamat" ? "form-field-full" : ""}"><span>${escapeHtml(employeeLabelFor(key))}</span><strong>${escapeHtml(text)}</strong></div>`;
         })
-        .map(([key, value]) => {
-            const displayVal = key === "roles" ? value.join(" · ") : String(value);
-            return `<div><span>${escapeHtml(labelFor(key))}</span><strong>${escapeHtml(displayVal)}</strong></div>`;
-        });
-    if (!Array.isArray(data.roles) && data.role) {
-        detailEntries.unshift(`<div><span>Jabatan Aktif</span><strong>${escapeHtml(data.role)}</strong></div>`);
-    }
+        .filter(Boolean);
     document.getElementById("employee-profile-details").innerHTML = detailEntries.join("") || `<p class="text-muted">Belum ada data tambahan.</p>`;
+
     const profileForm = document.getElementById("employee-profile-form");
-    profileForm.innerHTML = PROFILE_FIELDS.map(([key, label, type]) => {
-        const value = String(data[key] ?? "");
-        let input = "";
-        if (type === "textarea") {
-            input = `<textarea id="profile-${key}" name="${key}" rows="3">${escapeHtml(value)}</textarea>`;
-        } else if (key === "jenis_kelamin") {
-            const preset = ["", "Laki-laki", "Perempuan"];
-            const extraOption = value && !preset.includes(value)
-                ? `<option value="${escapeHtml(value)}" selected>${escapeHtml(value)}</option>`
-                : "";
-            input = `<select id="profile-${key}" name="${key}">
-                <option value="" ${value === "" ? "selected" : ""}>Belum dipilih</option>
-                <option value="Laki-laki" ${value === "Laki-laki" ? "selected" : ""}>Laki-laki</option>
-                <option value="Perempuan" ${value === "Perempuan" ? "selected" : ""}>Perempuan</option>
-                ${extraOption}
-            </select>`;
-        } else {
-            input = `<input id="profile-${key}" name="${key}" type="${type}" value="${escapeHtml(value)}"${key === "nama" ? " required" : ""}>`;
-        }
-        return `<div class="form-group"><label for="profile-${key}">${label}</label>${input}</div>`;
-    }).join("");
+    profileForm.innerHTML = EMPLOYEE_BIODATA_FIELDS
+        .map((field) => renderBiodataFieldHtml(field, data[field.key] ?? "", {
+            idPrefix: "profile",
+            requiredOverride: field.key === "nama"
+        }))
+        .join("");
 
     profileForm.addEventListener("submit", async (event) => {
         event.preventDefault();
         const button = document.getElementById("employee-profile-save");
         button.disabled = true;
         try {
-            const changes = Object.fromEntries(PROFILE_FIELDS.map(([key]) => [
-                key,
-                (profileForm.querySelector(`[name="${key}"]`)?.value || "").trim()
-            ]));
+            const rawValues = Object.fromEntries(new FormData(profileForm).entries());
+            const changes = normalizeEmployeeBiodataValues(rawValues);
             if (changes.nama.length < 2) throw new Error("Nama lengkap harus diisi minimal 2 karakter.");
             await updateDoc(employeeRef, { ...changes, updated_by: user.uid });
             if (emailLink && emailLink.parentElement.style.display !== "none") {
@@ -245,14 +190,4 @@ export async function initProfilPegawai() {
             }
         });
     }
-}
-
-function labelFor(field) {
-    return FIELD_LABELS[field] || field.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
-function escapeHtml(value) {
-    return String(value ?? "").replace(/[&<>"']/g, (character) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-    })[character]);
 }

@@ -24,13 +24,31 @@ function isChildActive(child) {
     return !/\b(alumni|tidak aktif|nonaktif|keluar)\b/i.test(status);
 }
 
-export function calculatePublicStatistics(children, donations, now = new Date()) {
+function isDormActive(dorm) {
+    const status = normalizeText(dorm?.status || "Aktif");
+    return status !== "nonaktif" && status !== "tidak aktif";
+}
+
+export function calculatePublicStatistics(children, donations, now = new Date(), masterDorms = null) {
     const activeChildren = children.filter(isChildActive);
-    const dormitories = new Set();
-    activeChildren.forEach((child) => {
-        const dormitory = normalizeText(child.asrama);
-        if (dormitory) dormitories.add(dormitory);
-    });
+    let asramaBinaan = 0;
+
+    if (Array.isArray(masterDorms) && masterDorms.length > 0) {
+        const activeRegistered = new Set();
+        masterDorms.forEach((dorm) => {
+            if (!isDormActive(dorm)) return;
+            const key = normalizeText(dorm?.nama);
+            if (key) activeRegistered.add(key);
+        });
+        asramaBinaan = activeRegistered.size;
+    } else {
+        const dormitories = new Set();
+        activeChildren.forEach((child) => {
+            const dormitory = normalizeText(child.asrama);
+            if (dormitory) dormitories.add(dormitory);
+        });
+        asramaBinaan = dormitories.size;
+    }
 
     const cutoff = now.getTime() - ACTIVE_DONOR_DAYS * DAY_IN_MS;
     const activeDonors = new Set();
@@ -46,7 +64,7 @@ export function calculatePublicStatistics(children, donations, now = new Date())
 
     return {
         anakAsuh: activeChildren.length,
-        asramaBinaan: dormitories.size,
+        asramaBinaan,
         donaturAktif: activeDonors.size,
         donaturAktifPeriodeHari: ACTIVE_DONOR_DAYS
     };

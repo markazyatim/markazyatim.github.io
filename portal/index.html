@@ -7,7 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/portal.css?v=20261221-5">
+    <link rel="stylesheet" href="css/portal.css?v=20261222-1">
     <link rel="stylesheet" href="../assets/css/libur-calendar.css?v=20261221-1">
     <!-- Menggunakan Font Awesome untuk Ikon -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -139,9 +139,12 @@
                         <div>
                             <p class="page-eyebrow">MANAJEMEN SDM</p>
                             <h2>Data Pegawai</h2>
-                            <p class="page-sub">Kelola akun login, jabatan multi-peran, asrama pengasuh, dan biodata pegawai yayasan.</p>
+                            <p class="page-sub">Kelola akun login, password default, jabatan multi-peran, dan biodata lengkap pegawai yayasan.</p>
                         </div>
-                        <button class="btn-primary"><i class="fas fa-plus"></i> Tambah Pegawai</button>
+                        <div class="page-header-actions">
+                            <button type="button" id="btn-password-default" class="btn-secondary" hidden><i class="fas fa-key"></i> Password Default</button>
+                            <button type="button" id="btn-tambah-pegawai" class="btn-primary"><i class="fas fa-plus"></i> Tambah Pegawai</button>
+                        </div>
                     </div>
                     <div class="card mt-20">
                         <div class="table-scroll">
@@ -150,11 +153,12 @@
                                     <tr>
                                         <th>Pegawai</th>
                                         <th>Jabatan</th>
+                                        <th>Kontak &amp; NIK</th>
                                         <th>Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody id="tabel-pegawai">
-                                    <tr><td colspan="3" class="text-center text-muted">Belum ada data</td></tr>
+                                    <tr><td colspan="4" class="text-center text-muted">Belum ada data</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -229,6 +233,6 @@
     </div>
 
     <!-- Panggil Script Utama (Harus type="module" agar bisa import file lain nanti) -->
-    <script type="module" src="js/app.js?v=20261221-5"></script>
+    <script type="module" src="js/app.js?v=20261222-2"></script>
 </body>
 </html>

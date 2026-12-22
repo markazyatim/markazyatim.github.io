@@ -17,6 +17,28 @@ test("counts all child records and distinct non-empty dormitory names", () => {
     });
 });
 
+test("prefers active registered master dorms over legacy child dorm text", () => {
+    assert.deepEqual(calculatePublicStatistics(
+        [
+            { asrama: "Asrama Lama" },
+            { asrama: "Asrama Lama", status: "Alumni / Tidak Aktif" }
+        ],
+        [],
+        new Date("2026-11-29T00:00:00.000Z"),
+        [
+            { nama: "Asrama Putra A", status: "Aktif" },
+            { nama: " asrama putra a ", status: "Aktif" },
+            { nama: "Asrama Putri B", status: "Aktif" },
+            { nama: "Asrama Renovasi", status: "Nonaktif" }
+        ]
+    ), {
+        anakAsuh: 1,
+        asramaBinaan: 2,
+        donaturAktif: 0,
+        donaturAktifPeriodeHari: 90
+    });
+});
+
 test("counts unique approved donors within 90 days using WhatsApp or name", () => {
     assert.deepEqual(calculatePublicStatistics([], [
         { nama_donatur: "A", no_wa: "0812-3456", status: "Disetujui", tanggal: "2026-11-28" },

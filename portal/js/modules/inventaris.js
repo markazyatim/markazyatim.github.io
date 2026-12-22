@@ -9,13 +9,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
 import { escapeHtml, tampilkanNotifikasi, setTombolLoading, setupSlideDrawer } from '../utils/ui.js?v=20261221-5';
 import { pasangEksporSaja } from '../utils/data-transfer.js?v=20261221-5';
+import { getSelectableAsrama } from '../utils/master-data.mjs?v=20261222-2';
 
 const INVENTORY_COLLECTION = "inventaris";
 const PUBLIC_INVENTORY_COLLECTION = "inventaris_publik";
 let unsubscribeInventorySnapshot;
+let unsubscribeInventoryDormSnapshot;
 
 export async function initInventaris() {
     unsubscribeInventorySnapshot?.();
+    unsubscribeInventoryDormSnapshot?.();
     const view = document.getElementById("view-inventaris");
     if (!document.getElementById("inventaris-list-card")) {
         view.innerHTML = `
@@ -86,7 +89,8 @@ export async function initInventaris() {
                         </div>
                         <div class="form-group">
                             <label for="inventaris-lokasi">Lokasi / asrama</label>
-                            <input id="inventaris-lokasi" type="text" maxlength="100" required>
+                            <input id="inventaris-lokasi" type="text" list="inventaris-asrama-options" maxlength="100" placeholder="Pilih asrama atau ketik lokasi" required>
+                            <datalist id="inventaris-asrama-options"></datalist>
                         </div>
                         <div class="form-group inventory-note-field">
                             <label for="inventaris-kondisi">Kondisi</label>
@@ -338,6 +342,15 @@ export async function initInventaris() {
             }
         }
     };
+
+    unsubscribeInventoryDormSnapshot = onSnapshot(collection(db, "asrama"), (snapshot) => {
+        const dl = document.getElementById("inventaris-asrama-options");
+        if (!dl) return;
+        const activeDorms = getSelectableAsrama(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
+        dl.innerHTML = activeDorms.map((d) => `<option value="${escapeHtml(d.nama)}"></option>`).join("");
+    }, (error) => {
+        console.error("Gagal memuat daftar saran asrama untuk inventaris:", error);
+    });
 
     unsubscribeInventorySnapshot = onSnapshot(query(collection(db, INVENTORY_COLLECTION), orderBy("nama_barang")), (snapshot) => {
         records.clear();

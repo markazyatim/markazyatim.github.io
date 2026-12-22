@@ -2,14 +2,18 @@
 
 import { auth, db } from '../config/firebase.js';
 import { collection, addDoc, deleteDoc, doc, onSnapshot, query, orderBy, updateDoc } from "https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js";
-import { escapeHtml, tampilkanNotifikasi, setTombolLoading } from '../utils/ui.js?v=20261221-5';
+import { escapeHtml, tampilkanNotifikasi, setTombolLoading, wireSubTabs } from '../utils/ui.js?v=20261221-5';
 import { pasangImporEkspor } from '../utils/data-transfer.js?v=20261221-5';
 import { getSelectedChildRadio, loadChildPickerContext, renderChildRadioPicker } from '../utils/child-picker.js?v=20261221-5';
+import { mountMasterAsramaPanel } from '../utils/asrama-manager.js?v=20261222-2';
+import { isAsramaAktif } from '../utils/master-data.mjs?v=20261222-2';
 
 let unsubscribeAsramaChildren;
 let unsubscribeAsramaJurnal;
 let unsubscribeHarapan;
 let unsubscribeCurhat;
+let cleanupMasterAsrama;
+let activeAsramaTab = "jurnal";
 
 export async function initAsrama() {
     console.log("Modul Asrama Dimuat");
@@ -17,6 +21,7 @@ export async function initAsrama() {
     unsubscribeAsramaJurnal?.();
     unsubscribeHarapan?.();
     unsubscribeCurhat?.();
+    cleanupMasterAsrama?.();
 
     const viewAsrama = document.getElementById("view-asrama");
     let childPickerContext = null;
@@ -31,102 +36,145 @@ export async function initAsrama() {
     const isSuperAdmin = empRoles.includes("Super Admin");
     const canViewRequests = isSuperAdmin || empRoles.includes("Pengasuh");
 
-    if (!document.getElementById("container-asrama")) {
+    if (!document.getElementById("asrama-subtabs")) {
         viewAsrama.innerHTML = `
             <div class="page-head">
                 <div>
                     <p class="page-eyebrow">MUTABA'AH &amp; PENGASUHAN</p>
                     <h2>Pantauan Asrama</h2>
-                    <p class="page-sub">Catat jurnal adab, prestasi, catatan kesehatan, serta tindak lanjuti pesan anak asuh.</p>
+                    <p class="page-sub">Daftarkan master data asrama, catat jurnal adab &amp; kesehatan, serta tindak lanjuti pesan anak asuh.</p>
                 </div>
             </div>
 
-            <div class="module-split-top">
-                <div id="container-asrama" class="card accent-top-emerald">
-                    <div class="card-head-inline">
-                        <div>
-                            <h3>Form Jurnal Adab &amp; Kesehatan</h3>
-                            <p class="section-sub">Rekam kebaikan, pelanggaran, atau laporan kesehatan santri.</p>
-                        </div>
-                        <span class="kpi-icon-badge is-emerald"><i class="fas fa-book-medical"></i></span>
-                    </div>
-                    <form id="form-jurnal-adab" class="mt-14">
-                        <div class="form-grid-2">
-                            <fieldset id="input-nama-santri-asrama" class="form-group child-radio-picker"></fieldset>
-                            <div class="form-stack">
-                                <div class="form-group">
-                                    <label for="input-jenis-adab">Jenis Catatan</label>
-                                    <select id="input-jenis-adab" required>
-                                        <option value="Kebaikan">Kebaikan / Prestasi (Poin +)</option>
-                                        <option value="Pelanggaran">Pelanggaran Adab (Poin -)</option>
-                                        <option value="Kesehatan">Kesehatan (Sakit/Obat)</option>
-                                    </select>
-                                </div>
-                                <div class="form-group">
-                                    <label for="input-deskripsi-adab">Deskripsi Kejadian</label>
-                                    <textarea id="input-deskripsi-adab" rows="3" placeholder="Misal: Membantu teman piket kamar pagi hari" required></textarea>
-                                </div>
-                                <button type="submit" id="btn-simpan-adab" class="btn-primary"><i class="fas fa-check"></i> Catat di Jurnal Anak</button>
+            <div id="asrama-subtabs" class="subtabs" role="tablist">
+                <button type="button" class="subtab-btn is-active" data-subtab-target="jurnal" role="tab"><i class="fas fa-book-medical"></i> Jurnal Asrama</button>
+                ${canViewRequests ? `<button type="button" class="subtab-btn" data-subtab-target="aspirasi" role="tab"><i class="fas fa-envelope-open-text"></i> Aspirasi Santri <span id="asrama-aspirasi-tab-badge" class="subtab-badge hidden">0</span></button>` : ""}
+                <button type="button" class="subtab-btn" data-subtab-target="master-asrama" role="tab"><i class="fas fa-building"></i> Master Asrama <span id="asrama-master-tab-badge" class="subtab-badge hidden">0</span></button>
+            </div>
+
+            <div id="asrama-panel-jurnal" data-subtab-panel="jurnal">
+                <div class="module-split-top">
+                    <div id="container-asrama" class="card accent-top-emerald">
+                        <div class="card-head-inline">
+                            <div>
+                                <h3>Form Jurnal Adab &amp; Kesehatan</h3>
+                                <p class="section-sub">Rekam kebaikan, pelanggaran, atau laporan kesehatan santri.</p>
                             </div>
+                            <span class="kpi-icon-badge is-emerald"><i class="fas fa-book-medical"></i></span>
                         </div>
-                    </form>
+                        <form id="form-jurnal-adab" class="mt-14">
+                            <div class="form-grid-2">
+                                <fieldset id="input-nama-santri-asrama" class="form-group child-radio-picker"></fieldset>
+                                <div class="form-stack">
+                                    <div class="form-group">
+                                        <label for="input-jenis-adab">Jenis Catatan</label>
+                                        <select id="input-jenis-adab" required>
+                                            <option value="Kebaikan">Kebaikan / Prestasi (Poin +)</option>
+                                            <option value="Pelanggaran">Pelanggaran Adab (Poin -)</option>
+                                            <option value="Kesehatan">Kesehatan (Sakit/Obat)</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="input-deskripsi-adab">Deskripsi Kejadian</label>
+                                        <textarea id="input-deskripsi-adab" rows="3" placeholder="Misal: Membantu teman piket kamar pagi hari" required></textarea>
+                                    </div>
+                                    <button type="submit" id="btn-simpan-adab" class="btn-primary"><i class="fas fa-check"></i> Catat di Jurnal Anak</button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="section-toolbar mt-24">
+                    <div>
+                        <h3>Buku Penghubung Asrama</h3>
+                        <p class="section-sub">Seluruh catatan mutaba'ah adab dan kesehatan tersimpan secara real-time.</p>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="table-filter-bar">
+                        <input type="search" id="asrama-filter-search" placeholder="Cari nama santri atau deskripsi kejadian..." aria-label="Cari jurnal asrama">
+                        <select id="asrama-filter-jenis" aria-label="Filter jenis catatan">
+                            <option value="">Semua Jenis</option>
+                            <option value="Kebaikan">Kebaikan / Prestasi</option>
+                            <option value="Pelanggaran">Pelanggaran Adab</option>
+                            <option value="Kesehatan">Kesehatan / Medis</option>
+                        </select>
+                        <span id="asrama-filter-count" class="table-filter-count"></span>
+                    </div>
+                    <div class="table-scroll">
+                        <table class="table">
+                            <thead><tr><th>Nama &amp; Tanggal</th><th>Jenis</th><th>Deskripsi</th>${isSuperAdmin ? "<th>Aksi</th>" : ""}</tr></thead>
+                            <tbody id="tabel-jurnal"></tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
 
             ${canViewRequests ? `
-            <section class="card mt-20" id="panel-aspirasi-anak">
-                <div class="card-head-inline">
-                    <div>
-                        <p class="page-eyebrow">ASPIRASI SANTRI</p>
-                        <h3>Kotak Harapan &amp; Ruang Cerita</h3>
+            <div id="asrama-panel-aspirasi" data-subtab-panel="aspirasi" class="hidden">
+                <section class="card" id="panel-aspirasi-anak">
+                    <div class="card-head-inline">
+                        <div>
+                            <p class="page-eyebrow">ASPIRASI SANTRI</p>
+                            <h3>Kotak Harapan &amp; Ruang Cerita</h3>
+                        </div>
+                        <span id="asrama-requests-count" class="ui-badge ui-badge-amber">0 aktif</span>
                     </div>
-                    <span id="asrama-requests-count" class="ui-badge ui-badge-amber">0 aktif</span>
-                </div>
-                <div class="table-filter-bar mt-12">
-                    <input type="search" id="aspirasi-filter-search" placeholder="Cari nama santri, isi pesan, atau barang harapan..." aria-label="Cari aspirasi anak">
-                    <select id="aspirasi-filter-jenis" aria-label="Filter sumber aspirasi">
-                        <option value="">Semua Sumber</option>
-                        <option value="kotak_harapan">Kotak Harapan</option>
-                        <option value="ruang_curhat">Ruang Cerita</option>
-                    </select>
-                    <select id="aspirasi-filter-status" aria-label="Filter status tindak lanjut">
-                        <option value="">Semua Status</option>
-                        <option value="open">Belum Ditindaklanjuti</option>
-                        <option value="Selesai">Sudah Ditindaklanjuti</option>
-                    </select>
-                </div>
-                <div id="daftar-aspirasi-anak" class="asrama-requests-grid">
-                    <p class="text-muted">Memuat Kotak Harapan &amp; Ruang Cerita...</p>
-                </div>
-            </section>
+                    <div class="table-filter-bar mt-12">
+                        <input type="search" id="aspirasi-filter-search" placeholder="Cari nama santri, isi pesan, atau barang harapan..." aria-label="Cari aspirasi anak">
+                        <select id="aspirasi-filter-jenis" aria-label="Filter sumber aspirasi">
+                            <option value="">Semua Sumber</option>
+                            <option value="kotak_harapan">Kotak Harapan</option>
+                            <option value="ruang_curhat">Ruang Cerita</option>
+                        </select>
+                        <select id="aspirasi-filter-status" aria-label="Filter status tindak lanjut">
+                            <option value="">Semua Status</option>
+                            <option value="open">Belum Ditindaklanjuti</option>
+                            <option value="Selesai">Sudah Ditindaklanjuti</option>
+                        </select>
+                    </div>
+                    <div id="daftar-aspirasi-anak" class="asrama-requests-grid">
+                        <p class="text-muted">Memuat Kotak Harapan &amp; Ruang Cerita...</p>
+                    </div>
+                </section>
+            </div>
             ` : ""}
 
-            <div class="section-toolbar mt-24">
-                <div>
-                    <h3>Buku Penghubung Asrama</h3>
-                    <p class="section-sub">Seluruh catatan mutaba'ah adab dan kesehatan tersimpan secara real-time.</p>
-                </div>
-            </div>
-            <div class="card">
-                <div class="table-filter-bar">
-                    <input type="search" id="asrama-filter-search" placeholder="Cari nama santri atau deskripsi kejadian..." aria-label="Cari jurnal asrama">
-                    <select id="asrama-filter-jenis" aria-label="Filter jenis catatan">
-                        <option value="">Semua Jenis</option>
-                        <option value="Kebaikan">Kebaikan / Prestasi</option>
-                        <option value="Pelanggaran">Pelanggaran Adab</option>
-                        <option value="Kesehatan">Kesehatan / Medis</option>
-                    </select>
-                    <span id="asrama-filter-count" class="table-filter-count"></span>
-                </div>
-                <div class="table-scroll">
-                    <table class="table">
-                        <thead><tr><th>Nama &amp; Tanggal</th><th>Jenis</th><th>Deskripsi</th>${isSuperAdmin ? "<th>Aksi</th>" : ""}</tr></thead>
-                        <tbody id="tabel-jurnal"></tbody>
-                    </table>
-                </div>
-            </div>
+            <div id="asrama-panel-master" data-subtab-panel="master-asrama" class="hidden"></div>
         `;
     }
+
+    const safeDefaultTab = activeAsramaTab === "aspirasi" && !canViewRequests ? "jurnal" : activeAsramaTab;
+    const activateAsramaTab = wireSubTabs(viewAsrama, { defaultTab: safeDefaultTab });
+    if (!viewAsrama.dataset.subtabsWired) {
+        viewAsrama.dataset.subtabsWired = "1";
+        viewAsrama.querySelectorAll("[data-subtab-target]").forEach((btn) => {
+            btn.addEventListener("click", () => { activeAsramaTab = btn.dataset.subtabTarget; });
+        });
+    }
+
+    // Izinkan navigasi langsung dari dasbor / halaman lain ke sub-tab Master Asrama
+    if (window.sessionStorage.getItem("portal_open_asrama_master") === "1") {
+        window.sessionStorage.removeItem("portal_open_asrama_master");
+        activeAsramaTab = "master-asrama";
+        activateAsramaTab("master-asrama");
+    }
+
+    // Pasang panel Master Data Asrama
+    const masterContainer = document.getElementById("asrama-panel-master");
+    cleanupMasterAsrama = mountMasterAsramaPanel(masterContainer, {
+        instanceId: "asrama-view",
+        isSuperAdmin,
+        onDormsUpdate: (dorms) => {
+            const activeCount = dorms.filter(isAsramaAktif).length;
+            const badge = document.getElementById("asrama-master-tab-badge");
+            if (badge) {
+                badge.textContent = String(activeCount);
+                badge.classList.toggle("hidden", activeCount === 0);
+            }
+        }
+    });
 
     pasangImporEkspor({
         root: document.getElementById("tabel-jurnal").closest(".card"),
@@ -191,6 +239,7 @@ export async function initAsrama() {
     if (canViewRequests) {
         const listContainer = document.getElementById("daftar-aspirasi-anak");
         const badgeCount = document.getElementById("asrama-requests-count");
+        const tabBadge = document.getElementById("asrama-aspirasi-tab-badge");
         const searchAsp = document.getElementById("aspirasi-filter-search");
         const sourceAsp = document.getElementById("aspirasi-filter-jenis");
         const statusAsp = document.getElementById("aspirasi-filter-status");
@@ -207,6 +256,10 @@ export async function initAsrama() {
             });
             const openCount = merged.filter((item) => item.status !== "Selesai").length;
             if (badgeCount) badgeCount.textContent = `${openCount} belum ditindaklanjuti`;
+            if (tabBadge) {
+                tabBadge.textContent = String(openCount);
+                tabBadge.classList.toggle("hidden", openCount === 0);
+            }
 
             const kw = (searchAsp?.value || "").trim().toLowerCase();
             const src = sourceAsp?.value || "";

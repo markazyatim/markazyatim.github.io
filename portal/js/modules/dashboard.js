@@ -17,6 +17,7 @@ import { tampilkanNotifikasi, wireSubTabs } from "../utils/ui.js?v=20261221-5";
 import { pasangImporEkspor } from "../utils/data-transfer.js?v=20261221-5";
 import { isChildActive } from "../utils/child-scope.mjs?v=20261221-5";
 import { getTodayShiftInfo, formatShortId } from "../../../js-public/libur-laporan.js?v=20261221-1";
+import { getSelectableAsrama, findUnregisteredChildDorms } from "../utils/master-data.mjs?v=20261222-2";
 
 const WIDGETS = [
     { id: "executive", icon: "fa-chart-pie", title: "Statistik Eksekutif", description: "Total anak asuh aktif, pegawai aktif, dan asrama binaan.", pages: ["anak", "sdm"] },
@@ -349,10 +350,21 @@ function buildWidget(widget, data, user) {
 
     switch (widget.id) {
         case "executive": {
-            const dorms = uniqueDormitories(children);
             const childCount = children.length;
             const employeeCount = employees.length;
-            return `${metric(childCount, "Anak asuh aktif")}${metric(employeeCount, "Pegawai aktif")}${metric(dorms.size, "Asrama terdata")}`;
+            const activeRegistered = getSelectableAsrama(data.dorms || []);
+            const legacyUnregistered = findUnregisteredChildDorms(children, data.dorms || []);
+            const dormCount = data.errors?.dorms
+                ? uniqueDormitories(children).size
+                : activeRegistered.length;
+            const dormLabel = data.errors?.dorms ? "Asrama terdata" : "Asrama terdaftar";
+            const dormNote = !data.errors?.dorms && activeRegistered.length === 0 && legacyUnregistered.length > 0
+                ? `<p class="dashboard-muted dashboard-not-configured">Belum ada asrama di Master Data. Ditemukan ${legacyUnregistered.length} nama asrama lama di Buku Induk.</p>`
+                : "";
+            const dormLink = (employeeIsSuperAdmin(user) || canAccessPage("asrama") || canAccessPage("anak"))
+                ? `<a class="dashboard-shift-link" href="${canAccessPage("asrama") || employeeIsSuperAdmin(user) ? "#asrama" : "#anak"}" data-open-asrama-master="1"><i class="fas fa-building"></i> Kelola Master Asrama</a>`
+                : "";
+            return `${metric(childCount, "Anak asuh aktif")}${metric(employeeCount, "Pegawai aktif")}${metric(dormCount, dormLabel)}${dormNote}${dormLink}`;
         }
         case "shift-pengasuh": {
             const shift = getTodayShiftInfo();
@@ -371,14 +383,17 @@ function buildWidget(widget, data, user) {
         }
         case "reports":
         {
-            const dormMap = uniqueDormitories(children);
+            const activeRegistered = getSelectableAsrama(data.dorms || []);
+            const dormMap = activeRegistered.length
+                ? new Map(activeRegistered.map((d) => [normalizeTextKey(d.nama), d.nama]))
+                : uniqueDormitories(children);
             const reports = typedRecords(data, "monthly_report").filter((item) => item.date === MONTH);
             const submittedKeys = new Set(reports.map((item) => normalizeTextKey(item.name)));
             const missing = [...dormMap.entries()].filter(([key]) => !submittedKeys.has(key)).map(([, label]) => label);
             return `${metric(`${submittedKeys.size}/${dormMap.size}`, "Laporan asrama bulan ini")}${rowList([
                 ...reports.map((item) => ({ title: item.name, detail: "Sudah mengirim laporan" })),
                 ...missing.map((name) => ({ title: name, detail: "Belum mengirim laporan" }))
-            ], "Belum ada data asrama pada buku induk anak.")}`;
+            ], "Belum ada asrama terdaftar. Daftarkan dulu di Master Asrama.")}`;
         }
         case "cash-balance": {
             const balance = cash.reduce((sum, item) => sum + (item.jenis === "Masuk" ? 1 : -1) * (Number(item.nominal) || 0), 0);
@@ -767,11 +782,13 @@ function renderSettingsPanel(root, roles, selectedRole, selectedWidgets, configu
     });
 }
 
-function renderDataEntryPanel(root, forms, employee, dashboardDataMap = {}) {
+function renderDataEntryPanel(root, forms, employee, dashboardDataMap = {}, masterDorms = [], children = []) {
     if (!forms.length) return;
     const isSuperAdmin = employeeIsSuperAdmin(employee);
     const panel = document.createElement("section");
     panel.className = "card dashboard-data-entry";
+    const dormSuggestions = getSelectableAsrama(masterDorms);
+    const fallbackDorms = dormSuggestions.length ? dormSuggestions.map((d) => d.nama) : [...uniqueDormitories(children).values()];
     panel.innerHTML = `
         <div class="dashboard-settings-heading">
             <div><p class="dashboard-eyebrow">DATA WIDGET</p><h3>Catat &amp; kelola data operasional</h3>
@@ -782,6 +799,7 @@ function renderDataEntryPanel(root, forms, employee, dashboardDataMap = {}) {
             <select id="dashboard-data-type"></select>
         </label>
         <form id="dashboard-data-form" class="dashboard-data-form"></form>
+        <datalist id="dash-master-asrama-options">${fallbackDorms.map((n) => `<option value="${escapeHtml(n)}"></option>`).join("")}</datalist>
         <button id="dashboard-save-data" class="btn-primary" type="submit" form="dashboard-data-form">Simpan Data</button>
         <div id="dashboard-records-list" class="dashboard-records-list"></div>
     `;
@@ -881,6 +899,9 @@ function renderDataEntryPanel(root, forms, employee, dashboardDataMap = {}) {
                 : document.createElement("input");
             input.name = field.key;
             if (field.type !== "textarea") input.type = field.type;
+            if (definition.type === "monthly_report" && field.key === "name") {
+                input.setAttribute("list", "dash-master-asrama-options");
+            }
             input.required = Boolean(field.required);
             if (field.min !== undefined) input.min = String(field.min);
             wrapper.appendChild(input);
@@ -1031,6 +1052,7 @@ export async function initDashboard() {
             dashboardSettings: widgetSettings,
             dashboardData: {},
             children: [],
+            dorms: [],
             employees: [],
             cash: [],
             donations: [],
@@ -1050,6 +1072,7 @@ export async function initDashboard() {
                 .catch((error) => { data.errors = { ...data.errors, [key]: error }; }));
         };
         load("children", "anak", can("anak") || can("asrama") || can("tahfidz"));
+        load("dorms", "asrama", can("anak") || can("asrama") || can("sdm") || isSuperAdmin);
         load("employees", "pegawai", can("sdm") || isSuperAdmin);
         load("cash", "arus_kas", can("keuangan"));
         load("donations", "donasi_masuk", can("keuangan"));
@@ -1157,6 +1180,11 @@ export async function initDashboard() {
                     : buildWidget(widget, data, employee);
             const tone = toneMap[widget.id] || "is-emerald";
             card.innerHTML = `<div class="dashboard-widget-heading"><div><h3>${escapeHtml(widget.title)}</h3><p>${escapeHtml(widget.description)}</p></div><span class="widget-icon-pill ${tone}"><i class="fas ${escapeHtml(widget.icon || "fa-chart-simple")}"></i></span></div><div class="dashboard-widget-content">${content}</div>`;
+            card.querySelectorAll("[data-open-asrama-master]").forEach((link) => {
+                link.addEventListener("click", () => {
+                    window.sessionStorage.setItem("portal_open_asrama_master", "1");
+                });
+            });
             card.querySelectorAll("[data-dashboard-id]").forEach((button) => {
                 button.addEventListener("click", async () => {
                     button.disabled = true;
@@ -1176,7 +1204,7 @@ export async function initDashboard() {
             });
             grid.appendChild(card);
         });
-        renderDataEntryPanel(dataSlot, enabledForms, employee, data.dashboardData);
+        renderDataEntryPanel(dataSlot, enabledForms, employee, data.dashboardData, data.dorms, data.children);
         if (enabledForms.length) {
             dashboardView.querySelector("#dash-tab-btn-data")?.classList.remove("hidden");
             subtabsBar?.classList.remove("hidden");

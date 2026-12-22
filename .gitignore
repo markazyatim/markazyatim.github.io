@@ -17,3 +17,9 @@ firestore-debug.log
 
 # Dependencies
 node_modules/
+
+# Firebase Admin private keys (jangan pernah di-commit!)
+*serviceAccount*.json
+service-account*.json
+.env
+.env.*
